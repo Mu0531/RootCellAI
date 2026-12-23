@@ -1,0 +1,5 @@
+study,source,excluded_library,kept_pair,kept_single,label_conflict,redundant_copy,with_reporters,with_reporters_core,without_reporters,without_reporters_core
+SRP171040,33956,12776,0,21180,0,0,21180,20631,0,0
+SRP173393,13252,1988,0,11264,0,0,11264,7750,6092,4262
+SRP182008,13514,0,0,13514,0,0,13514,11877,13514,11877
+SRP235541,27798,0,13116,1250,316,13116,14366,12126,14366,12126

@@ -1,0 +1,11 @@
+study,library,scope,cells,unmatched,single,multiple_same,conflict,unused_label_keys
+SRP171040,Sample_WT-WERGFP,wt_reporter,4406,429,3977,0,0,7838
+SRP171040,Sample_WT-WERGFP_2,wt_reporter,1473,105,1368,0,0,2559
+SRP171040,Sample_WT-WERGFP_3,wt_reporter,1643,136,1507,0,0,2676
+SRP171040,Sample_rhd6,exclude_perturbation,2505,335,2170,0,0,5014
+SRP171040,Sample_gl2,exclude_perturbation,1003,354,649,0,0,3945
+SRP173393,WT_GEM_1,wt_candidate,2367,795,1572,0,0,2962
+SRP173393,WT_GEM_2,wt_candidate,2360,648,1712,0,0,2074
+SRP235541,BDR3,wt_pending_label_source,1975,464,35,1474,2,5320
+SRP235541,BDR4,wt_pending_label_source,1472,321,16,1134,1,3961
+SRP235541,BDR5,wt_pending_label_source,1698,378,31,1286,3,5128

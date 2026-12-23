@@ -1,0 +1,54 @@
+study,status,annotation,matrix_cells
+SRP171040,single,Columella,711
+SRP171040,single,Cortex,332
+SRP171040,single,Endodermis,1367
+SRP171040,single,Epidermis,969
+SRP171040,single,LRC,4
+SRP171040,single,Pericycle,1013
+SRP171040,single,Phloem,585
+SRP171040,single,Root hair,1309
+SRP171040,single,Stele,14
+SRP171040,single,Stem cell niche,222
+SRP171040,single,Xylem,326
+SRP171040,unmatched,,670
+SRP173393,single,Columella,121
+SRP173393,single,Cortex,173
+SRP173393,single,Endodermis,173
+SRP173393,single,Epidermis,476
+SRP173393,single,LRC,846
+SRP173393,single,Root cap,696
+SRP173393,single,Root hair,275
+SRP173393,single,Sieve element,3
+SRP173393,single,Stele,396
+SRP173393,single,Xylem,125
+SRP173393,unmatched,,1443
+SRP235541,conflict,,6
+SRP235541,multiple_same,Columella,313
+SRP235541,multiple_same,Companion,94
+SRP235541,multiple_same,Cortex,362
+SRP235541,multiple_same,Endodermis,458
+SRP235541,multiple_same,Epidermis,158
+SRP235541,multiple_same,LRC,643
+SRP235541,multiple_same,Metaxylem,71
+SRP235541,multiple_same,PPP,116
+SRP235541,multiple_same,Phloem parenchyma,155
+SRP235541,multiple_same,Procambium,377
+SRP235541,multiple_same,Protoxylem,171
+SRP235541,multiple_same,Root hair,58
+SRP235541,multiple_same,Sieve element,13
+SRP235541,multiple_same,Stele,502
+SRP235541,multiple_same,XPP,403
+SRP235541,single,Columella,5
+SRP235541,single,Companion,3
+SRP235541,single,Cortex,12
+SRP235541,single,Endodermis,17
+SRP235541,single,Epidermis,2
+SRP235541,single,LRC,23
+SRP235541,single,Phloem parenchyma,1
+SRP235541,single,Procambium,7
+SRP235541,single,Protoxylem,1
+SRP235541,single,Root hair,1
+SRP235541,single,Sieve element,1
+SRP235541,single,Stele,7
+SRP235541,single,XPP,2
+SRP235541,unmatched,,1163

@@ -1,0 +1,9 @@
+min_detected,study,positive,negative,supported,supported_studies,comparison_eligible
+2,SRP171040,3,2227,False,1,False
+2,SRP173393,0,452,False,1,False
+2,SRP182008,84,770,True,1,False
+2,SRP235541,3,1340,False,1,False
+1,SRP171040,565,1665,True,3,False
+1,SRP173393,49,403,False,3,False
+1,SRP182008,359,495,True,3,False
+1,SRP235541,483,860,True,3,False

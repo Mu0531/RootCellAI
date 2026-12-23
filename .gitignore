@@ -1,0 +1,14 @@
+/.local/
+/logs/
+/.venv*/
+/git-init-backup-*/
+/data/raw/
+/data/interim/
+/data/processed/
+/artifacts/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.env
+*.part
+*.tmp

@@ -1,0 +1,5 @@
+policy,mapping,K,cells,core_cells,supported_studies_min,minimum_endo,combinations,train_minimum,missing_train,under10_train,missing_validation,missing_outer
+with_reporters,proposed,4,60324,52384,4,452,12,985,0,0,0,0
+with_reporters,nonhair_only,4,60324,50420,3,452,12,597,0,0,3,1
+without_reporters,proposed,3,33972,28265,3,212,6,182,0,0,0,0
+without_reporters,nonhair_only,3,33972,26897,2,212,6,0,2,2,2,1

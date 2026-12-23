@@ -1,0 +1,6 @@
+key,access_date_CST,local_input,source,source_url,version,bytes,sha256
+axis,2026-12-23,configs/agi_features.csv,protocol-v1.2.1,../../../configs/agi_features.csv,b3d104b86e540e994652e5ca1facf21a78d2cb30,687109,33a0b903de73ed7234adfe64215cd3996d0cd9b95ff8c053bcc42056a234e10a
+shahan,2026-12-23,logs/gate4-sources/shahan2.xlsx,10.1016/j.devcel.2022.01.008,https://ars.els-cdn.com/content/image/1-s2.0-S1534580722000338-mmc2.xlsx,mmc2 V1 2022-04-02,1133958,9fc066b4f7ae7976c8affd56e6b572336645e18552b897d7483c10ffcdb93811
+tair,2026-12-23,logs/gate4-sources/tair.html,TAIR Nomenclature 42215945,https://phoenixbioinformatics.atlassian.net/wiki/spaces/COM/pages/42215945/Arabidopsis+Nomenclature,2024-06-05 page snapshot,1502450,18a1bca5c1ed5eb54ba66d435a7c853d2de02682c214bf80c435016143ece716
+salih,2026-12-23,logs/gate4-sources/rib-s2-aws.xlsx,10.1042/BCJ20200385,https://pmc-oa-opendata.s3.amazonaws.com/PMC7452503.1/BCJ-477-3019-s3.xlsx,PMC7452503.1 BCJ-477-3019-s3,65451,fdc1aed49f7a1e33af7f23a895dc79357c5b47f8bb3e49ad99374f06da41b84e
+denyer,2026-12-23,logs/gate4-sources/denyer2.xlsx,10.1016/j.devcel.2019.02.022,https://ars.els-cdn.com/content/image/1-s2.0-S1534580719301455-mmc2.xlsx,mmc2 V1 2019-03-25,898390,e17d85b2cc7c12dde8914f920e20ffcdc3ac40b063928a5c15bca29a522bcd60

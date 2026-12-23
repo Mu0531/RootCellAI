@@ -1,0 +1,194 @@
+{
+  "schema": 1,
+  "as_of": "2026-12-22",
+  "state": "historical_intake_with_v12_analysis_manifest",
+  "organism": "Arabidopsis thaliana",
+  "cellblaster_record": "https://zenodo.org/records/19347241",
+  "cellblaster_version": "v1",
+  "studies": [
+    {
+      "study": "SRP171040",
+      "bioproject": "PRJNA507252",
+      "geo": "GSE123013",
+      "pmid": "30718350",
+      "scope": "mixed_select_wt",
+      "platform": "HiSeq 4000",
+      "record_url": "https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE123013",
+      "count_evidence": "https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSM3490689",
+      "source_note": "Cell Ranger v2.1.1 with per-batch TSV/MTX. Identify WT archives explicitly.",
+      "redistribution": "unverified",
+      "files": [
+        {
+          "group": "runs",
+          "format": "ena_tsv",
+          "path": "ena/SRP171040.tsv",
+          "url": "https://www.ebi.ac.uk/ena/portal/api/filereport?accession=SRP171040&result=read_run&fields=study_accession,secondary_study_accession,sample_accession,experiment_accession,run_accession&format=tsv"
+        },
+        {
+          "group": "labels",
+          "format": "label_table",
+          "path": "cellblaster/SRP171040.Celltype.txt",
+          "url": "https://zenodo.org/records/19347241/files/SRP171040.Celltype.txt?download=1",
+          "published_md5": "53b6a0b7c43f1f8c8c1cff1b51fefe87"
+        },
+        {
+          "group": "counts",
+          "format": "matrix_tar",
+          "path": "geo/GSE123013_RAW_matrices.tar.gz",
+          "url": "https://ftp.ncbi.nlm.nih.gov/geo/series/GSE123nnn/GSE123013/suppl/GSE123013_RAW_matrices.tar.gz"
+        }
+      ]
+    },
+    {
+      "study": "SRP173393",
+      "bioproject": "PRJNA509920",
+      "geo": "GSE123818",
+      "pmid": "30913408",
+      "scope": "mixed_select_wt",
+      "platform": "NextSeq 550",
+      "record_url": "https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE123818",
+      "count_evidence": "https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSM3511858",
+      "source_note": "WT single-cell UMI table. Resolve both libraries in column IDs.",
+      "redistribution": "unverified",
+      "files": [
+        {
+          "group": "runs",
+          "format": "ena_tsv",
+          "path": "ena/SRP173393.tsv",
+          "url": "https://www.ebi.ac.uk/ena/portal/api/filereport?accession=SRP173393&result=read_run&fields=study_accession,secondary_study_accession,sample_accession,experiment_accession,run_accession&format=tsv"
+        },
+        {
+          "group": "labels",
+          "format": "label_table",
+          "path": "cellblaster/SRP173393.Celltype.txt",
+          "url": "https://zenodo.org/records/19347241/files/SRP173393.Celltype.txt?download=1",
+          "published_md5": "f5777ab9d51c33acc4ce1bf05e857c13"
+        },
+        {
+          "group": "counts",
+          "format": "umi_csv",
+          "path": "geo/GSE123818_Root_single_cell_wt_datamatrix.csv.gz",
+          "url": "https://ftp.ncbi.nlm.nih.gov/geo/series/GSE123nnn/GSE123818/suppl/GSE123818_Root_single_cell_wt_datamatrix.csv.gz"
+        }
+      ]
+    },
+    {
+      "study": "SRP182008",
+      "bioproject": "PRJNA517021",
+      "geo": null,
+      "pmid": "31004836",
+      "scope": "unresolved",
+      "platform": null,
+      "record_url": "https://www.ncbi.nlm.nih.gov/bioproject/PRJNA517021",
+      "count_evidence": null,
+      "source_note": "BioProject lists raw reads. Verify WT, sample identity, count matrix and annotation source.",
+      "redistribution": "unverified",
+      "files": [
+        {
+          "group": "runs",
+          "format": "ena_tsv",
+          "path": "ena/SRP182008.tsv",
+          "url": "https://www.ebi.ac.uk/ena/portal/api/filereport?accession=SRP182008&result=read_run&fields=study_accession,secondary_study_accession,sample_accession,experiment_accession,run_accession&format=tsv"
+        },
+        {
+          "group": "labels",
+          "format": "label_table",
+          "path": "cellblaster/SRP182008.Celltype.txt",
+          "url": "https://zenodo.org/records/19347241/files/SRP182008.Celltype.txt?download=1",
+          "published_md5": "13fc29244b48bca9e6cdc9b344aa1337"
+        }
+      ]
+    },
+    {
+      "study": "SRP235541",
+      "bioproject": "PRJNA594539",
+      "geo": "GSE141730",
+      "pmid": "32943451",
+      "scope": "wt_candidate",
+      "platform": "HiSeq 4000",
+      "record_url": "https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE141730",
+      "count_evidence": "https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSM4212550",
+      "source_note": "Individual Cell Ranger filtered count files. Keep libraries separate.",
+      "redistribution": "unverified",
+      "files": [
+        {
+          "group": "runs",
+          "format": "ena_tsv",
+          "path": "ena/SRP235541.tsv",
+          "url": "https://www.ebi.ac.uk/ena/portal/api/filereport?accession=SRP235541&result=read_run&fields=study_accession,secondary_study_accession,sample_accession,experiment_accession,run_accession&format=tsv"
+        },
+        {
+          "group": "labels",
+          "format": "label_table",
+          "path": "cellblaster/SRP235541.Celltype.txt",
+          "url": "https://zenodo.org/records/19347241/files/SRP235541.Celltype.txt?download=1",
+          "published_md5": "8fbd29f6541b6d477e6925d1384d34b1"
+        },
+        {
+          "group": "counts",
+          "format": "h5_tar",
+          "path": "geo/GSE141730_RAW.tar",
+          "url": "https://ftp.ncbi.nlm.nih.gov/geo/series/GSE141nnn/GSE141730/suppl/GSE141730_RAW.tar"
+        }
+      ]
+    },
+    {
+      "study": "SRP330542",
+      "bioproject": "PRJNA750934",
+      "geo": "GSE181178",
+      "pmid": "34358681",
+      "scope": "perturbation_only",
+      "platform": "NovaSeq 6000",
+      "record_url": "https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE181178",
+      "count_evidence": null,
+      "source_note": "Only bri TRIPLE and bri T-RESCUE. Excluded from the primary WT cohort.",
+      "redistribution": "unverified",
+      "files": [
+        {
+          "group": "runs",
+          "format": "ena_tsv",
+          "path": "ena/SRP330542.tsv",
+          "url": "https://www.ebi.ac.uk/ena/portal/api/filereport?accession=SRP330542&result=read_run&fields=study_accession,secondary_study_accession,sample_accession,experiment_accession,run_accession&format=tsv"
+        },
+        {
+          "group": "labels",
+          "format": "label_table",
+          "path": "cellblaster/SRP330542.Celltype.txt",
+          "url": "https://zenodo.org/records/19347241/files/SRP330542.Celltype.txt?download=1",
+          "published_md5": "8e990d11391d81dda426a105965646a5"
+        }
+      ]
+    }
+  ],
+  "analysis": {
+    "protocol": "v1.2",
+    "source": "scPlantDB",
+    "study_order": [
+      "SRP171040",
+      "SRP173393",
+      "SRP182008",
+      "SRP235541"
+    ],
+    "excluded_no_wt": [
+      "SRP330542"
+    ],
+    "scope": "Col-0 background including approved reporters. See PROTOCOL.md section 1.",
+    "count_layer": "raw/X",
+    "genes": "raw/var/_index",
+    "id": "obs/_index",
+    "label": "obs/Celltype",
+    "label_origin": "Database marker-based reannotation within study, harmonized with PO and SP identifiers.",
+    "reference": "configs/scplantdb_reference.csv",
+    "libraries": "configs/scplantdb_libraries.csv",
+    "runs": "results/gate0/v12/runs.csv",
+    "bytes_and_sha256": "results/gate0/v12/inputs.csv",
+    "sources": "configs/scplantdb_sources.csv",
+    "download_receipts": "results/gate0/focus/sources.csv",
+    "ontology": "configs/cell_ontology_map.csv",
+    "cohort": "results/gate0/v12/flow.csv",
+    "access": "https://biobigdata.nju.edu.cn/scplantdb/dataset",
+    "usage_evidence": "https://pmc.ncbi.nlm.nih.gov/articles/PMC10767885/",
+    "use": "Local academic analysis only. Dataset-specific redistribution license unverified. No redistribution or publication.",
+    "historical_scope": "The studies[].files inventory below is for legacy GEO, ENA and CellBlaster diagnostics only."
+  }
+}

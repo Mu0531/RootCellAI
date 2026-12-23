@@ -1,0 +1,124 @@
+study,population,Celltype,n
+SRP171040,closed,Columella root cap,2733
+SRP171040,closed,Lateral root cap,1206
+SRP171040,closed,Non-hair,2706
+SRP171040,closed,Pericycle,2207
+SRP171040,closed,Phloem,1162
+SRP171040,closed,Root cortex,3247
+SRP171040,closed,Root endodermis,2230
+SRP171040,closed,Root hair,3649
+SRP171040,closed,Root stele,859
+SRP171040,closed,Xylem,632
+SRP171040,excluded_library,Columella root cap,2907
+SRP171040,excluded_library,Lateral root cap,1331
+SRP171040,excluded_library,Meristematic cell,278
+SRP171040,excluded_library,Non-hair,1536
+SRP171040,excluded_library,Pericycle,1025
+SRP171040,excluded_library,Phloem,591
+SRP171040,excluded_library,Root cortex,1500
+SRP171040,excluded_library,Root endodermis,1438
+SRP171040,excluded_library,Root hair,1094
+SRP171040,excluded_library,Root stele,508
+SRP171040,excluded_library,Stem cell niche,170
+SRP171040,excluded_library,Xylem,398
+SRP171040,outside_closed_set,Meristematic cell,292
+SRP171040,outside_closed_set,Stem cell niche,257
+SRP173393,closed,Columella root cap,351
+SRP173393,closed,Lateral root cap,1539
+SRP173393,closed,Non-hair,597
+SRP173393,closed,Root cortex,575
+SRP173393,closed,Root endodermis,452
+SRP173393,closed,Root epidermis,1698
+SRP173393,closed,Root hair,1055
+SRP173393,closed,Root stele,1215
+SRP173393,closed,Sieve element,19
+SRP173393,closed,Xylem,249
+SRP173393,excluded_library,Columella root cap,35
+SRP173393,excluded_library,G1/G0 phase,38
+SRP173393,excluded_library,G2/M phase,34
+SRP173393,excluded_library,Lateral root cap,358
+SRP173393,excluded_library,Non-hair,82
+SRP173393,excluded_library,Root cap,249
+SRP173393,excluded_library,Root cortex,107
+SRP173393,excluded_library,Root endodermis,117
+SRP173393,excluded_library,Root epidermis,34
+SRP173393,excluded_library,Root hair,108
+SRP173393,excluded_library,Root stele,367
+SRP173393,excluded_library,S phase,21
+SRP173393,excluded_library,Sieve element,24
+SRP173393,excluded_library,Unknow,355
+SRP173393,excluded_library,Xylem,59
+SRP173393,outside_closed_set,G1/G0 phase,540
+SRP173393,outside_closed_set,G2/M phase,887
+SRP173393,outside_closed_set,Root cap,911
+SRP173393,outside_closed_set,S phase,588
+SRP173393,outside_closed_set,Unknow,588
+SRP182008,closed,Columella root cap,1082
+SRP182008,closed,Companion cell,690
+SRP182008,closed,Lateral root cap,948
+SRP182008,closed,Metaxylem,300
+SRP182008,closed,Phloem/Pericycle,1524
+SRP182008,closed,Protoxylem,396
+SRP182008,closed,Root cortex,1751
+SRP182008,closed,Root endodermis,854
+SRP182008,closed,Root epidermis,266
+SRP182008,closed,Root hair,1153
+SRP182008,closed,Root stele,2569
+SRP182008,closed,Sieve element,344
+SRP182008,outside_closed_set,G2/M phase,354
+SRP182008,outside_closed_set,S phase,478
+SRP182008,outside_closed_set,Unknow,805
+SRP235541,closed,Columella root cap,1517
+SRP235541,closed,Companion cell,501
+SRP235541,closed,Lateral root cap,1558
+SRP235541,closed,Metaxylem,175
+SRP235541,closed,Non-hair,719
+SRP235541,closed,Phloem parenchyma,538
+SRP235541,closed,Phloem pole pericycle,556
+SRP235541,closed,Protoxylem,342
+SRP235541,closed,Root cortex,1237
+SRP235541,closed,Root endodermis,1343
+SRP235541,closed,Root hair,476
+SRP235541,closed,Root procambium,890
+SRP235541,closed,Root stele,1133
+SRP235541,closed,Sieve element,214
+SRP235541,closed,Xylem pole pericycle,927
+SRP235541,label_conflict,Columella root cap,36
+SRP235541,label_conflict,Companion cell,9
+SRP235541,label_conflict,G2/M phase,10
+SRP235541,label_conflict,Lateral root cap,16
+SRP235541,label_conflict,Meristematic cell,46
+SRP235541,label_conflict,Metaxylem,2
+SRP235541,label_conflict,Non-hair,12
+SRP235541,label_conflict,Phloem parenchyma,19
+SRP235541,label_conflict,Phloem pole pericycle,11
+SRP235541,label_conflict,Protoxylem,7
+SRP235541,label_conflict,Root cortex,17
+SRP235541,label_conflict,Root endodermis,29
+SRP235541,label_conflict,Root hair,10
+SRP235541,label_conflict,Root procambium,15
+SRP235541,label_conflict,Root stele,39
+SRP235541,label_conflict,S phase,9
+SRP235541,label_conflict,Sieve element,6
+SRP235541,label_conflict,Xylem pole pericycle,23
+SRP235541,outside_closed_set,G2/M phase,378
+SRP235541,outside_closed_set,Meristematic cell,1503
+SRP235541,outside_closed_set,S phase,359
+SRP235541,redundant_copy,Columella root cap,1428
+SRP235541,redundant_copy,Companion cell,456
+SRP235541,redundant_copy,G2/M phase,367
+SRP235541,redundant_copy,Lateral root cap,1556
+SRP235541,redundant_copy,Meristematic cell,1264
+SRP235541,redundant_copy,Metaxylem,158
+SRP235541,redundant_copy,Non-hair,579
+SRP235541,redundant_copy,Phloem parenchyma,517
+SRP235541,redundant_copy,Phloem pole pericycle,506
+SRP235541,redundant_copy,Protoxylem,317
+SRP235541,redundant_copy,Root cortex,1118
+SRP235541,redundant_copy,Root endodermis,1206
+SRP235541,redundant_copy,Root hair,370
+SRP235541,redundant_copy,Root procambium,809
+SRP235541,redundant_copy,Root stele,1009
+SRP235541,redundant_copy,S phase,343
+SRP235541,redundant_copy,Sieve element,207
+SRP235541,redundant_copy,Xylem pole pericycle,906

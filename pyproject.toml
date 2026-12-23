@@ -1,0 +1,29 @@
+[project]
+name = "rootcellai"
+version = "1.2.1"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "numpy",
+    "scipy",
+    "pandas",
+    "anndata",
+    "scanpy",
+    "scikit-misc",
+    "scikit-learn",
+    "lightgbm",
+    "torch==2.16.0+cu132",
+    "pytest",
+    "psutil",
+]
+
+[tool.uv]
+package = false
+environments = ["sys_platform == 'win32' and platform_machine == 'AMD64'"]
+
+[tool.uv.sources]
+torch = { index = "pytorch-cu132" }
+
+[[tool.uv.index]]
+name = "pytorch-cu132"
+url = "https://download.pytorch.org/whl/cu132"
+explicit = true

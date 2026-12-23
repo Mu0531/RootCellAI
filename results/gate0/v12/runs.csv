@@ -1,0 +1,24 @@
+study,sample,SRX,physical_library,role,reporter,ACE,Condition,biosample,run,platform,title
+SRP171040,GSM3490689,SRX5074330,GSM3490689,reporter,WER-GFP,5 days after germination,Normal,SAMN10486318,SRR8257100,Illumina HiSeq 4000,WT_rep1
+SRP171040,GSM3490689,SRX5074330,GSM3490689,reporter,WER-GFP,5 days after germination,Normal,SAMN10486318,SRR8257101,Illumina HiSeq 4000,WT_rep1
+SRP171040,GSM3490690,SRX5074331,GSM3490690,reporter,WER-GFP,5 days after germination,Normal,SAMN10486317,SRR8257102,Illumina HiSeq 4000,WT_rep2
+SRP171040,GSM3490691,SRX5074332,GSM3490691,reporter,WER-GFP,5 days after germination,Normal,SAMN10486316,SRR8257103,Illumina HiSeq 4000,WT_rep3
+SRP171040,GSM3490692,SRX5074333,GSM3490692,exclude,,5 days after germination,Normal,SAMN10486315,SRR8257104,Illumina HiSeq 4000,rhd6-1
+SRP171040,GSM3490692,SRX5074333,GSM3490692,exclude,,5 days after germination,Normal,SAMN10486315,SRR8257105,Illumina HiSeq 4000,rhd6-1
+SRP171040,GSM3490693,SRX5074334,GSM3490693,exclude,,5 days after germination,Normal,SAMN10486314,SRR8257106,Illumina HiSeq 4000,gl2
+SRP173393,GSM3511858,SRX5128615,GSM3511858,WT,,6 days old seedling,Normal,SAMN10590309,SRR10136142,NextSeq 550,WT rep1
+SRP173393,GSM3511859,SRX5128616,GSM3511859,reporter,pMIR166A:erGFP,6 days old seedling,Normal,SAMN10590318,SRR10136143,NextSeq 550,WT rep2
+SRP173393,GSM3511860,SRX5128617,GSM3511860,exclude,,6 days old seedling,Normal,SAMN10590317,SRR10136144,NextSeq 550,shr-3
+SRP182008,Root_01,SRX5290443,Root_01,WT,,10 days old seedling,Normal,SAMN10818242,SRR8485805,Illumina NovaSeq 6000,Plant sample from Arabidopsis thaliana
+SRP235541,GSM4212550,SRX7299165,BDR3,WT,,6 days old seedling,Normal,SAMN13520724,SRR10620013,Illumina HiSeq 4000,"Root-tip protoplast cells, WT, scRNA-seq, replicate 1"
+SRP235541,GSM4212550,SRX7299165,BDR3,WT,,6 days old seedling,Normal,SAMN13520724,SRR10620014,Illumina HiSeq 4000,"Root-tip protoplast cells, WT, scRNA-seq, replicate 1"
+SRP235541,GSM4212550,SRX7299165,BDR3,WT,,6 days old seedling,Normal,SAMN13520724,SRR10620015,Illumina HiSeq 4000,"Root-tip protoplast cells, WT, scRNA-seq, replicate 1"
+SRP235541,GSM4212550,SRX7299165,BDR3,WT,,6 days old seedling,Normal,SAMN13520724,SRR10620016,Illumina HiSeq 4000,"Root-tip protoplast cells, WT, scRNA-seq, replicate 1"
+SRP235541,GSM4212551,SRX7299166,BDR4,WT,,6 days old seedling,Normal,SAMN13520735,SRR10620017,Illumina HiSeq 4000,"Root-tip protoplast cells, WT, scRNA-seq, replicate 2"
+SRP235541,GSM4212551,SRX7299166,BDR4,WT,,6 days old seedling,Normal,SAMN13520735,SRR10620018,Illumina HiSeq 4000,"Root-tip protoplast cells, WT, scRNA-seq, replicate 2"
+SRP235541,GSM4212551,SRX7299166,BDR4,WT,,6 days old seedling,Normal,SAMN13520735,SRR10620019,Illumina HiSeq 4000,"Root-tip protoplast cells, WT, scRNA-seq, replicate 2"
+SRP235541,GSM4212551,SRX7299166,BDR4,WT,,6 days old seedling,Normal,SAMN13520735,SRR10620020,Illumina HiSeq 4000,"Root-tip protoplast cells, WT, scRNA-seq, replicate 2"
+SRP235541,GSM4212552,SRX7299167,BDR5,WT,,6 days old seedling,Normal,SAMN13520734,SRR10620021,Illumina HiSeq 4000,"Root-tip protoplast cells, WT, scRNA-seq, replicate 3"
+SRP235541,GSM4212552,SRX7299167,BDR5,WT,,6 days old seedling,Normal,SAMN13520734,SRR10620022,Illumina HiSeq 4000,"Root-tip protoplast cells, WT, scRNA-seq, replicate 3"
+SRP235541,GSM4212552,SRX7299167,BDR5,WT,,6 days old seedling,Normal,SAMN13520734,SRR10620023,Illumina HiSeq 4000,"Root-tip protoplast cells, WT, scRNA-seq, replicate 3"
+SRP235541,GSM4212552,SRX7299167,BDR5,WT,,6 days old seedling,Normal,SAMN13520734,SRR10620024,Illumina HiSeq 4000,"Root-tip protoplast cells, WT, scRNA-seq, replicate 3"

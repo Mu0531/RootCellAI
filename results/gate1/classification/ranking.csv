@@ -1,0 +1,6 @@
+study,random,LODO,same_order
+SRP171040,lgbm > logreg > centroid,lgbm > logreg > centroid,True
+SRP173393,lgbm > logreg > centroid,lgbm > logreg > centroid,True
+SRP182008,lgbm > logreg > centroid,centroid > lgbm > logreg,False
+SRP235541,lgbm > logreg > centroid,logreg > lgbm > centroid,False
+equal_mean,lgbm > logreg > centroid,lgbm > logreg > centroid,True

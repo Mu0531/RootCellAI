@@ -1,0 +1,6 @@
+study,random_f1,lodo_f1,same_order
+SRP171040,LightGBM > MLP 20261222 (P0) > LogReg > Centroid,LightGBM > LogReg > MLP 20261222 (P0) > Centroid,False
+SRP173393,LightGBM > MLP 20261222 (P0) > LogReg > Centroid,MLP 20261222 (P0) > LightGBM > LogReg > Centroid,False
+SRP182008,LightGBM > MLP 20261222 (P0) > LogReg > Centroid,Centroid > LightGBM > MLP 20261222 (P0) > LogReg,False
+SRP235541,LightGBM > MLP 20261222 (P0) > LogReg > Centroid,LogReg > MLP 20261222 (P0) > LightGBM > Centroid,False
+equal_mean,LightGBM > MLP 20261222 (P0) > LogReg > Centroid,LightGBM > MLP 20261222 (P0) > LogReg > Centroid,True

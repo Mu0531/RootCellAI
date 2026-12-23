@@ -1,0 +1,61 @@
+study,library,label_source,label_version,source_label,canonical_label,reference,ambiguity,decision,reason
+SRP171040,*,scPlantDB obs/Celltype,H5AD 2023-04-26,Columella root cap,Columella,arabidopsis_thaliana->PO:0009005->PO:0025059->PO:0020123->PO:0020132,direct,include,Explicit cell-type label.
+SRP171040,*,scPlantDB obs/Celltype,H5AD 2023-04-26,Lateral root cap,LRC,arabidopsis_thaliana->PO:0009005->PO:0025059->PO:0020123->PO:0020131,direct,include,Explicit cell-type label.
+SRP171040,*,scPlantDB obs/Celltype,H5AD 2023-04-26,Meristematic cell,,arabidopsis_thaliana->PO:0009005->PO:0004010,outside_core,outside_closed_set,Developmental state without a target tissue.
+SRP171040,*,scPlantDB obs/Celltype,H5AD 2023-04-26,Non-hair,Epidermis,arabidopsis_thaliana->PO:0009005->PO:0006036->PO:0000263,broader,include,Pool the epidermal parent and both hair fates at the tissue level.
+SRP171040,*,scPlantDB obs/Celltype,H5AD 2023-04-26,Pericycle,Stele,arabidopsis_thaliana->PO:0009005->PO:0020124->PO:0006203,broader,include,The database path places this type in the root stele.
+SRP171040,*,scPlantDB obs/Celltype,H5AD 2023-04-26,Phloem,Stele,arabidopsis_thaliana->PO:0009005->PO:0020124->PO:0005417,broader,include,The database path places this type in the root stele.
+SRP171040,*,scPlantDB obs/Celltype,H5AD 2023-04-26,Root cortex,Cortex,arabidopsis_thaliana->PO:0009005->PO:0025059->PO:0000258,direct,include,Explicit cell-type label.
+SRP171040,*,scPlantDB obs/Celltype,H5AD 2023-04-26,Root endodermis,Endodermis,arabidopsis_thaliana->PO:0009005->PO:0025059->PO:0000258->PO:0005059,direct,include,Explicit cell-type label.
+SRP171040,*,scPlantDB obs/Celltype,H5AD 2023-04-26,Root hair,Epidermis,arabidopsis_thaliana->PO:0009005->PO:0006036->PO:0000256,broader,include,Pool the epidermal parent and both hair fates at the tissue level.
+SRP171040,*,scPlantDB obs/Celltype,H5AD 2023-04-26,Root stele,Stele,arabidopsis_thaliana->PO:0009005->PO:0020124,direct,include,The database path places this type in the root stele.
+SRP171040,*,scPlantDB obs/Celltype,H5AD 2023-04-26,Stem cell niche,,arabidopsis_thaliana->PO:0009005->PO:0004010->SP:0000004,outside_core,outside_closed_set,Distinct compartment outside the six classes.
+SRP171040,*,scPlantDB obs/Celltype,H5AD 2023-04-26,Xylem,Stele,arabidopsis_thaliana->PO:0009005->PO:0020124->PO:0005352,broader,include,The database path places this type in the root stele.
+SRP173393,*,scPlantDB obs/Celltype,H5AD 2023-04-26,Columella root cap,Columella,arabidopsis_thaliana->PO:0009005->PO:0025059->PO:0020123->PO:0020132,direct,include,Explicit cell-type label.
+SRP173393,*,scPlantDB obs/Celltype,H5AD 2023-04-26,G1/G0 phase,,arabidopsis_thaliana->PO:0009005->PO:0004010->SP:0000001,outside_core,outside_closed_set,Cell cycle phase without tissue identity.
+SRP173393,*,scPlantDB obs/Celltype,H5AD 2023-04-26,G2/M phase,,arabidopsis_thaliana->PO:0009005->PO:0004010->SP:0000003,outside_core,outside_closed_set,Cell cycle phase without tissue identity.
+SRP173393,*,scPlantDB obs/Celltype,H5AD 2023-04-26,Lateral root cap,LRC,arabidopsis_thaliana->PO:0009005->PO:0025059->PO:0020123->PO:0020131,direct,include,Explicit cell-type label.
+SRP173393,*,scPlantDB obs/Celltype,H5AD 2023-04-26,Non-hair,Epidermis,arabidopsis_thaliana->PO:0009005->PO:0006036->PO:0000263,broader,include,Pool the epidermal parent and both hair fates at the tissue level.
+SRP173393,*,scPlantDB obs/Celltype,H5AD 2023-04-26,Root cap,,arabidopsis_thaliana->PO:0009005->PO:0025059->PO:0020123,outside_core,outside_closed_set,Unresolved between columella and lateral cap.
+SRP173393,*,scPlantDB obs/Celltype,H5AD 2023-04-26,Root cortex,Cortex,arabidopsis_thaliana->PO:0009005->PO:0025059->PO:0000258,direct,include,Explicit cell-type label.
+SRP173393,*,scPlantDB obs/Celltype,H5AD 2023-04-26,Root endodermis,Endodermis,arabidopsis_thaliana->PO:0009005->PO:0025059->PO:0000258->PO:0005059,direct,include,Explicit cell-type label.
+SRP173393,*,scPlantDB obs/Celltype,H5AD 2023-04-26,Root epidermis,Epidermis,arabidopsis_thaliana->PO:0009005->PO:0006036,parent_unspecified,include,Pool the epidermal parent and both hair fates at the tissue level.
+SRP173393,*,scPlantDB obs/Celltype,H5AD 2023-04-26,Root hair,Epidermis,arabidopsis_thaliana->PO:0009005->PO:0006036->PO:0000256,broader,include,Pool the epidermal parent and both hair fates at the tissue level.
+SRP173393,*,scPlantDB obs/Celltype,H5AD 2023-04-26,Root stele,Stele,arabidopsis_thaliana->PO:0009005->PO:0020124,direct,include,The database path places this type in the root stele.
+SRP173393,*,scPlantDB obs/Celltype,H5AD 2023-04-26,S phase,,arabidopsis_thaliana->PO:0009005->PO:0004010->SP:0000002,outside_core,outside_closed_set,Cell cycle phase without tissue identity.
+SRP173393,*,scPlantDB obs/Celltype,H5AD 2023-04-26,Sieve element,Stele,arabidopsis_thaliana->PO:0009005->PO:0020124->PO:0005417->PO:0025406,broader,include,The database path places this type in the root stele.
+SRP173393,*,scPlantDB obs/Celltype,H5AD 2023-04-26,Unknow,,arabidopsis_thaliana->SP:0000000,outside_core,outside_closed_set,Unassigned source label.
+SRP173393,*,scPlantDB obs/Celltype,H5AD 2023-04-26,Xylem,Stele,arabidopsis_thaliana->PO:0009005->PO:0020124->PO:0005352,broader,include,The database path places this type in the root stele.
+SRP182008,*,scPlantDB obs/Celltype,H5AD 2023-04-26,Columella root cap,Columella,arabidopsis_thaliana->PO:0009005->PO:0025059->PO:0020123->PO:0020132,direct,include,Explicit cell-type label.
+SRP182008,*,scPlantDB obs/Celltype,H5AD 2023-04-26,Companion cell,Stele,arabidopsis_thaliana->PO:0009005->PO:0020124->PO:0005417->PO:0000071,broader,include,The database path places this type in the root stele.
+SRP182008,*,scPlantDB obs/Celltype,H5AD 2023-04-26,G2/M phase,,arabidopsis_thaliana->PO:0009005->PO:0004010->SP:0000003,outside_core,outside_closed_set,Cell cycle phase without tissue identity.
+SRP182008,*,scPlantDB obs/Celltype,H5AD 2023-04-26,Lateral root cap,LRC,arabidopsis_thaliana->PO:0009005->PO:0025059->PO:0020123->PO:0020131,direct,include,Explicit cell-type label.
+SRP182008,*,scPlantDB obs/Celltype,H5AD 2023-04-26,Metaxylem,Stele,arabidopsis_thaliana->PO:0009005->PO:0020124->PO:0005352->PO:0000372,broader,include,The database path places this type in the root stele.
+SRP182008,*,scPlantDB obs/Celltype,H5AD 2023-04-26,Phloem/Pericycle,Stele,arabidopsis_thaliana->PO:0009005->PO:0020124->PO:0005417;PO:0006203,broader,include,Both alternatives are in the stele.
+SRP182008,*,scPlantDB obs/Celltype,H5AD 2023-04-26,Protoxylem,Stele,arabidopsis_thaliana->PO:0009005->PO:0020124->PO:0005352->PO:0000272,broader,include,The database path places this type in the root stele.
+SRP182008,*,scPlantDB obs/Celltype,H5AD 2023-04-26,Root cortex,Cortex,arabidopsis_thaliana->PO:0009005->PO:0025059->PO:0000258,direct,include,Explicit cell-type label.
+SRP182008,*,scPlantDB obs/Celltype,H5AD 2023-04-26,Root endodermis,Endodermis,arabidopsis_thaliana->PO:0009005->PO:0025059->PO:0000258->PO:0005059,direct,include,Explicit cell-type label.
+SRP182008,*,scPlantDB obs/Celltype,H5AD 2023-04-26,Root epidermis,Epidermis,arabidopsis_thaliana->PO:0009005->PO:0006036,parent_unspecified,include,Pool the epidermal parent and both hair fates at the tissue level.
+SRP182008,*,scPlantDB obs/Celltype,H5AD 2023-04-26,Root hair,Epidermis,arabidopsis_thaliana->PO:0009005->PO:0006036->PO:0000256,broader,include,Pool the epidermal parent and both hair fates at the tissue level.
+SRP182008,*,scPlantDB obs/Celltype,H5AD 2023-04-26,Root stele,Stele,arabidopsis_thaliana->PO:0009005->PO:0020124,direct,include,The database path places this type in the root stele.
+SRP182008,*,scPlantDB obs/Celltype,H5AD 2023-04-26,S phase,,arabidopsis_thaliana->PO:0009005->PO:0004010->SP:0000002,outside_core,outside_closed_set,Cell cycle phase without tissue identity.
+SRP182008,*,scPlantDB obs/Celltype,H5AD 2023-04-26,Sieve element,Stele,arabidopsis_thaliana->PO:0009005->PO:0020124->PO:0005417->PO:0025406,broader,include,The database path places this type in the root stele.
+SRP182008,*,scPlantDB obs/Celltype,H5AD 2023-04-26,Unknow,,arabidopsis_thaliana->SP:0000000,outside_core,outside_closed_set,Unassigned source label.
+SRP235541,*,scPlantDB obs/Celltype,H5AD 2023-04-26,Columella root cap,Columella,arabidopsis_thaliana->PO:0009005->PO:0025059->PO:0020123->PO:0020132,direct,include,Explicit cell-type label.
+SRP235541,*,scPlantDB obs/Celltype,H5AD 2023-04-26,Companion cell,Stele,arabidopsis_thaliana->PO:0009005->PO:0020124->PO:0005417->PO:0000071,broader,include,The database path places this type in the root stele.
+SRP235541,*,scPlantDB obs/Celltype,H5AD 2023-04-26,G2/M phase,,arabidopsis_thaliana->PO:0009005->PO:0004010->SP:0000003,outside_core,outside_closed_set,Cell cycle phase without tissue identity.
+SRP235541,*,scPlantDB obs/Celltype,H5AD 2023-04-26,Lateral root cap,LRC,arabidopsis_thaliana->PO:0009005->PO:0025059->PO:0020123->PO:0020131,direct,include,Explicit cell-type label.
+SRP235541,*,scPlantDB obs/Celltype,H5AD 2023-04-26,Meristematic cell,,arabidopsis_thaliana->PO:0009005->PO:0004010,outside_core,outside_closed_set,Developmental state without a target tissue.
+SRP235541,*,scPlantDB obs/Celltype,H5AD 2023-04-26,Metaxylem,Stele,arabidopsis_thaliana->PO:0009005->PO:0020124->PO:0005352->PO:0000372,broader,include,The database path places this type in the root stele.
+SRP235541,*,scPlantDB obs/Celltype,H5AD 2023-04-26,Non-hair,Epidermis,arabidopsis_thaliana->PO:0009005->PO:0006036->PO:0000263,broader,include,Pool the epidermal parent and both hair fates at the tissue level.
+SRP235541,*,scPlantDB obs/Celltype,H5AD 2023-04-26,Phloem parenchyma,Stele,arabidopsis_thaliana->PO:0009005->PO:0020124->PO:0005417->SP:0000005,broader,include,The database path places this type in the root stele.
+SRP235541,*,scPlantDB obs/Celltype,H5AD 2023-04-26,Phloem pole pericycle,Stele,arabidopsis_thaliana->PO:0009005->PO:0020124->PO:0006203->PO:0000065,broader,include,The database path places this type in the root stele.
+SRP235541,*,scPlantDB obs/Celltype,H5AD 2023-04-26,Protoxylem,Stele,arabidopsis_thaliana->PO:0009005->PO:0020124->PO:0005352->PO:0000272,broader,include,The database path places this type in the root stele.
+SRP235541,*,scPlantDB obs/Celltype,H5AD 2023-04-26,Root cortex,Cortex,arabidopsis_thaliana->PO:0009005->PO:0025059->PO:0000258,direct,include,Explicit cell-type label.
+SRP235541,*,scPlantDB obs/Celltype,H5AD 2023-04-26,Root endodermis,Endodermis,arabidopsis_thaliana->PO:0009005->PO:0025059->PO:0000258->PO:0005059,direct,include,Explicit cell-type label.
+SRP235541,*,scPlantDB obs/Celltype,H5AD 2023-04-26,Root hair,Epidermis,arabidopsis_thaliana->PO:0009005->PO:0006036->PO:0000256,broader,include,Pool the epidermal parent and both hair fates at the tissue level.
+SRP235541,*,scPlantDB obs/Celltype,H5AD 2023-04-26,Root procambium,Stele,arabidopsis_thaliana->PO:0009005->PO:0020124->PO:0006307,broader,include,The database path places this type in the root stele.
+SRP235541,*,scPlantDB obs/Celltype,H5AD 2023-04-26,Root stele,Stele,arabidopsis_thaliana->PO:0009005->PO:0020124,direct,include,The database path places this type in the root stele.
+SRP235541,*,scPlantDB obs/Celltype,H5AD 2023-04-26,S phase,,arabidopsis_thaliana->PO:0009005->PO:0004010->SP:0000002,outside_core,outside_closed_set,Cell cycle phase without tissue identity.
+SRP235541,*,scPlantDB obs/Celltype,H5AD 2023-04-26,Sieve element,Stele,arabidopsis_thaliana->PO:0009005->PO:0020124->PO:0005417->PO:0025406,broader,include,The database path places this type in the root stele.
+SRP235541,*,scPlantDB obs/Celltype,H5AD 2023-04-26,Xylem pole pericycle,Stele,arabidopsis_thaliana->PO:0009005->PO:0020124->PO:0006203->PO:0000064,broader,include,The database path places this type in the root stele.

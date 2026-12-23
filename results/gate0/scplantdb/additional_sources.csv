@@ -1,0 +1,4 @@
+file,url,scope,mtime_utc,bytes,sha256
+annotation.tail,https://biobigdata.nju.edu.cn/scplantdb/static/genome_info/arabidopsis_thaliana.zip,bytes 1329145866-1333785459 (GTF and reference.json),2026-12-21T13:58:29.262883+00:00,4639594,f92c8716b577688804ad5a2469ca46660b1ef8964e78c6de0604759d0e8d760a
+markers.csv.gz,https://biobigdata.nju.edu.cn/scplantdb/static/marker_table/arabidopsis_thaliana.marker_fd.csv.gz,celltype_id and clusterName by dataset only,2026-12-21T13:59:16.544083+00:00,5862155,8d72f44f089e42022c1f26e977e29a42fa0dcdd6168d016b064ab0399eb60b0e
+marker.js,https://biobigdata.nju.edu.cn/scplantdb/js/426.75a1174b.js,download links,2026-12-21T13:57:48.271491+00:00,55915,108b5b2c2df4836aaec51d54fc11dbe3c5a02309b29b5f3aa8cbf84ef543162a

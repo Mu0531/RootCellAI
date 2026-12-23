@@ -1,0 +1,18 @@
+study,sample,ident,Genotype,Tissue,ACE,Condition,role,reporter,rows,labels,endodermis,LRC
+SRP171040,GSM3490689,SRX5074330,Col-0,Root tip,5 days after germination,Normal,reporter,WER-GFP,12666,12,1325,517
+SRP171040,GSM3490690,SRX5074331,Col-0,Root tip,5 days after germination,Normal,reporter,WER-GFP,4140,12,465,273
+SRP171040,GSM3490691,SRX5074332,Col-0,Root tip,5 days after germination,Normal,reporter,WER-GFP,4374,12,440,416
+SRP171040,GSM3490692,SRX5074333,Col-0 (rhd6),Root tip,5 days after germination,Normal,exclude,,7673,12,1142,596
+SRP171040,GSM3490693,SRX5074334,Col-0 (gl2),Root tip,5 days after germination,Normal,exclude,,5103,12,296,735
+SRP173393,GSM3511858,SRX5128615,Col-0,Root tip,6 days old seedling,Normal,WT,,6092,15,212,804
+SRP173393,GSM3511859,SRX5128616,Col-0 (pMIR166A:erGFP reporter line),Root tip,6 days old seedling,Normal,reporter,pMIR166A:erGFP,5172,15,240,735
+SRP173393,GSM3511860,SRX5128617,Col-0 (shr-3),Root tip,6 days old seedling,Normal,exclude,,1988,15,117,358
+SRP182008,Root_01,SRX5290443,Col-0,Root tip,10 days old seedling,Normal,WT,,13514,15,854,948
+SRP235541,GSM4212550,SRX7299165-BDR3-1,Col-0,Root tip,6 days old seedling,Normal,WT,,4980,18,425,579
+SRP235541,GSM4212550,SRX7299165-BDR3-2,Col-0,Root tip,6 days old seedling,Normal,WT,,5463,18,487,572
+SRP235541,GSM4212551,SRX7299166-BDR4-1,Col-0,Root tip,6 days old seedling,Normal,WT,,3788,18,349,426
+SRP235541,GSM4212551,SRX7299166-BDR4-2,Col-0,Root tip,6 days old seedling,Normal,WT,,4028,18,364,425
+SRP235541,GSM4212552,SRX7299167-BDR5-1,Col-0,Root tip,6 days old seedling,Normal,WT,,4620,18,456,563
+SRP235541,GSM4212552,SRX7299167-BDR5-2,Col-0,Root tip,6 days old seedling,Normal,WT,,4919,18,497,565
+SRP330542,GSM5492069,SRX11609803,Col-0 (bri TRIPLE),Root tip,6 days old seedling,Normal,exclude,,10512,16,675,1892
+SRP330542,GSM5492070,SRX11609804,Col-0 (bri T-RESCUE),Root tip,6 days old seedling,Normal,exclude,,12094,16,981,3350

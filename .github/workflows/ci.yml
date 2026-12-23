@@ -1,0 +1,58 @@
+name: RootCellAI Release Verification
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  PYTHONUTF8: "1"
+  PYTHONDONTWRITEBYTECODE: "1"
+  PYTHONHASHSEED: "20261222"
+  CUBLAS_WORKSPACE_CONFIG: ":4096:8"
+  OMP_NUM_THREADS: "12"
+  MKL_NUM_THREADS: "12"
+  OPENBLAS_NUM_THREADS: "12"
+  NUMBA_NUM_THREADS: "12"
+  NUMEXPR_NUM_THREADS: "12"
+
+jobs:
+  release-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run release integrity, compilation, link, and hygiene checks
+        run: python -B scripts/check_release.py
+
+  pytest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install CPU test dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install \
+            numpy scipy pandas anndata scanpy scikit-misc \
+            scikit-learn lightgbm psutil pytest
+
+      - name: Run unit tests (GPU tests skipped on CPU runner)
+        run: python -B -m pytest tests -v -ra -p no:cacheprovider

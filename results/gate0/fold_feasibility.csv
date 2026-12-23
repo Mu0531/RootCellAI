@@ -1,0 +1,13 @@
+policy,outer,inner,train,endodermis_outer,outer_endo_below_draft_minimum,training_classes_below_10,minimum_train
+single,SRP171040,SRP173393,SRP235541,1367,False,Columella|Epidermis|Root hair|Stele,1
+single,SRP171040,SRP235541,SRP173393,1367,False,,121
+single,SRP173393,SRP171040,SRP235541,173,False,Columella|Epidermis|Root hair|Stele,1
+single,SRP173393,SRP235541,SRP171040,173,False,LRC,4
+single,SRP235541,SRP171040,SRP173393,17,True,,121
+single,SRP235541,SRP173393,SRP171040,17,True,LRC,4
+single_plus_concordant,SRP171040,SRP173393,SRP235541,1367,False,,59
+single_plus_concordant,SRP171040,SRP235541,SRP173393,1367,False,,121
+single_plus_concordant,SRP173393,SRP171040,SRP235541,173,False,,59
+single_plus_concordant,SRP173393,SRP235541,SRP171040,173,False,LRC,4
+single_plus_concordant,SRP235541,SRP171040,SRP173393,475,False,,121
+single_plus_concordant,SRP235541,SRP173393,SRP171040,475,False,LRC,4
