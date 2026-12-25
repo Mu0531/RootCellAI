@@ -1,4 +1,4 @@
-"""Synthetic checks for D32–36 and the D42–44 supplementary decisions."""
+"""Synthetic checks for attribution, marker enrichment, and error-review matching."""
 import math
 import numpy as np
 import pytest

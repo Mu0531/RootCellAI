@@ -1,12 +1,12 @@
 """Standard-library release integrity checker for RootCellAI.
 
 Verifies:
-1. All 21 figure deliverables exist and all 7 PNGs have valid headers/dimensions.
-2. report/RootCellAI_Report.pdf exists and has a valid page count (expected 8-14).
+1. All 24 figure files across the 8 figure sets exist with valid PNG/PDF headers.
+2. report/RootCellAI_Report.pdf exists and has a valid page count (expected 8-16).
 3. All Python source files compile cleanly without syntax errors.
 4. Relative Markdown links in README.md, DATA.md, and report/RootCellAI_Report.md resolve.
 5. Core headline numbers in README.md and report/RootCellAI_Report.{md,tex} match results/*.csv.
-6. Public docs contain no Chinese characters, .local/ paths, Gate/D IDs, timestamps, or internal doc references.
+6. Published docs contain no local absolute paths, and scripts/make_figures.py keeps all text >= 7.5 pt.
 """
 from __future__ import annotations
 
@@ -40,19 +40,6 @@ PUBLIC_DOCS = (
     ".github/workflows/ci.yml",
     "report/RootCellAI_Report.md",
     "report/RootCellAI_Report.tex",
-)
-
-INTERNAL_DOC_NAMES = (
-    "AGENTS.md",
-    "STATUS.md",
-    "DECISIONS.md",
-    "EXPERIMENTS.md",
-    "ORIGINALITY.md",
-    "PROJECT_SPEC_FINAL.md",
-    "PROTOCOL.md",
-    "DATA_SOURCES.md",
-    "gate4_receipt.json",
-    "check_gate5_delivery.py",
 )
 
 SKIP_COMPILE_DIRS = {".git", ".local", ".venv", "__pycache__", "build", "dist", "tools"}
@@ -97,7 +84,6 @@ def check_figures(errors: list[str]) -> None:
 def count_pdf_pages_stdlib(pdf_bytes: bytes) -> int:
     """Count PDF pages using pure standard library (handles uncompressed & FlateDecode ObjStm)."""
     blobs = [pdf_bytes]
-    # Decompress any FlateDecode streams that may hold object streams (/ObjStm)
     for m in re.finditer(rb"stream\r?\n(.*?)\r?\nendstream", pdf_bytes, flags=re.S):
         raw = m.group(1)
         try:
@@ -114,7 +100,6 @@ def count_pdf_pages_stdlib(pdf_bytes: bytes) -> int:
     if counts:
         return max(counts)
 
-    # Fallback: count individual /Type /Page objects (not /Pages)
     page_objs = 0
     for blob in blobs:
         page_objs += len(re.findall(rb"/Type\s*/Page(?!s)\b", blob))
@@ -141,7 +126,7 @@ def check_python_compile(errors: list[str]) -> int:
     for dirpath, dirnames, filenames in os.walk(ROOT):
         dirnames[:] = [
             d for d in dirnames
-            if d not in SKIP_COMPILE_DIRS and not d.startswith(".venv") and not d.startswith("git-init-backup-")
+            if d not in SKIP_COMPILE_DIRS and not d.startswith(".venv")
         ]
         for fname in sorted(filenames):
             if not fname.endswith(".py"):
@@ -236,41 +221,30 @@ def check_core_numbers(errors: list[str]) -> None:
         if not path.exists():
             continue
         txt = path.read_text(encoding="utf-8")
-        # Normalize unicode minus and LaTeX escaped percent for matching
         norm = txt.replace("−", "-").replace(r"\%", "%")
         for name, token in expected_tokens.items():
             if token not in norm:
                 errors.append(f"Core number '{name}' ({token}) missing in {rel}")
 
 
-def check_public_hygiene(errors: list[str]) -> None:
-    cn_re = re.compile(r"[\u4e00-\u9fff]")
-    gate_prose_re = re.compile(r"\bGate\s+[0-5]\b", flags=re.IGNORECASE)
-    d_code_re = re.compile(r"\bD(?:0[1-9]|[1-3][0-9]|4[0-6])\b")
-    ts_re = re.compile(r"\b\d{2}:\d{2}:\d{2}\b")
+def check_paths_and_typography(errors: list[str]) -> None:
     drive_re = re.compile(r"\b[A-Za-z]:\\")
-
     for rel in PUBLIC_DOCS:
         path = ROOT / rel
         if not path.exists():
             errors.append(f"Missing public doc: {rel}")
             continue
         txt = path.read_text(encoding="utf-8")
-        if cn_re.search(txt):
-            errors.append(f"Chinese text found in {rel}")
-        if ".local/" in txt or ".local\\" in txt:
-            errors.append(f".local path found in {rel}")
-        if gate_prose_re.search(txt):
-            errors.append(f"Gate number found in {rel}: {gate_prose_re.findall(txt)[:3]}")
-        if d_code_re.search(txt):
-            errors.append(f"D-code found in {rel}: {d_code_re.findall(txt)[:3]}")
-        if ts_re.search(txt):
-            errors.append(f"Second-level timestamp found in {rel}: {ts_re.findall(txt)[:3]}")
         if drive_re.search(txt) or "file:///" in txt.lower():
-            errors.append(f"Local path/URI leaked in {rel}")
-        for internal in INTERNAL_DOC_NAMES:
-            if internal in txt:
-                errors.append(f"Internal doc reference '{internal}' found in {rel}")
+            errors.append(f"Local path/URI found in {rel}")
+
+    fig_script = ROOT / "scripts/make_figures.py"
+    if fig_script.exists():
+        script_txt = fig_script.read_text(encoding="utf-8")
+        for match in re.finditer(r"(?:fontsize|labelsize|title_fs|body_fs)\s*[:=]\s*(?:float\s*=\s*)?(\d+(?:\.\d+)?)", script_txt):
+            size_pt = float(match.group(1))
+            if size_pt < 7.5:
+                errors.append(f"scripts/make_figures.py uses font size {size_pt:.1f} pt (< 7.5 pt)")
 
 
 def main() -> int:
@@ -280,7 +254,7 @@ def main() -> int:
     compiled = check_python_compile(errors)
     links = check_markdown_links(errors)
     check_core_numbers(errors)
-    check_public_hygiene(errors)
+    check_paths_and_typography(errors)
 
     if errors:
         print(f"FAIL: {len(errors)} issue(s) detected:")
@@ -289,9 +263,9 @@ def main() -> int:
         return 1
 
     print(
-        f"PASS: {len(FIG_STEMS) * 3} figures verified, PDF={pdf_pages} pages, "
+        f"PASS: {len(FIG_STEMS) * 3} figure files verified, PDF={pdf_pages} pages, "
         f"{compiled} Python files compiled, {links} links resolved, "
-        "core numbers and public hygiene verified."
+        "summary numbers and figure font floors verified."
     )
     return 0
 

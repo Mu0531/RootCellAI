@@ -268,7 +268,7 @@ def markdown(metrics, summary, ranking, fits):
             "LogReg decision function or LightGBM raw score vector. Centroid uses Pearson "
             "correlations and has no probability AP. The curves display observed points rounded "
             "to half an SVG unit. AP uses the full unrounded scores.",
-            "The [protocol](../../../PROTOCOL.md) uses a shared [scPlantDB reference](../../../data/DATA_SOURCES.md). "
+            "The [benchmark overview](../../../README.md) uses a shared [scPlantDB reference](../../../DATA.md). "
             "The scores measure agreement with these silver labels in a six-class, closed-set task. "
             "Four root-tip or near-tip studies provide limited replication. Neither biological "
             "correctness nor calibration follows from the classification scores. Gate 1 does not "

@@ -1,4 +1,4 @@
-"""Synthetic D37 regression and negative controls."""
+"""Synthetic confounder-ablation regression and negative controls."""
 import numpy as np
 import pytest
 from scipy.sparse import csr_matrix

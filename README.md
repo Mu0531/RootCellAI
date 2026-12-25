@@ -44,12 +44,12 @@ Five candidate *A. thaliana* root droplet scRNA-seq studies in scPlantDB (He et 
 
 ## RQ1: Within-Study vs. Cross-Study Generalization
 
-All five model configurations—Centroid, L2-regularized LogReg, LightGBM, single-seed MLP (MLP P0, seed 20261222), and 3-seed MLP ensemble—were trained with fold-isolated preprocessing: training-only top-2,000 HVG selection via Seurat v3 (`batch_key="study"`), CP10K + log1p normalization, and training-fitted z-score standardization clipped to ±10. Higher-capacity models gained the most over Centroid on random splits (+0.12 for LightGBM), yet most of that margin disappeared on unseen studies (+0.04 over Centroid).
+All five model configurations—Centroid, L2-regularized LogReg, LightGBM, single-seed MLP (seed 20261222), and 3-seed MLP ensemble—were trained with fold-isolated preprocessing: training-only top-2,000 HVG selection via Seurat v3 (`batch_key="study"`), CP10K + log1p normalization, and training-fitted z-score standardization clipped to ±10. Higher-capacity models gained the most over Centroid on random splits (+0.12 for LightGBM), yet most of that margin disappeared on unseen studies (+0.04 over Centroid).
 
 Per-class results highlight two contrasting patterns:
 
 - **Bidirectional root-cap confusion (Columella ↔ LRC):** Columella (mean LODO F1 0.42–0.51) and LRC (0.51–0.63) drove cross-study error, reversing dominant direction between studies (75–84% of Columella predicted as LRC in SRP171040 vs. 64–77% of LRC predicted as Columella in SRP173393) while showing mutual confusion in SRP182008 and SRP235541.
-- **Centroid leads Endodermis F1:** Across unseen studies, the nearest-centroid baseline achieved the highest mean Endodermis F1 (**0.90**, vs. 0.82–0.84 for LogReg, LightGBM, and MLP). Probabilistic models still ranked Endodermis well (average precision [AP] 0.90–0.94), with study-specific misclassification into Epidermis (13.5% in SRP173393), Cortex (13.3% in SRP182008), and Stele (22.0% in SRP235541) for MLP P0.
+- **Centroid leads Endodermis F1:** Across unseen studies, the nearest-centroid baseline achieved the highest mean Endodermis F1 (**0.90**, vs. 0.82–0.84 for LogReg, LightGBM, and MLP). Probabilistic models still ranked Endodermis well (average precision [AP] 0.90–0.94), with study-specific misclassification into Epidermis (13.5% in SRP173393), Cortex (13.3% in SRP182008), and Stele (22.0% in SRP235541) for the single-seed MLP.
 
 *(Per-study confusion matrices and Endodermis precision–recall curves are in Figure 3 and Supplementary Figure S1 of the [technical report](report/RootCellAI_Report.pdf).)*
 
@@ -58,7 +58,7 @@ Per-class results highlight two contrasting patterns:
 | Centroid | 0.833 | 0.728 | +0.105 | NA | NA | NA | NA | NA | NA |
 | LogReg | 0.920 | 0.753 | +0.167 | 0.900 | 4.6 | 3.1 | 1.9 | −1.5 | +2.6 |
 | LightGBM | 0.955 | 0.764 | +0.191 | 0.940 | 15.6 | 3.4 | 3.5 | −2.8 | +3.5 |
-| MLP P0 (seed 20261222) | 0.940 | 0.755 | +0.185 | 0.909 | 7.7 | 2.4 | 2.2 | −0.26 | +3.0 |
+| MLP (seed 20261222) | 0.940 | 0.755 | +0.185 | 0.909 | 7.7 | 2.4 | 2.2 | −0.26 | +3.0 |
 | MLP ensemble | 0.944 | 0.760 | +0.184 | 0.916 | 9.4 | 2.8 | 2.4 | −0.90 | +3.2 |
 
 *Note:* B − A was the original primary comparison. Mean `|c − 0.90|` is reported in percentage points (pp) across the 4 held-out studies (`results/gate3/locked.csv`).
@@ -75,18 +75,18 @@ For identical outer-LODO classifiers, we compared three calibration states using
 
 Comparing all three states separates two distinct effects:
 
-1. **Coverage accuracy comes from choosing the cutoff on held-out studies, not from temperature scaling.** In-domain tuning (A) produced overly strict cutoffs (MLP P0 mean $\tau_A = 0.92$) and under-covered 4 of 4 unseen studies (mean coverage 82%, mean $|c - 0.90| = 7.7$ pp). Choosing $\tau$ on held-out training studies brought mean coverage error down to **2.4 pp under B** (mean coverage 91%) and **2.2 pp under U** (mean coverage 90%)—with the same pattern across every model (A / B / U: LogReg 4.6 / 3.1 / 1.9 pp, LightGBM 15.6 / 3.4 / 3.5 pp, MLP P0 7.7 / 2.4 / 2.2 pp, MLP ensemble 9.4 / 2.8 / 2.4 pp).
-2. **Temperature scaling improves probability calibration (NLL and ECE), not coverage error.** On MLP P0, held-out-study temperature scaling (B) reduced NLL from 1.66 (U) and 0.79 (A) to 0.63 (B), and reduced 15-bin ECE from 0.17 (U) and 0.13 (A) to 0.075 (B).
+1. **Coverage accuracy comes from choosing the cutoff on held-out studies, not from temperature scaling.** In-domain tuning (A) produced overly strict cutoffs (MLP mean $\tau_A = 0.92$) and under-covered 4 of 4 unseen studies (mean coverage 82%, mean $|c - 0.90| = 7.7$ pp). Choosing $\tau$ on held-out training studies brought mean coverage error down to **2.4 pp under B** (mean coverage 91%) and **2.2 pp under U** (mean coverage 90%)—with the same pattern across every model (A / B / U: LogReg 4.6 / 3.1 / 1.9 pp, LightGBM 15.6 / 3.4 / 3.5 pp, MLP 7.7 / 2.4 / 2.2 pp, MLP ensemble 9.4 / 2.8 / 2.4 pp).
+2. **Temperature scaling improves probability calibration (NLL and ECE), not coverage error.** On the single-seed MLP, held-out-study temperature scaling (B) reduced NLL from 1.66 (U) and 0.79 (A) to 0.63 (B), and reduced 15-bin ECE from 0.17 (U) and 0.13 (A) to 0.075 (B).
 
-At a fixed equal 90% acceptance rate, B vs. A swapped only 51–66 cells per study in MLP P0 (< 0.75% of accepted cells), confirming that selective-acceptance differences stem mainly from threshold placement rather than score reordering. However, held-out-study calibration did not eliminate study-specific Endodermis coverage gaps (−8.8 to +6.5 pp under B; see Figure 5 in the [technical report](report/RootCellAI_Report.pdf)).
+At a fixed equal 90% acceptance rate, B vs. A swapped only 51–66 cells per study in the single-seed MLP (< 0.75% of accepted cells), confirming that selective-acceptance differences stem mainly from threshold placement rather than score reordering. However, held-out-study calibration did not eliminate study-specific Endodermis coverage gaps (−8.8 to +6.5 pp under B; see Figure 5 in the [technical report](report/RootCellAI_Report.pdf)).
 
-![Figure 4: Reliability diagrams for MLP P0 and four-model U/A/B NLL, ECE, and Brier score comparison](figures/fig4_calibration_reliability.png)
+![Figure 4: Reliability diagrams for single-seed MLP and four-model U/A/B NLL, ECE, and Brier score comparison](figures/fig4_calibration_reliability.png)
 
 ---
 
 ## RQ3: Error Modes, Attribution Limits, and Candidate Confounder Ablation
 
-Uncalibrated high confidence ($T = 1$, MSP ≥ 0.90) covered 92.8%–94.7% of closed-set cells in MLP P0 and included concentrated Endodermis disagreements (642 FP in SRP171040; 276 FN in SRP235541; 467 nearest-UMI matched pairs). Positive Top-50 Endodermis attribution lists met BH-FDR $q \le 0.05$ against the 6-gene Shahan et al. (2022) marker panel (A) in 6 of 12 tests. Because the marker panel and labels share sources, this is not independent validation. While native LightGBM TreeSHAP satisfied additive completeness within $1.0 \times 10^{-11}$, 64-step zero-baseline Integrated Gradients on MLP P0 had large completeness residuals (14.1% median, 75.8% P95 relative residual), so MLP attributions are reported only as qualitative reference.
+Uncalibrated high confidence ($T = 1$, MSP ≥ 0.90) covered 92.8%–94.7% of closed-set cells in the single-seed MLP and included concentrated Endodermis disagreements (642 FP in SRP171040; 276 FN in SRP235541; 467 nearest-UMI matched pairs). Positive Top-50 Endodermis attribution lists met BH-FDR $q \le 0.05$ against the 6-gene Shahan et al. (2022) marker panel (A) in 6 of 12 tests. Because the marker panel and labels share sources, this is not independent validation. While native LightGBM TreeSHAP satisfied additive completeness within $1.0 \times 10^{-11}$, 64-step zero-baseline Integrated Gradients on the single-seed MLP had large completeness residuals (14.1% median, 75.8% P95 relative residual), so MLP attributions are reported only as qualitative reference.
 
 Deleting the 3,873-gene candidate confounder union (B ∪ C ∪ D: 120 organelle, 246 cytosolic 80S ribosomal, and 3,533 Denyer bulk protoplasting-induced genes) across all 33 folds (99 fits) lowered random-split F1 without consistently improving LODO Macro-F1, and the effect cannot be attributed to any single gene category.
 
@@ -94,7 +94,7 @@ Deleting the 3,873-gene candidate confounder union (B ∪ C ∪ D: 120 organelle
 |---|---|---|---|---|
 | LogReg | 0.753 → 0.744 (−0.0089) | 0.900 → 0.912 (+0.012) | −0.015 → −0.0046 (+0.011) | −0.022 → −0.014 (+0.0077) |
 | LightGBM | 0.764 → 0.764 (+0.00093) | 0.940 → 0.946 (+0.0061) | −0.122 → −0.107 (+0.015) | −0.067 → −0.050 (+0.017) |
-| MLP P0 (seed 20261222) | 0.755 → 0.751 (−0.0039) | 0.909 → 0.904 (−0.0047) | −0.053 → −0.029 (+0.023) | −0.021 → −0.0082 (+0.013) |
+| MLP (seed 20261222) | 0.755 → 0.751 (−0.0039) | 0.909 → 0.904 (−0.0047) | −0.053 → −0.029 (+0.023) | −0.021 → −0.0082 (+0.013) |
 | MLP ensemble | Not run | — | — | — |
 
 ![Figure 6: High-confidence Endodermis errors, cross-split attribution stability, marker enrichment and IG error, and 3,873-gene confounder ablation](figures/fig6_rq3_error_attribution_ablation.png)
@@ -119,7 +119,7 @@ Because raw expression matrices (`data/`) and cell-level prediction/model arrays
    # or via GNU Make:
    make report
    ```
-3. **CSV-backed figure regeneration** (Figures 1, 2, 4, 6, and S2):
+3. **CSV-backed figure regeneration** (Figures 1, 2, 4, 6, S1, and S2):
    ```sh
    python -B scripts/make_figures.py --csv-only
    ```
@@ -130,7 +130,7 @@ Because raw expression matrices (`data/`) and cell-level prediction/model arrays
 
 ### Full Retraining & Curve-Based Figure Regeneration
 
-Full end-to-end retraining and regeneration of Figures 3, 5, and S1 (`scripts/make_figures.py`, which reads local PR and risk-coverage curve arrays) require:
+Full end-to-end retraining and regeneration of Figures 3 and 5 (`scripts/make_figures.py`, which reads local PR and risk-coverage curve arrays from `--artifacts-dir`) require:
 
 1. Acquiring the four *A. thaliana* root H5AD matrices and marker tables from scPlantDB per [DATA.md](DATA.md) and exporting AGI sparse matrices with R (`src/data/export_agi.R`).
 2. Installing the Python environment from `pyproject.toml` / `uv.lock` (or using `Dockerfile` for CPU baselines; GPU MLP runs used PyTorch with CUDA).

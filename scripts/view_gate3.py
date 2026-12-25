@@ -72,11 +72,11 @@ tr:hover td{background:#fcf4df}.scroll{overflow:auto}.caption{color:#4b6669;font
 cells rose in all four. The signed Endodermis gap increased in two studies and decreased in two.</p>
 <b style="color:#b34a1b">● A &nbsp; In-domain TS</b> &nbsp; &nbsp;
 <b style="color:#007b6a">● B &nbsp; Inner-LODO TS</b>
-<div class="pair"><section><small>PRIMARY ENDPOINT 1 &nbsp; / &nbsp; MLP P0</small>
+<div class="pair"><section><small>COVERAGE ERROR &nbsp; / &nbsp; MLP</small>
 <h2>Absolute deviation from 90%</h2><div id="dev"></div>
 <p class="caption">Closer to zero means better transfer. Mean deviation fell from 7.73 to 2.45 percentage points.
 The uncalibrated reference averaged 2.21 points.</p></section>
-<section><small>PRIMARY ENDPOINT 2 &nbsp; / &nbsp; MLP P0</small><h2>Endodermis coverage minus overall coverage</h2>
+<section><small>CLASS COVERAGE GAP &nbsp; / &nbsp; MLP</small><h2>Endodermis coverage minus overall coverage</h2>
 <div id="gap"></div><p class="caption">Negative values indicate lower coverage of Endodermis.
 The signed mean changed from −1.84 to −2.10 points. Opposite signs across studies limit its interpretation.</p>
 </section></div>
@@ -86,7 +86,7 @@ The signed mean changed from −1.84 to −2.10 points. Opposite signs across st
 <option value="calibration">Calibration</option><option value="classes">Reference class</option>
 <option value="switches">Acceptance switches</option><option value="thresholds">Predicted class cutoffs</option>
 <option value="outside">Outside supplement</option></select></label>
-<label>Model<select id="model"><option value="mlp_20261222">MLP P0</option><option value="mlp_ens">MLP ensemble</option>
+<label>Model<select id="model"><option value="mlp_20261222">MLP</option><option value="mlp_ens">MLP ensemble</option>
 <option value="logreg">LogReg</option><option value="lgbm">LightGBM</option></select></label>
 <label>Rule<select id="policy"></select></label><label>View<select id="comparison"></select></label>
 <label>State<select id="state"></select></label><label>Class<select id="label"></select></label>

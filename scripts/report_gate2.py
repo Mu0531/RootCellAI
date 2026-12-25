@@ -18,8 +18,8 @@ from src.runtime import ROOT, digest, require
 from src.tasks import serial
 
 NAMES = dict(centroid="Centroid", logreg="LogReg", lgbm="LightGBM",
-             mlp_20261222="MLP 20261222 (P0)", mlp_20261223="MLP 20261223",
-             mlp_20261224="MLP 20261224", mlp_ens="MLP ensemble")
+             mlp_20261222="MLP (seed 20261222)", mlp_20261223="MLP (seed 20261223)",
+             mlp_20261224="MLP (seed 20261224)", mlp_ens="MLP ensemble")
 PRIMARY = (*cpu.MODELS, MODELS[0])
 EQUAL = "equal_mean"
 MEASURES = ("random_f1", "lodo_f1", "delta_f1", "random_ba", "lodo_ba", "random_mcc",
@@ -142,9 +142,9 @@ def render(metrics, arrays, main, data, cost):
               "training variability on the same studies. They do not add independent studies. Classification "
               "alone cannot establish biological correctness or calibration. Gate 2 uses no temperature "
               "scaling, acceptance thresholds or rejection comparisons.")
-    title = "Gate 2 · MLP classification"
+    title = "MLP classification summary"
     md = ["# " + title, intro, "[Study tables, curves and matrices](classification.html) · "
-          "[Verification](verification.json) · [Per-fit records](fits.csv) · [Frozen design](../../../PROJECT_SPEC_FINAL.md)",
+          "[Verification](verification.json) · [Per-fit records](fits.csv)",
           "## Four studies, equally weighted", guide, md_table(HEAD, formatted(main, EQUAL))]
     html = ['<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" '
             'content="width=device-width,initial-scale=1"><title>' + title + '</title><style>' +

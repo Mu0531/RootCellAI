@@ -1,4 +1,4 @@
-"""Serial D37 fits against the authenticated Gate 1 packets. No evaluation."""
+"""Run serial confounder-ablation fits against the saved split packets."""
 from pathlib import Path
 import traceback
 import warnings

@@ -260,8 +260,8 @@ def card(h, m, rep, z):
 
 
 def markdown(tables, stats):
-    lines = ["# Transfer of locked acceptance thresholds across four root studies", "",
-             "**Gate 3 · LODO · protocol v1.2.1 · D19–D31**", "",
+    lines = ["# Transfer of training-selected acceptance thresholds across four root studies", "",
+             "**LODO · protocol v1.2.1**", "",
              "The primary comparison is the single-seed MLP (20261222), paired B minus A. "
              "Smaller absolute deviation means closer transfer to 90%. A negative gap means lower "
              "coverage of reference Endodermis than of the full closed set. A positive change in "
@@ -335,8 +335,7 @@ def markdown(tables, stats):
                   "frame, protoplast selection and depth-related deduplication in SRP235541 limit "
                   "interpretation. Heavily suberized cells may be absent. Only one study met the "
                   "[subgroup support rule](../gate0/v12/subgroup.csv), so no subgroup comparison was made.",
-                  "", "[Protocol](../../PROTOCOL.md) · [Execution decisions](../../DECISIONS.md) · "
-                  "[Independent replay](verification.json) · [Task records](tasks.csv)", ""])
+                  "", "[Independent replay](verification.json) · [Task records](tasks.csv)", ""])
     return "\n".join(lines)
 
 

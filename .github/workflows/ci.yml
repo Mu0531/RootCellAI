@@ -32,7 +32,7 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Run release integrity, compilation, link, and hygiene checks
+      - name: Run release integrity, compilation, link, and summary-table checks
         run: python -B scripts/check_release.py
 
   pytest:

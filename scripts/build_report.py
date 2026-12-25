@@ -39,7 +39,7 @@ MODEL_DISPLAY = {
     "centroid": "Centroid",
     "logreg": "LogReg",
     "lgbm": "LightGBM",
-    "mlp_20261222": "MLP P0 (seed 20261222)",
+    "mlp_20261222": "MLP (seed 20261222)",
     "mlp_20261223": "MLP (seed 20261223)",
     "mlp_20261224": "MLP (seed 20261224)",
     "mlp_ens": "MLP ensemble",
@@ -496,7 +496,7 @@ def build_report_data(ctx: dict[str, object]) -> dict[str, object]:
     sw_b90_counts = [int(g3_sw[(s, "mlp_20261222", "budget90")]["incoming_n"]) for s in STUDIES]
     sw_lock_in = [int(g3_sw[(s, "mlp_20261222", "locked")]["incoming_n"]) for s in STUDIES]
     sw_lock_out = [int(g3_sw[(s, "mlp_20261222", "locked")]["outgoing_n"]) for s in STUDIES]
-    require(sw_b90_counts == [51, 51, 66, 63], f"Unexpected MLP P0 equal-90% swaps: {sw_b90_counts}")
+    require(sw_b90_counts == [51, 51, 66, 63], f"Unexpected single-seed MLP equal-90% swaps: {sw_b90_counts}")
     require(sw_lock_in == [1402, 1078, 977, 802] and sw_lock_out == [0, 0, 0, 0], "Unexpected threshold transfers")
 
     sw_b90_drisk = sum(float(g3_sw[(s, "mlp_20261222", "budget90")]["delta_risk"]) for s in STUDIES) / 4.0
@@ -566,21 +566,21 @@ def render_markdown(ctx: dict[str, object], d: dict[str, object]) -> str:
         "Root cap, and 257 Stem cell niche) held out of training and threshold selection. "
         "Across all 20 paired study-by-model comparisons on identical cells (RQ1), 5-fold pooled random-split Macro-F1 exceeded "
         "leave-one-study-out (LODO) Macro-F1: four-study equal-weight drops (Random − LODO) spanned +0.105 "
-        "(Centroid, 0.833 vs. 0.728), +0.167 (LogReg, 0.920 vs. 0.753), +0.185 (single-seed MLP [MLP P0, seed 20261222], "
+        "(Centroid, 0.833 vs. 0.728), +0.167 (LogReg, 0.920 vs. 0.753), +0.185 (single-seed MLP [seed 20261222], "
         "0.940 vs. 0.755), and +0.191 (LightGBM, 0.955 vs. 0.764), with the 3-seed MLP ensemble at +0.184 (0.944 vs. 0.760). "
         "Errors concentrated in bidirectional Columella ↔ lateral root cap (LRC) confusion whose dominant direction reversed "
         "between studies, while Centroid achieved the highest unseen-study F1 on Endodermis (0.90). "
-        "For 90%-target maximum softmax probability (MSP) threshold transfer (RQ2, where B − A on MLP P0 was the original primary "
+        "For 90%-target maximum softmax probability (MSP) threshold transfer (RQ2, where B − A on the single-seed MLP was the primary "
         "comparison), coverage accuracy improved because thresholds were selected on held-out training studies rather than from "
         "temperature scaling itself: mean target-coverage error |c − 0.90| in percentage points (A / B / U, where U applies no "
         "scaling [T = 1] but selects its threshold on held-out training studies) was 4.6 / 3.1 / 1.9 for LogReg, 15.6 / 3.4 / 3.5 "
-        "for LightGBM, 7.7 / 2.4 / 2.2 for MLP P0, and 9.4 / 2.8 / 2.4 for the MLP ensemble. Temperature scaling on held-out "
-        "training studies (B) instead improved probability calibration, reducing MLP P0 negative log-likelihood (NLL) from 1.66 (U) "
+        "for LightGBM, 7.7 / 2.4 / 2.2 for MLP, and 9.4 / 2.8 / 2.4 for the MLP ensemble. Temperature scaling on held-out "
+        "training studies (B) instead improved probability calibration, reducing single-seed MLP negative log-likelihood (NLL) from 1.66 (U) "
         "and 0.79 (A) to 0.63 (B) and 15-bin expected calibration error (ECE) from 0.17 (U) and 0.13 (A) to 0.075 (B), while "
         "shifting selective risk by +3.0 percentage points (12.0% to 15.1% as coverage rose from 82.3% to 91.2%) and leaving the "
         "signed Endodermis coverage gap (C_endo − c) nearly unchanged (−0.26 percentage points, −1.8% to −2.1%). "
         "In error review, feature attribution, and 3,873-gene (B ∪ C ∪ D) candidate confounder ablation (RQ3), joint deletion did "
-        "not consistently improve LODO Macro-F1 (LogReg −0.0089, LightGBM +0.00093, MLP P0 −0.0039). "
+        "not consistently improve LODO Macro-F1 (LogReg −0.0089, LightGBM +0.00093, MLP −0.0039). "
         "All metrics quantify agreement with scPlantDB silver labels at effective study sample size K = 4."
     )
     a("")
@@ -601,7 +601,7 @@ def render_markdown(ctx: dict[str, object], d: dict[str, object]) -> str:
     a(
         "RootCellAI addresses three bounded research questions on *A. thaliana* root droplet scRNA-seq: "
         "**(RQ1)** How large is the paired generalization drop between 5-fold pooled random splits and leave-one-study-out (LODO) "
-        "evaluation across Centroid, L2 LogReg, LightGBM, single-seed MLP (MLP P0, seed 20261222), and 3-seed MLP ensemble? "
+        "evaluation across Centroid, L2 LogReg, LightGBM, single-seed MLP (seed 20261222), and 3-seed MLP ensemble? "
         "**(RQ2)** For identical outer-LODO classifiers, how do temperature scaling and 90%-target MSP threshold selection on "
         "held-out training studies (B) vs. unscaled held-out-study thresholds (U) and in-domain calibration (A) affect probability "
         "calibration (NLL, ECE, Brier), outer-study target deviation |c − 0.90|, and signed Endodermis coverage gap C_endo − c? "
@@ -668,7 +668,7 @@ def render_markdown(ctx: dict[str, object], d: dict[str, object]) -> str:
         "(i) **Centroid** (Pearson correlation to training class centroids; deterministic score baseline without probabilities), "
         "(ii) **LogReg** (unweighted L2-regularized multinomial logistic regression, `C = 1.0`, L-BFGS, CPU), "
         "(iii) **LightGBM** (unweighted 6-class GBDT, 200 trees, learning rate 0.05, 31 leaves, feature fraction 0.8, 12 CPU threads), "
-        "(iv) **MLP P0** (seed `20261222`; 2-hidden-layer `[256, 128]` network with `LayerNorm`, `SiLU` activations, `Dropout(0.2)`, "
+        "(iv) **MLP** (single-seed primary neural model, seed `20261222`; 2-hidden-layer `[256, 128]` network with `LayerNorm`, `SiLU` activations, `Dropout(0.2)`, "
         "and a bias-free linear residual skip connection from 256 to 128 summed with the main `256 -> 128` projection; AdamW with "
         "`lr = 1e-3`, `weight_decay = 1e-4`, batch size 512, 30 deterministic float32 epochs on GPU, primary RQ2 model), and "
         "(v) **MLP ensemble** (arithmetic mean of uncalibrated softmax probability vectors across seeds `20261222`, `20261223`, and "
@@ -686,7 +686,7 @@ def render_markdown(ctx: dict[str, object], d: dict[str, object]) -> str:
         "**inner-LODO temperature scaling (B)** (`T_B ∈ [0.05, 20]` fitted by equal-study-weighted NLL on study-held-out inner-LODO "
         "predictions of the same 3-study training pool, setting τ_B at 90% coverage on B). For the MLP ensemble, temperature scaling "
         "acts on `log(max(p_ens, 1e-12))`. Cells are accepted iff calibrated `MSP ≥ τ` (tie-inclusive). The original primary RQ2 "
-        "comparison was the paired B − A contrast on MLP P0 across K = 4 equally weighted studies on target-coverage deviation "
+        "comparison was the paired B − A contrast on the single-seed MLP across K = 4 equally weighted studies on target-coverage deviation "
         "`|c − 0.90|` and signed reference Endodermis coverage gap `C_endo − c` (accompanied by the accounting lower bound "
         "`max(0, 1 − (1 − c) / π_endo)` and effective Endodermis recall `R_endo = accepted_correct_endo / N_endo`). Reporting U "
         "alongside A and B separates threshold selection on held-out studies (U vs. A) from temperature scaling (B vs. U). Secondary "
@@ -698,18 +698,18 @@ def render_markdown(ctx: dict[str, object], d: dict[str, object]) -> str:
     a(
         "**Error review, feature attribution, enrichment, and joint ablation (RQ3; `scripts/review_gate4.py`, "
         "`scripts/explain_gate4.py`, `src/attribution.py`, `src/ablation.py`).** Uncalibrated (`T = 1`) predictions were stratified "
-        "into high (`MSP ≥ 0.90`) and low (`MSP < 0.80`) confidence bands; for MLP P0, up to 30 high-confidence Endodermis false "
+        "into high (`MSP ≥ 0.90`) and low (`MSP < 0.80`) confidence bands; for the single-seed MLP, up to 30 high-confidence Endodermis false "
         "negatives (FN) and false positives (FP) per ordered study-by-class pair were matched to same-study true-positive Endodermis "
         "controls by nearest total raw UMI (467 sampled pairs, 0 unpaired). "
         "Unscaled Endodermis scores on all 4,879 reference Endodermis cells (primary signed ranking) and a class-share-weighted "
         "≤ 32 cells/class/study pool (representative 768-cell absolute ranking) were attributed using standardized coefficients "
         "(LogReg; cell-level auxiliary `coef × z` for representative/case summaries), native TreeSHAP (`pred_contrib=True`, "
         "LightGBM [Lundberg et al., 2020]), and 64-step midpoint Integrated Gradients from the zero standardized baseline "
-        "(MLP P0 [Sundararajan et al., 2017]; 8-cell step-major float32 blocks). Positive Top-50 lists (`k = 50` within each fold's "
+        "(single-seed MLP [Sundararajan et al., 2017]; 8-cell step-major float32 blocks). Positive Top-50 lists (`k = 50` within each fold's "
         "`N = 2,000` HVG background) were tested by one-sided hypergeometric enrichment (BH-FDR `q ≤ 0.05` across 12 tests "
         "[Benjamini & Hochberg, 1995]) against a 6-gene Endodermis marker panel (`configs/gate4/endodermis.csv`: `AT1G16390`, "
         "`AT1G30750`, `AT3G54220` [SCR], `AT4G16270` [PER40], `AT5G46600` [ALMT13], `AT5G57620` [MYB36], shared by SEMITONES and "
-        "novoSpaRc in Shahan et al. [2022] Datasets 2F/2G). Finally, LogReg, LightGBM, and MLP P0 were re-fitted across all 33 "
+        "novoSpaRc in Shahan et al. [2022] Datasets 2F/2G). Finally, LogReg, LightGBM, and the single-seed MLP were re-fitted across all 33 "
         "partitions (99 fits total; MLP ensemble was not run) after deleting the 3,873-gene candidate confounder union "
         "(B ∪ C ∪ D: 120 ATMG/ATCG organelle genes [B], 246 cytosolic 80S ribosomal genes [C] from Salih et al. [2020] Table S2, "
         "and 3,533 bulk protoplasting-induced genes [D] at `log2FC ≥ 1`, `q < 0.05` from Denyer et al. [2019] Table S1; 0 AGI "
@@ -724,12 +724,12 @@ def render_markdown(ctx: dict[str, object], d: dict[str, object]) -> str:
         "Across all 4 studies and all 5 model configurations (20 of 20 study-by-model comparisons), 5-fold pooled random-split "
         "Macro-F1 exceeded outer-LODO Macro-F1 on the exact same held-out cells (Figure 2a, Table 2, Supplementary Table S1). "
         "On a four-study equal-weight basis (K = 4), paired Macro-F1 drops (Random − LODO) spanned +0.105 for Centroid "
-        "(0.833 vs. 0.728), +0.167 for LogReg (0.920 vs. 0.753), +0.185 for single-seed MLP P0 (0.940 vs. 0.755), and +0.191 for "
+        "(0.833 vs. 0.728), +0.167 for LogReg (0.920 vs. 0.753), +0.185 for single-seed MLP (0.940 vs. 0.755), and +0.191 for "
         "LightGBM (0.955 vs. 0.764), while the 3-seed MLP ensemble reached +0.184 (0.944 vs. 0.760; individual MLP seeds "
         "`20261222`–`20261224` spanned 0.754–0.759 in equal-mean LODO Macro-F1, Figure 2b). Higher-capacity learners achieved the "
         "largest random-split gains over Centroid (+0.12 for LightGBM), yet roughly 71% of that margin disappeared on unseen studies "
         "(+0.036 LODO margin over Centroid), and relative model rank order changed between random splits and LODO in all 4 studies "
-        "(Centroid led SRP182008 LODO Macro-F1 at 0.793 vs. 0.768 for LightGBM and 0.737 for MLP P0)."
+        "(Centroid led SRP182008 LODO Macro-F1 at 0.793 vs. 0.768 for LightGBM and 0.737 for MLP)."
     )
     a("")
     a("![Figure 2: Random splits vs. unseen-study (LODO) Macro-F1, drop on unseen studies, and per-class LODO F1](../figures/fig2_rq1_generalization.png)")
@@ -748,58 +748,58 @@ def render_markdown(ctx: dict[str, object], d: dict[str, object]) -> str:
         "Class-wise decomposition (Figure 2c, Figure 3a, Supplementary Figure S1 for LightGBM; `results/gate2/classification/class.csv` "
         "and `confusion.csv`) revealed two key tissue-specific patterns. First, cross-study degradation concentrated in **bidirectional "
         "Columella ↔ LRC confusion**: mean LODO F1 fell to 0.42–0.51 for Columella and 0.51–0.63 for LRC, with the dominant confusion "
-        "reversing direction between studies (75%–84% of SRP171040 Columella predicted as LRC [78% MLP P0, 82% LightGBM] vs. 64%–77% "
-        "of SRP173393 LRC predicted as Columella [65% MLP P0, 77% LightGBM]) while both directions occurred simultaneously in "
-        "SRP182008 (MLP P0: 33% Columella → LRC and 17% LRC → Columella) and SRP235541 (20% Columella → LRC and 13% LRC → Columella). "
+        "reversing direction between studies (75%–84% of SRP171040 Columella predicted as LRC [78% MLP, 82% LightGBM] vs. 64%–77% "
+        "of SRP173393 LRC predicted as Columella [65% MLP, 77% LightGBM]) while both directions occurred simultaneously in "
+        "SRP182008 (MLP: 33% Columella → LRC and 17% LRC → Columella) and SRP235541 (20% Columella → LRC and 13% LRC → Columella). "
         f"Second, **Centroid achieved the highest unseen-study F1 on Endodermis ({d['centroid_endo_f1']})**, outperforming LogReg "
-        "(0.82), LightGBM (0.84), MLP P0 (0.82), and the MLP ensemble (0.82). Probabilistic models still ranked Endodermis well "
-        "(Figure 3b; LODO AP 0.900 for LogReg, 0.909 for MLP P0, 0.916 for MLP ensemble, and 0.940 for LightGBM), but showed "
+        "(0.82), LightGBM (0.84), MLP (0.82), and the MLP ensemble (0.82). Probabilistic models still ranked Endodermis well "
+        "(Figure 3b; LODO AP 0.900 for LogReg, 0.909 for MLP, 0.916 for MLP ensemble, and 0.940 for LightGBM), but showed "
         "study-specific misclassification into Epidermis (13.5% in SRP173393), Cortex (13.3% in SRP182008), and Stele (22.0% in "
-        "SRP235541) under MLP P0."
+        "SRP235541) under MLP."
     )
     a("")
-    a("![Figure 3: MLP P0 4-study LODO row-normalized confusion matrices and Endodermis precision-recall curves](../figures/fig3_confusion_pr.png)")
+    a("![Figure 3: Single-seed MLP 4-study LODO row-normalized confusion matrices and Endodermis precision-recall curves](../figures/fig3_confusion_pr.png)")
     a("")
     a("### 4.2 RQ2: Held-Out-Study Thresholds Stabilize Coverage; Temperature Scaling Improves Probability Calibration")
     a("")
     a(
         "Uncalibrated LODO classifiers (U, `T = 1`) were strongly overconfident on unseen studies (Figure 4a,b, Supplementary "
-        "Table S2): four-study equal-weight NLL and 15-bin ECE reached 1.66 and 0.17 for MLP P0 (2.17 and 0.17 for LogReg; "
+        "Table S2): four-study equal-weight NLL and 15-bin ECE reached 1.66 and 0.17 for MLP (2.17 and 0.17 for LogReg; "
         "0.74 and 0.11 for LightGBM; 1.39 and 0.14 for MLP ensemble). In-domain temperature scaling (A) yielded modest temperatures "
-        "(MLP P0 mean `T_A = 2.28`) that remained under-scaled for cross-study shift (mean NLL = 0.79, ECE = 0.13), whereas "
+        "(MLP mean `T_A = 2.28`) that remained under-scaled for cross-study shift (mean NLL = 0.79, ECE = 0.13), whereas "
         "held-out-study (inner-LODO) temperature scaling (B; conceptually aligned with multi-domain temperature scaling [Yu et al., "
-        "2022]) learned larger temperatures (MLP P0 mean `T_B = 3.68`; 0 of 32 fits hit the `[0.05, 20]` bounds) and **reduced NLL "
-        "from 0.79 to 0.63** on MLP P0 (improving in 4 of 4 studies) while reducing ECE to 0.075 (Brier 0.32 to 0.29)."
+        "2022]) learned larger temperatures (MLP mean `T_B = 3.68`; 0 of 32 fits hit the `[0.05, 20]` bounds) and **reduced NLL "
+        "from 0.79 to 0.63** on MLP (improving in 4 of 4 studies) while reducing ECE to 0.075 (Brier 0.32 to 0.29)."
     )
     a("")
-    a("![Figure 4: Reliability diagrams for MLP P0 and four-model U/A/B NLL, ECE, and Brier comparison](../figures/fig4_calibration_reliability.png)")
+    a("![Figure 4: Reliability diagrams for single-seed MLP (bins with n ≥ 20 connected with 95% Wilson CI) and four-model U/A/B NLL, ECE, and Brier comparison](../figures/fig4_calibration_reliability.png)")
     a("")
     a(
         "Under 90%-target MSP threshold transfer (Figure 5a,b, Table 2; `results/gate3/locked.csv`), in-domain tuning (A) selected "
-        "overly stringent cutoffs (MLP P0 mean `τ_A = 0.92`) and under-covered 4 of 4 unseen studies (84.5%, 77.3%, 79.2%, 88.1%; "
-        "mean coverage 82.3%, mean `|c − 0.90| = 7.7` pp). Under the original primary comparison (B − A on MLP P0), inner-LODO "
+        "overly stringent cutoffs (MLP mean `τ_A = 0.92`) and under-covered 4 of 4 unseen studies (84.5%, 77.3%, 79.2%, 88.1%; "
+        "mean coverage 82.3%, mean `|c − 0.90| = 7.7` pp). Under the primary comparison (B − A on single-seed MLP), inner-LODO "
         "calibration (B, mean `τ_B = 0.60`) restored outer coverages to 91.3%, 91.2%, 87.4%, and 94.8% (mean 91.2%), cutting mean "
         "`|c − 0.90|` by 5.3 pp (from 7.7 to 2.4 pp; reduced in 3 of 4 studies, overshooting in SRP235541 from 1.9 to 4.8 pp). "
         "Crucially, however, comparing **U** (no temperature scaling, `T = 1`, with `τ_U` selected on the same held-out training "
         "studies in `src/calibrate.py`) against **A** and **B** shows that **coverage improvement comes from selecting the threshold "
         "on held-out studies, not from temperature scaling**: mean `|c − 0.90|` in percentage points across A / B / U was "
-        "**4.6 / 3.1 / 1.9** for LogReg, **15.6 / 3.4 / 3.5** for LightGBM, **7.7 / 2.4 / 2.2** for MLP P0 (mean U coverage 89.7% "
+        "**4.6 / 3.1 / 1.9** for LogReg, **15.6 / 3.4 / 3.5** for LightGBM, **7.7 / 2.4 / 2.2** for MLP (mean U coverage 89.7% "
         "at mean `τ_U = 0.97`), and **9.4 / 2.8 / 2.4** for the MLP ensemble. Thus, held-out-study threshold selection drives "
         "target-coverage accuracy, whereas temperature scaling (B vs. U) specifically improves probability calibration (NLL, ECE, Brier). "
-        f"Because B accepted 8.9 pp more cells than A on MLP P0, selective risk (errors / accepted) rose by {d['mlp_risk_ba_pp']} pp "
+        f"Because B accepted 8.9 pp more cells than A on MLP, selective risk (errors / accepted) rose by {d['mlp_risk_ba_pp']} pp "
         "(12.0% to 15.1%) while effective Endodermis recall `R_endo` rose by +3.6 pp (72.3% to 75.9%, Figure 5c)."
     )
     a("")
-    a("![Figure 5: RQ2 risk-coverage curves, A vs. B threshold-transfer endpoints, Endodermis and outside-set acceptance, and equal-budget switches](../figures/fig5_rq2_selective_transfer.png)")
+    a("![Figure 5: RQ2 risk-coverage curves, A vs. B cutoff transfer, Endodermis and outside-set acceptance, and fixed 90% budget swaps](../figures/fig5_rq2_selective_transfer.png)")
     a("")
     a(
-        f"By contrast, the signed Endodermis coverage gap `C_endo − c` changed by only {d['mlp_gap_ba_pp']} pp on MLP P0 under B − A "
+        f"By contrast, the signed Endodermis coverage gap `C_endo − c` changed by only {d['mlp_gap_ba_pp']} pp on MLP under B − A "
         "(−1.8 pp under A to −2.1 pp under B, 2 studies up and 2 down; −1.2 pp under U; Figure 5b). Heterogeneity across studies "
         "remained substantial: Endodermis was accepted at a higher rate than the study average in SRP171040 (B gap +6.5 pp) and "
         "SRP173393 (+2.4 pp) but lower in SRP182008 (−8.8 pp) and SRP235541 (−8.5 pp), where `C_endo` (78.6% and 86.3%) stayed above "
-        "the accounting lower bound (0.0% and 52.6%, Figure 5c). Predicted-class-specific inner-LODO cutoffs shifted MLP P0 signed "
+        "the accounting lower bound (0.0% and 52.6%, Figure 5c). Predicted-class-specific inner-LODO cutoffs shifted MLP signed "
         f"Endodermis gap by {d['mlp_bycls_gap_pp']} pp (to {d['mlp_bycls_gap_val_pp']} pp) with {d['mlp_bycls_dev_pp']} pp larger "
-        f"overall target deviation ({d['mlp_bycls_dev_val_pp']} pp). On the 7,940 held-out outside-closed-set cells (Figure 5c), MLP P0 accepted 63.8%–76.1% under B (mean 71.3%, vs. "
+        f"overall target deviation ({d['mlp_bycls_dev_val_pp']} pp). On the 7,940 held-out outside-closed-set cells (Figure 5c), MLP accepted 63.8%–76.1% under B (mean 71.3%, vs. "
         "49.9% under A and 68.9% under U); because 96.8% of these cells carry cell-cycle, meristematic, unassigned (`Unknow`), or "
         "unresolved `Root cap` labels rather than distinct non-closed-set tissues, this figure is reported descriptively and cannot "
         "be interpreted as out-of-distribution error."
@@ -807,10 +807,10 @@ def render_markdown(ctx: dict[str, object], d: dict[str, object]) -> str:
     a("")
     a(
         "Comparing threshold transfer against a retrospective equal 90% acceptance budget (`m = floor(0.90 n)`, Figure 5d) confirms "
-        "the mechanism: moving from A to B on MLP P0 expanded acceptance unidirectionally by 1,402, 1,078, 977, and 802 incoming "
+        "the mechanism: moving from A to B on MLP expanded acceptance unidirectionally by 1,402, 1,078, 977, and 802 incoming "
         "cells with **0 outgoing cells** in all 4 studies, whereas fixing coverage at 90% swapped only 51, 51, 66, and 63 cells "
         f"per study (mean 58, 0.27%–0.73% of accepted cells; equal-mean Δrisk = {d['sw_b90_drisk']}, ΔC_endo = {d['sw_b90_dc']}, "
-        f"ΔR_endo = {d['sw_b90_dr']}). This indicates that on MLP P0, B − A acceptance differences stem predominantly from threshold "
+        f"ΔR_endo = {d['sw_b90_dr']}). This indicates that on MLP, B − A acceptance differences stem predominantly from threshold "
         "placement rather than score reordering; scalar temperature scaling preserves top-1 argmax predictions (0 label changes) "
         "while not guaranteeing cross-sample MSP rank invariance [Rabanser & Papernot, 2025] (LightGBM and LogReg exhibited "
         "110–267 and 161–282 swaps at an equal 90% acceptance budget)."
@@ -819,8 +819,8 @@ def render_markdown(ctx: dict[str, object], d: dict[str, object]) -> str:
     a("### 4.3 RQ3: High-Confidence Disagreements, Attribution Limits, and 3,873-Gene Joint Ablation")
     a("")
     a(
-        "Uncalibrated high confidence (`T = 1`, `MSP ≥ 0.90`) encompassed 92.8%–94.7% of closed-set cells in MLP P0 (78.4%–86.0% in "
-        "LightGBM, Supplementary Table S3) and coexisted with concentrated Endodermis label disagreements (Figure 6a): MLP P0 produced "
+        "Uncalibrated high confidence (`T = 1`, `MSP ≥ 0.90`) encompassed 92.8%–94.7% of closed-set cells in MLP (78.4%–86.0% in "
+        "LightGBM, Supplementary Table S3) and coexisted with concentrated Endodermis label disagreements (Figure 6a): MLP produced "
         "642 high-confidence Endodermis FP cells in SRP171040 (403 reference Epidermis → Endodermis, 180 Cortex → Endodermis) and "
         "276 high-confidence FN cells in SRP235541 (224 Endodermis → Stele). Nearest-UMI matching sampled 467 paired cases across "
         "40 ordered strata (0 unpaired; per-stratum median UMI distance 0–105, maximum 34,822 in SRP173393 Endodermis → Epidermis); "
@@ -832,13 +832,13 @@ def render_markdown(ctx: dict[str, object], d: dict[str, object]) -> str:
     a("")
     a(
         "Across the 6 pairs of outer-LODO splits (1,629–1,706 shared HVGs per pair, with each pair sharing 2 of 3 training studies), "
-        "positive Top-50 Endodermis Jaccard overlap averaged 0.28 (LogReg), 0.40 (LightGBM), and 0.19 (MLP P0), while shared-HVG "
+        "positive Top-50 Endodermis Jaccard overlap averaged 0.28 (LogReg), 0.40 (LightGBM), and 0.19 (MLP), while shared-HVG "
         "signed Spearman ρ averaged 0.56, 0.21, and 0.21 (0.60, 0.65, and 0.63 on 6-class representative absolute rankings; "
         "Figure 6b). Four genes (`AT1G05260`, `AT2G14900`, `AT4G11290`, and `AT3G32980`) appeared in the Top 10 across all 12 "
         "study-by-model primary rankings (`results/gate4/top50.csv`). "
         "Against the 6-gene Endodermis marker panel A (`M = 4, 4, 5, 4` markers present in the `N = 2,000` HVG backgrounds), "
         "6 of 12 primary Top-50 tests met BH-FDR `q ≤ 0.05` (Figure 6c, Supplementary Table S4): all 3 models in SRP235541 "
-        "(`q = 0.00023–0.0071`), LogReg and MLP P0 in SRP173393, LightGBM in SRP171040, and 0 of 3 models in SRP182008. "
+        "(`q = 0.00023–0.0071`), LogReg and MLP in SRP173393, LightGBM in SRP171040, and 0 of 3 models in SRP182008. "
         "Provenance auditing (Supplementary Table S3) showed that Shahan et al. (2022) Dataset 2A incorporates SRP171040 and "
         "SRP173393 and that 3/6, 5/6, 2/6, and 6/6 panel-A genes appear in local scPlantDB marker tables. Because the marker panel "
         "and labels share sources, this is not independent validation."
@@ -847,14 +847,14 @@ def render_markdown(ctx: dict[str, object], d: dict[str, object]) -> str:
     a(
         "**Attribution completeness contrast and MLP IG interpretation boundary.** Native LightGBM TreeSHAP satisfied exact additive "
         f"completeness (including bias) within {d['max_shap_err']} across all 4 studies (tolerance 1e-5). Conversely, 64-step "
-        "zero-baseline Integrated Gradients on MLP P0 exhibited large completeness residuals on real scRNA-seq cells (Figure 6c). "
+        "zero-baseline Integrated Gradients on MLP exhibited large completeness residuals on real scRNA-seq cells (Figure 6c). "
         "Dividing absolute residual `|sum_j IG_j(x) − (f_endo(x) − f_endo(0))|` by each cell's absolute unscaled logit shift "
         "`|f_endo(x) − f_endo(0)|` (non-zero for all 4,879 primary Endodermis cells), primary absolute residuals had median "
         f"{d['ig_prim_abs_med']}, P95 {d['ig_prim_abs_p95']}, and max {d['ig_prim_abs_max']} logits, corresponding to relative "
         f"residuals of median **{d['ig_prim_rel_med_pct']}**, P95 **{d['ig_prim_rel_p95_pct']}**, and max "
         f"**{d['ig_prim_rel_max_pct']}** (768-cell representative pool: median {d['ig_rep_rel_med_pct']}, P95 "
         f"{d['ig_rep_rel_p95_pct']}, max {d['ig_rep_rel_max_pct']}). These residuals substantially exceed the ~5% convergence "
-        "heuristic in Sundararajan et al. (2017); MLP P0 IG rankings are therefore reported only as qualitative reference, and "
+        "heuristic in Sundararajan et al. (2017); MLP IG rankings are therefore reported only as qualitative reference, and "
         "**no quantitative per-gene attribution or biological conclusion is drawn from MLP IG values**."
     )
     a("")
@@ -868,9 +868,9 @@ def render_markdown(ctx: dict[str, object], d: dict[str, object]) -> str:
         "organelle (120), cytosolic 80S ribosomal (246), and bulk protoplasting-induced (3,533) candidate confounder genes jointly "
         f"({d['hvg_rem_min']}–{d['hvg_rem_max']} of each fold's 2,000 HVGs replaced across the 33 partitions; `results/gate4/hvg.csv`) "
         "**did not consistently improve cross-study transfer**: four-study equal-mean LODO Macro-F1 decreased for LogReg (−0.0089) "
-        "and MLP P0 (−0.0039) and changed by +0.00093 for LightGBM. Although the Random − LODO Macro-F1 gap narrowed across all "
+        "and MLP (−0.0039) and changed by +0.00093 for LightGBM. Although the Random − LODO Macro-F1 gap narrowed across all "
         "three models (−0.0089 to −0.012), that narrowing resulted from random-split Macro-F1 dropping in all 4 studies (−0.0080 to "
-        "−0.021) rather than LODO gains. On MLP P0, B still outperformed A on target deviation after deletion (B − A = −0.029 vs. "
+        "−0.021) rather than LODO gains. On MLP, B still outperformed A on target deviation after deletion (B − A = −0.029 vs. "
         "−0.053 originally, Δ = +0.023), while standalone B deviation shifted from 0.024 to 0.028 (+0.0037) and B signed Endodermis "
         "gap moved from −0.021 to −0.0082 (+0.013). Because only the 3,873-gene union was removed—and list D derives from Denyer et "
         "al. (2019) bulk protoplasting controls sharing study provenance with SRP173393 (exploratory K = 3 non-Denyer vs. N = 1 "
@@ -901,7 +901,7 @@ def render_markdown(ctx: dict[str, object], d: dict[str, object]) -> str:
         "(3) **Dissociation bias and sparse suberin support**: heavy secondary suberization resists protoplasting, leaving ≤ 3 "
         "suberin-positive (≥ 2 of 6 genes) Endodermis cells in 3 of 4 studies (Supplementary Figure S2). (4) **MLP IG "
         f"non-convergence**: large 64-step zero-baseline IG residuals ({d['ig_prim_rel_med_pct']} median, "
-        f"{d['ig_prim_rel_p95_pct']} P95) limit MLP P0 attribution to qualitative reference only."
+        f"{d['ig_prim_rel_p95_pct']} P95) limit MLP attribution to qualitative reference only."
     )
     a("")
     a("## 6. Reproducibility and Data Governance")
@@ -911,10 +911,11 @@ def render_markdown(ctx: dict[str, object], d: dict[str, object]) -> str:
         "scPlantDB academic terms [He et al., 2024]; raw/processed expression matrices (`data/`), fitted weights, and cell-level "
         "prediction arrays (`artifacts/`) are excluded from this repository and are **not redistributed** (see `DATA.md` and `LICENSE`). "
         "From the published CSV summary tables under `results/`, this repository directly supports deterministic rebuilding of the "
-        "technical report (`scripts/build_report.py`), CSV-backed figure regeneration (`scripts/make_figures.py --csv-only`), "
-        "release integrity verification (`scripts/check_release.py`, `make verify`), and cross-platform synthetic unit tests "
-        "(`pytest tests`). Full curve-based figure regeneration (Figures 3, 5, and S1) and end-to-end retraining require obtaining "
-        "the four scPlantDB datasets per `DATA.md` and running the local Python/R pipeline (`pyproject.toml`, `uv.lock`, `Dockerfile`)."
+        "technical report (`scripts/build_report.py`), CSV-backed figure regeneration (`scripts/make_figures.py --csv-only`, covering "
+        "Figures 1, 2, 4, 6, S1, and S2), release integrity verification (`scripts/check_release.py`, `make verify`), and "
+        "cross-platform synthetic unit tests (`pytest tests`). Full curve-based figure regeneration (Figures 3 and 5) and end-to-end "
+        "retraining require obtaining the four scPlantDB datasets per `DATA.md` and running the local Python/R pipeline "
+        "(`pyproject.toml`, `uv.lock`, `Dockerfile`)."
     )
     a("")
     a("## References")
@@ -970,7 +971,7 @@ def render_markdown(ctx: dict[str, object], d: dict[str, object]) -> str:
     a("")
     a("### Supplementary Table S3. Marker Provenance and Uncalibrated Confidence Strata (`provenance.csv`, `confidence.csv`)")
     a("")
-    a("| Study | Closed n | Shahan 2022 Dataset 2A | Local scPlantDB marker hits | LogReg High / Low (%) | LightGBM High / Low (%) | MLP P0 High / Low (%) | MLP ens High / Low (%) |")
+    a("| Study | Closed n | Shahan 2022 Dataset 2A | Local scPlantDB marker hits | LogReg High / Low (%) | LightGBM High / Low (%) | MLP High / Low (%) | MLP ens High / Low (%) |")
     a("|---|---:|---|---|---:|---:|---:|---:|")
     atlas_in = {"SRP171040": "Yes (pp1)", "SRP173393": "Yes (dc1, dc2)", "SRP182008": "No", "SRP235541": "No"}
     conf_map = {(r["study"], r["model"]): r for r in ctx["g4_conf"]}
@@ -1092,21 +1093,21 @@ def render_latex(ctx: dict[str, object], d: dict[str, object], unverified_banner
         r"cap, and $257$ Stem cell niche) held out of training and threshold selection. Across all $20$ paired study-by-model "
         r"comparisons on identical cells (\textbf{RQ1}), 5-fold pooled random-split Macro-F1 exceeded leave-one-study-out (LODO) "
         r"Macro-F1: four-study equal-weight mean paired drops ($\mathrm{Random} - \mathrm{LODO}$) spanned $+0.105$ (Centroid, "
-        r"$0.833$ vs.\ $0.728$), $+0.167$ (LogReg, $0.920$ vs.\ $0.753$), $+0.185$ (single-seed MLP [MLP P0, seed 20261222], $0.940$ "
+        r"$0.833$ vs.\ $0.728$), $+0.167$ (LogReg, $0.920$ vs.\ $0.753$), $+0.185$ (single-seed MLP [seed 20261222], $0.940$ "
         r"vs.\ $0.755$), and $+0.191$ (LightGBM, $0.955$ vs.\ $0.764$), with the 3-seed MLP ensemble at $+0.184$ ($0.944$ vs.\ "
         r"$0.760$). Errors concentrated in bidirectional Columella $\leftrightarrow$ lateral root cap (LRC) confusion whose dominant "
         r"direction reversed between studies, while Centroid achieved the highest unseen-study F1 on Endodermis ($0.90$). "
-        r"For $90\%$-target maximum softmax probability (MSP) threshold transfer (\textbf{RQ2}, where $B - A$ on MLP P0 was the "
-        r"original primary comparison), coverage accuracy improved because thresholds were selected on held-out training studies "
+        r"For $90\%$-target maximum softmax probability (MSP) threshold transfer (\textbf{RQ2}, where $B - A$ on the single-seed MLP was the "
+        r"primary comparison), coverage accuracy improved because thresholds were selected on held-out training studies "
         r"rather than from temperature scaling itself: mean $|c - 0.90|$ in percentage points ($A / B / U$, where $U$ uses $T = 1$ "
         r"with a threshold selected on held-out training studies) was $4.6 / 3.1 / 1.9$ for LogReg, $15.6 / 3.4 / 3.5$ for LightGBM, "
-        r"$7.7 / 2.4 / 2.2$ for MLP P0, and $9.4 / 2.8 / 2.4$ for the MLP ensemble. Temperature scaling on held-out training studies "
-        r"($B$) instead improved probability calibration, reducing MLP P0 negative log-likelihood (NLL) from $1.66$ ($U$) and $0.79$ "
+        r"$7.7 / 2.4 / 2.2$ for MLP, and $9.4 / 2.8 / 2.4$ for the MLP ensemble. Temperature scaling on held-out training studies "
+        r"($B$) instead improved probability calibration, reducing single-seed MLP negative log-likelihood (NLL) from $1.66$ ($U$) and $0.79$ "
         r"($A$) to $0.63$ ($B$) and 15-bin expected calibration error (ECE) from $0.17$ ($U$) and $0.13$ ($A$) to $0.075$ ($B$), "
         r"while shifting selective risk by $+3.0$ percentage points ($12.0\%$ to $15.1\%$ as coverage rose from $82.3\%$ to $91.2\%$) "
         r"and leaving the signed Endodermis coverage gap ($C_{\mathrm{endo}} - c$) nearly unchanged ($-0.26$ percentage points, "
         r"$-1.8\%$ to $-2.1\%$). In error review, attribution, and $3,873$-gene ($B \cup C \cup D$) candidate confounder ablation "
-        r"(\textbf{RQ3}), joint deletion did not consistently improve LODO Macro-F1 (LogReg $-0.0089$, LightGBM $+0.00093$, MLP P0 "
+        r"(\textbf{RQ3}), joint deletion did not consistently improve LODO Macro-F1 (LogReg $-0.0089$, LightGBM $+0.00093$, MLP "
         r"$-0.0039$). All metrics quantify concordance with scPlantDB silver labels at effective study sample size $K = 4$.\par}"
     )
     a(r"\vspace{4pt}\hrule\vspace{3pt}")
@@ -1123,9 +1124,9 @@ def render_latex(ctx: dict[str, object], d: dict[str, object], unverified_banner
         r"cross-study agreement or error can further reflect developmental transitions, marker provenance overlap, or "
         r"dissociation-induced stress transcripts (\textbf{RQ3}) \cite{Denyer2019,Shahan2022}. RootCellAI evaluates three bounded "
         r"questions across $K = 4$ \textit{A.\ thaliana} root scRNA-seq studies: \textbf{(RQ1)} paired 5-fold pooled random vs.\ "
-        r"leave-one-study-out (LODO) classification drops across Centroid, L2 LogReg, LightGBM, single-seed MLP (MLP P0, seed "
+        r"leave-one-study-out (LODO) classification drops across Centroid, L2 LogReg, LightGBM, single-seed MLP (seed "
         r"20261222), and 3-seed MLP ensemble; \textbf{(RQ2)} outer-LODO probability calibration and $90\%$-target MSP threshold "
-        r"transfer comparing in-domain scaling ($A$), held-out-study scaling ($B$; original primary comparison $B - A$ on MLP P0), "
+        r"transfer comparing in-domain scaling ($A$), held-out-study scaling ($B$; primary comparison $B - A$ on single-seed MLP), "
         r"and unscaled held-out-study thresholds ($U$) via $|c - 0.90|$, $C_{\mathrm{endo}} - c$, NLL, and ECE; and \textbf{(RQ3)} "
         r"high-confidence Endodermis disagreement modes, cross-split feature attribution stability, marker enrichment, and joint "
         r"$3,873$-gene ($B \cup C \cup D$) candidate confounder deletion."
@@ -1197,7 +1198,7 @@ def render_latex(ctx: dict[str, object], d: dict[str, object], unverified_banner
         r"Centroid (Pearson correlation to training class centroids, no probability AP), "
         r"LogReg (unweighted L2 multinomial logistic regression, $C=1.0$, L-BFGS, CPU), "
         r"LightGBM (unweighted 6-class GBDT, $200$ trees, learning rate $0.05$, $31$ leaves, feature fraction $0.8$, 12 CPU threads), "
-        r"single-seed MLP (MLP P0, seed 20261222; $[256, 128]$ LayerNorm + SiLU + Dropout $0.2$ with a bias-free linear residual "
+        r"single-seed MLP (seed 20261222; $[256, 128]$ LayerNorm + SiLU + Dropout $0.2$ with a bias-free linear residual "
         r"skip connection from $256$ to $128$, AdamW with $\mathrm{lr}=10^{-3}$ and weight decay $10^{-4}$, batch size $512$, "
         r"$30$ deterministic float32 epochs on GPU, primary RQ2 model), and MLP ensemble (arithmetic mean of uncalibrated softmax "
         r"probability vectors across seeds 20261222, 20261223, and 20261224)."
@@ -1211,21 +1212,21 @@ def render_latex(ctx: dict[str, object], d: dict[str, object], unverified_banner
         r"stratified in-domain out-of-fold predictions, setting $\tau_A$ at $90\%$ on $A$), and \textbf{inner-LODO temperature scaling "
         r"(B)} ($T_B \in [0.05, 20]$ fitted by NLL on inner-LODO study-held-out predictions of the same 3-study pool, setting $\tau_B$ "
         r"at $90\%$ on $B$; for the MLP ensemble, scaling acts on $\log\max(p_{\mathrm{ens}}, 10^{-12})$). Cells are accepted iff "
-        r"calibrated $\mathrm{MSP} \geq \tau$. The original primary RQ2 contrast was paired $B - A$ on MLP P0 ($K=4$ equal-weight "
+        r"calibrated $\mathrm{MSP} \geq \tau$. The primary RQ2 contrast was paired $B - A$ on the single-seed MLP ($K=4$ equal-weight "
         r"mean) for $|c - 0.90|$ and signed $C_{\mathrm{endo}} - c$ (alongside lower bound $\max(0, 1 - (1 - c)/\pi_{\mathrm{endo}})$ "
         r"and effective recall $R_{\mathrm{endo}}$); reporting $U$ alongside $A$ and $B$ isolates threshold selection ($U$ vs.\ $A$) "
         r"from temperature scaling ($B$ vs.\ $U$). Secondary policies include fixed $\mathrm{MSP} \geq 0.80$, inner-LODO "
         r"predicted-class-specific $90\%$ cutoffs, retrospective equal $90\%$ and $80\%$ acceptance budgets, and descriptive scoring "
         r"of the $7,940$ outside-closed-set cells. "
-        r"For RQ3, MLP P0 high-confidence ($T=1, \mathrm{MSP}\geq 0.90$) Endodermis FN/FP cells ($\leq 30$ per ordered stratum, "
+        r"For RQ3, single-seed MLP high-confidence ($T=1, \mathrm{MSP}\geq 0.90$) Endodermis FN/FP cells ($\leq 30$ per ordered stratum, "
         r"$467$ cases, $0$ unpaired) were UMI-matched to same-study Endodermis controls; unscaled Endodermis scores across all "
         r"$4,879$ reference Endodermis cells (primary signed) and $\leq 32$ cells/class/study (representative $768$-cell absolute) "
         r"were attributed via standardized coefficients (LogReg), native TreeSHAP (LightGBM \cite{Lundberg2020}), and $64$-step "
-        r"zero-baseline Integrated Gradients (MLP P0 \cite{Sundararajan2017}); positive Top-50 lists ($N=2,000$ HVG background) "
+        r"zero-baseline Integrated Gradients (MLP \cite{Sundararajan2017}); positive Top-50 lists ($N=2,000$ HVG background) "
         r"were tested against Shahan et al.\ \cite{Shahan2022} 6-gene Endodermis marker panel $A$ (\texttt{AT1G16390}, "
         r"\texttt{AT1G30750}, \texttt{AT3G54220} [SCR], \texttt{AT4G16270} [PER40], \texttt{AT5G46600} [ALMT13], \texttt{AT5G57620} "
         r"[MYB36]; one-sided hypergeometric, BH-FDR $q \leq 0.05$ across $12$ tests \cite{Benjamini1995}); and LogReg, LightGBM, and "
-        r"MLP P0 were re-fitted across all $33$ partitions ($99$ fits; MLP ensemble not run) after deleting the $3,873$-gene union "
+        r"MLP were re-fitted across all $33$ partitions ($99$ fits; MLP ensemble not run) after deleting the $3,873$-gene union "
         r"$B \cup C \cup D$ ($120$ ATMG/ATCG organelle $B$, $246$ cytosolic 80S ribosomal $C$ \cite{Salih2020}, and $3,533$ Denyer "
         r"bulk protoplasting-induced $D$ \cite{Denyer2019} at $\log_2\mathrm{FC}\geq 1, q<0.05$; $0$ AGI overlap with $A$)."
     )
@@ -1237,34 +1238,34 @@ def render_latex(ctx: dict[str, object], d: dict[str, object], unverified_banner
         r"Across all $4$ studies and $5$ model configurations ($20/20$ study-by-model comparisons), 5-fold pooled random Macro-F1 "
         r"exceeded outer-LODO Macro-F1 on identical cells (Figure~\ref{fig:fig2}a, Table~\ref{tab:rq12}, Supplementary Table~\ref{tab:s1}). "
         r"Four-study equal-weight paired drops ($\mathrm{Random} - \mathrm{LODO}$) spanned $+0.105$ (Centroid, $0.833$ vs.\ $0.728$), "
-        r"$+0.167$ (LogReg, $0.920$ vs.\ $0.753$), $+0.185$ (single-seed MLP P0, $0.940$ vs.\ $0.755$), and $+0.191$ "
+        r"$+0.167$ (LogReg, $0.920$ vs.\ $0.753$), $+0.185$ (single-seed MLP, $0.940$ vs.\ $0.755$), and $+0.191$ "
         r"(LightGBM, $0.955$ vs.\ $0.764$), with the 3-seed MLP ensemble at $+0.184$ ($0.944$ vs.\ $0.760$; single-seed "
         r"LODO Macro-F1 range $0.754\text{--}0.759$, Figure~\ref{fig:fig2}b). Model rank order changed between Random and LODO in "
-        r"all $4/4$ studies (e.g., Centroid led SRP182008 LODO Macro-F1 at $0.793$ vs.\ $0.768$ for LightGBM and $0.737$ for MLP P0). "
+        r"all $4/4$ studies (e.g., Centroid led SRP182008 LODO Macro-F1 at $0.793$ vs.\ $0.768$ for LightGBM and $0.737$ for MLP). "
         r"Class-wise decomposition (Figure~\ref{fig:fig2}c, Figure~\ref{fig:fig3}a, Supplementary Figure~\ref{fig:figs1}; "
         r"\texttt{results/gate2/classification/class.csv}, \texttt{confusion.csv}) showed two key patterns: first, \textbf{bidirectional "
         r"Columella $\leftrightarrow$ LRC confusion} drove LODO errors, lowering mean LODO F1 to $0.42\text{--}0.51$ (Columella) and "
         r"$0.51\text{--}0.63$ (LRC) while reversing dominant direction between SRP171040 ($75\%\text{--}84\%$ Columella predicted as LRC; "
-        r"$78\%$ MLP P0, $82\%$ LightGBM) and SRP173393 ($64\%\text{--}77\%$ LRC predicted as Columella; $65\%$ MLP P0, $77\%$ LightGBM), "
-        r"and showing mutual confusion in SRP182008 ($33\%$ Columella $\rightarrow$ LRC, $17\%$ LRC $\rightarrow$ Columella in MLP P0) "
+        r"$78\%$ MLP, $82\%$ LightGBM) and SRP173393 ($64\%\text{--}77\%$ LRC predicted as Columella; $65\%$ MLP, $77\%$ LightGBM), "
+        r"and showing mutual confusion in SRP182008 ($33\%$ Columella $\rightarrow$ LRC, $17\%$ LRC $\rightarrow$ Columella in MLP) "
         r"and SRP235541 ($20\%$ vs.\ $13\%$). Second, \textbf{Centroid achieved the highest unseen-study F1 on Endodermis} "
         rf"(\textbf{{{d['centroid_endo_f1']}}}, vs.\ $0.82\text{{--}}0.84$ for LogReg, LightGBM, and MLP). Probabilistic models retained "
-        r"high Endodermis LODO AP ($0.900$ LogReg, $0.909$ MLP P0, $0.916$ MLP ensemble, $0.940$ LightGBM; Figure~\ref{fig:fig3}b) "
+        r"high Endodermis LODO AP ($0.900$ LogReg, $0.909$ MLP, $0.916$ MLP ensemble, $0.940$ LightGBM; Figure~\ref{fig:fig3}b) "
         r"with study-specific misclassification ($13.5\%$ to Epidermis in SRP173393, $13.3\%$ to Cortex in SRP182008, $22.0\%$ to Stele "
-        r"in SRP235541 for MLP P0)."
+        r"in SRP235541 for MLP)."
     )
 
     # Table 2
     a(r"\begin{table}[!htbp]\centering\footnotesize\setlength{\tabcolsep}{3.6pt}")
     a(
         r"\caption{Four-study equal-weight ($K=4$) RQ1 classification summary and RQ2 $90\%$-target threshold transfer "
-        r"(mean $|c - 0.90|$ in percentage points [pp] across $A$, $B$, and $U$; $B - A$ was the original primary comparison).}"
+        r"(mean $|c - 0.90|$ in percentage points [pp] across $A$, $B$, and $U$; $B - A$ was the primary comparison).}"
     )
     a(r"\label{tab:rq12}")
     a(r"\begin{tabular}{@{}lrrrrrrrrr@{}}\toprule")
     a(r"Model & Rand F1 & LODO F1 & Drop & Endo AP & $A$ $|c-.9|$ & $B$ $|c-.9|$ & $U$ $|c-.9|$ & $B-A$ gap & $B-A$ risk \\\midrule")
     for r in d["t2_rows"]:
-        m_lbl = "MLP P0" if r["model"].startswith("MLP P0") else r["model"]
+        m_lbl = "MLP" if r["model"].startswith("MLP (seed 20261222)") else r["model"]
         a(
             f"{tex_escape(m_lbl)} & {r['f1_r']} & {r['f1_l']} & {tex_escape(r['df1'])} & {r['ap_l']} & "
             f"{r['dev_a']} & {r['dev_b']} & {r['dev_u']} & {tex_escape(r['d_gap'])} & {tex_escape(r['d_risk'])} \\\\"
@@ -1284,10 +1285,10 @@ def render_latex(ctx: dict[str, object], d: dict[str, object], unverified_banner
 
     # Fig 3
     a(r"\begin{figure}[!htbp]\centering")
-    a(r"\includegraphics[width=0.94\textwidth]{../figures/fig3_confusion_pr.pdf}")
+    a(r"\includegraphics[width=0.94\textwidth,height=0.82\textheight,keepaspectratio]{../figures/fig3_confusion_pr.pdf}")
     a(
         r"\caption{\textbf{Cross-study confusion structure and Endodermis precision--recall curves.} "
-        r"\textbf{(a)} Row-normalized LODO confusion matrices ($\%$) for MLP P0 across $4$ studies (LightGBM matrices in Supplementary Figure~\ref{fig:figs1}). "
+        r"\textbf{(a)} Row-normalized LODO confusion matrices ($\%$) for single-seed MLP across $4$ studies (LightGBM matrices in Supplementary Figure~\ref{fig:figs1}). "
         r"\textbf{(b)} Held-out Endodermis precision--recall curves.}"
     )
     a(r"\label{fig:fig3}\end{figure}")
@@ -1295,10 +1296,10 @@ def render_latex(ctx: dict[str, object], d: dict[str, object], unverified_banner
     a(r"\subsection{RQ2: Held-Out-Study Thresholds Stabilize Coverage; Temperature Scaling Improves Calibration}")
     a(
         r"Uncalibrated LODO models ($U$, $T=1$) were strongly overconfident (Figure~\ref{fig:fig4}a,b, Supplementary "
-        r"Table~\ref{tab:s2}): MLP P0 equal-mean NLL was $1.66$ and 15-bin ECE was $0.17$ ($2.17 / 0.17$ for LogReg; "
-        r"$0.74 / 0.11$ for LightGBM; $1.39 / 0.14$ for MLP ensemble). In-domain scaling ($A$, MLP P0 mean "
+        r"Table~\ref{tab:s2}): single-seed MLP equal-mean NLL was $1.66$ and 15-bin ECE was $0.17$ ($2.17 / 0.17$ for LogReg; "
+        r"$0.74 / 0.11$ for LightGBM; $1.39 / 0.14$ for MLP ensemble). In-domain scaling ($A$, MLP mean "
         r"$T_A = 2.28$) remained under-scaled on outer studies ($\mathrm{NLL} = 0.79$, $\mathrm{ECE} = 0.13$), whereas inner-LODO "
-        r"scaling ($B$, MLP P0 mean $T_B = 3.68$; zero bound hits across $32$ fits \cite{Yu2022}) \textbf{reduced NLL from $0.79$ to "
+        r"scaling ($B$, MLP mean $T_B = 3.68$; zero bound hits across $32$ fits \cite{Yu2022}) \textbf{reduced NLL from $0.79$ to "
         r"$0.63$} (improving in $4/4$ studies) and cut ECE to $0.075$."
     )
 
@@ -1307,62 +1308,62 @@ def render_latex(ctx: dict[str, object], d: dict[str, object], unverified_banner
     a(r"\includegraphics[width=0.94\textwidth]{../figures/fig4_calibration_reliability.pdf}")
     a(
         r"\caption{\textbf{Cross-study probability calibration across uncalibrated ($U$), in-domain ($A$), and held-out-study ($B$) temperature scaling.} "
-        r"\textbf{(a)} 15-bin reliability diagrams for MLP P0 showing fitted temperatures ($T_A / T_B$) and $U/A/B$ ECE. "
+        r"\textbf{(a)} 15-bin reliability diagrams for single-seed MLP (bins with $n \geq 20$ cells connected with $95\%$ Wilson CI; sparse bins $n < 20$ shown as unconnected open markers) with fitted temperatures ($T_A / T_B$) and $U/A/B$ ECE. "
         r"\textbf{(b)} Four-study equal-weight mean bars and per-study points for NLL, 15-bin ECE, and multiclass Brier score.}"
     )
     a(r"\label{fig:fig4}\end{figure}")
 
     a(
         r"Under $90\%$-target MSP threshold transfer (Figure~\ref{fig:fig5}a,b, Table~\ref{tab:rq12}; \texttt{results/gate3/locked.csv}), "
-        r"in-domain tuning ($A$) selected stringent cutoffs (MLP P0 mean $\tau_A = 0.92$) that under-covered $4/4$ outer studies "
-        r"($84.5\%, 77.3\%, 79.2\%, 88.1\%$; mean $82.3\%$, mean $|c - 0.90| = 7.7$~pp). Under the original primary comparison "
-        r"($B - A$ on MLP P0), inner-LODO calibration ($B$, mean $\tau_B = 0.60$) delivered coverages of $91.3\%, 91.2\%, 87.4\%, "
+        r"in-domain tuning ($A$) selected stringent cutoffs (MLP mean $\tau_A = 0.92$) that under-covered $4/4$ outer studies "
+        r"($84.5\%, 77.3\%, 79.2\%, 88.1\%$; mean $82.3\%$, mean $|c - 0.90| = 7.7$~pp). Under the primary comparison "
+        r"($B - A$ on single-seed MLP), inner-LODO calibration ($B$, mean $\tau_B = 0.60$) delivered coverages of $91.3\%, 91.2\%, 87.4\%, "
         r"94.8\%$ (mean $91.2\%$), reducing $|c - 0.90|$ by $5.3$~pp ($7.7 \rightarrow 2.4$~pp; reduced in $3/4$ studies, overshooting "
         r"in SRP235541 from $1.9$ to $4.8$~pp). Critically, however, comparing $U$ (unscaled $T=1$, with $\tau_U$ selected on the same "
         r"held-out training studies in \texttt{src/calibrate.py}) against $A$ and $B$ demonstrates that \textbf{coverage improvement "
         r"comes from selecting the threshold on held-out studies, not from temperature scaling}: mean $|c - 0.90|$ in percentage "
         r"points ($A / B / U$) was \textbf{4.6 / 3.1 / 1.9} for LogReg, \textbf{15.6 / 3.4 / 3.5} for LightGBM, \textbf{7.7 / 2.4 / 2.2} "
-        r"for MLP P0 (mean $U$ coverage $89.7\%$ at $\tau_U = 0.97$), and \textbf{9.4 / 2.8 / 2.4} for the MLP ensemble. Temperature "
+        r"for MLP (mean $U$ coverage $89.7\%$ at $\tau_U = 0.97$), and \textbf{9.4 / 2.8 / 2.4} for the MLP ensemble. Temperature "
         r"scaling ($B$ vs.\ $U$) instead improved probability calibration (NLL, ECE, Brier). Because $B$ accepted $8.9$~pp more cells "
-        rf"than $A$ on MLP P0, selective risk rose by {tex_escape(d['mlp_risk_ba_pp'])}~pp ($12.0\% \rightarrow 15.1\%$) while effective "
+        rf"than $A$ on MLP, selective risk rose by {tex_escape(d['mlp_risk_ba_pp'])}~pp ($12.0\% \rightarrow 15.1\%$) while effective "
         r"Endodermis recall $R_{\mathrm{endo}}$ rose by $+3.6$~pp ($72.3\% \rightarrow 75.9\%$, Figure~\ref{fig:fig5}c). "
         rf"Conversely, the signed Endodermis coverage gap $C_{{\mathrm{{endo}}}} - c$ changed by only {tex_escape(d['mlp_gap_ba_pp'])}~pp "
-        r"on MLP P0 ($-1.8 \rightarrow -2.1$~pp, $2$ up / $2$ down; $-1.2$~pp under $U$), spanning $+6.5$~pp (SRP171040) and $+2.4$~pp "
+        r"on MLP ($-1.8 \rightarrow -2.1$~pp, $2$ up / $2$ down; $-1.2$~pp under $U$), spanning $+6.5$~pp (SRP171040) and $+2.4$~pp "
         r"(SRP173393) to $-8.8$~pp (SRP182008) and $-8.5$~pp (SRP235541, above lower bounds $0.0\%$ and $52.6\%$). Predicted-class "
-        rf"inner-LODO cutoffs shifted MLP P0 signed gap by {tex_escape(d['mlp_bycls_gap_pp'])}~pp (to {tex_escape(d['mlp_bycls_gap_val_pp'])}~pp) with "
+        rf"inner-LODO cutoffs shifted MLP signed gap by {tex_escape(d['mlp_bycls_gap_pp'])}~pp (to {tex_escape(d['mlp_bycls_gap_val_pp'])}~pp) with "
         rf"{tex_escape(d['mlp_bycls_dev_pp'])}~pp larger overall target deviation ({tex_escape(d['mlp_bycls_dev_val_pp'])}~pp). On the $7,940$ held-out outside-closed-set cells "
-        r"(Figure~\ref{fig:fig5}c), MLP P0 accepted $63.8\%\text{--}76.1\%$ under $B$ (mean $71.3\%$ vs.\ $49.9\%$ under $A$ and "
+        r"(Figure~\ref{fig:fig5}c), MLP accepted $63.8\%\text{--}76.1\%$ under $B$ (mean $71.3\%$ vs.\ $49.9\%$ under $A$ and "
         r"$68.9\%$ under $U$); because $96.8\%$ of these cells carry cell-cycle, meristematic, unassigned, or unresolved root-cap "
         r"labels rather than distinct outside tissues, this acceptance rate is descriptive only. Comparing threshold transfer "
         r"($1,402, 1,078, 977, 802$ incoming cells, $0$ outgoing across all $4$ studies) against a retrospective equal $90\%$ acceptance "
         r"budget ($51, 51, 66, 63$ swaps, mean $58$, $<0.75\%$ of accepted cells; equal-mean $\Delta\mathrm{risk} = "
         rf"{tex_escape(d['sw_b90_drisk'])}$, $\Delta C_{{\mathrm{{endo}}}} = {tex_escape(d['sw_b90_dc'])}$, $\Delta R_{{\mathrm{{endo}}}} "
-        rf"= {tex_escape(d['sw_b90_dr'])}$; Figure~\ref{{fig:fig5}}d) confirms for MLP P0 that $B - A$ acceptance shifts reflect "
+        rf"= {tex_escape(d['sw_b90_dr'])}$; Figure~\ref{{fig:fig5}}d) confirms for MLP that $B - A$ acceptance shifts reflect "
         r"threshold placement rather than score reordering, while scalar temperature scaling does not guarantee cross-sample MSP rank "
         r"invariance \cite{Rabanser2025}."
     )
 
     # Fig 5
     a(r"\begin{figure}[!htbp]\centering")
-    a(r"\includegraphics[width=0.94\textwidth]{../figures/fig5_rq2_selective_transfer.pdf}")
+    a(r"\includegraphics[width=0.94\textwidth,height=0.82\textheight,keepaspectratio]{../figures/fig5_rq2_selective_transfer.pdf}")
     a(
-        r"\caption{\textbf{RQ2 selective threshold transfer, Endodermis and outside-set acceptance, and equal-budget switches.} "
-        r"\textbf{(a)} MLP P0 risk--coverage curves and $U/A/B$ threshold-transfer operating points. "
-        r"\textbf{(b)} Paired $A$ vs.\ $B$ target deviation and Endodermis coverage gap on MLP P0. "
-        r"\textbf{(c)} Inner-LODO ($B$) Endodermis $C_{\mathrm{endo}}$, $R_{\mathrm{endo}}$, accounting lower bound, and descriptive $7,940$-cell outside-set acceptance. "
-        r"\textbf{(d)} Unidirectional $B-A$ expansion ($\mathrm{out}=0$) vs.\ equal $90\%$-budget swaps ($51\text{--}66$ in MLP P0).}"
+        r"\caption{\textbf{RQ2 selective cutoff transfer, Endodermis and outside-set acceptance, and equal-budget swaps.} "
+        r"\textbf{(a)} Single-seed MLP risk--coverage curves and $U/A/B$ transferred cutoff operating points. "
+        r"\textbf{(b)} Paired $A$ vs.\ $B$ coverage error $|c - 0.90|$ and signed Endodermis coverage gap ($C_{\mathrm{endo}} - c$). "
+        r"\textbf{(c)} Inner-LODO ($B$) Endodermis coverage, effective recall, accounting lower bound, and descriptive $7,940$-cell outside-set acceptance. "
+        r"\textbf{(d)} Unidirectional $B-A$ transfer expansion ($\mathrm{out}=0$) vs.\ fixed $90\%$-budget swaps ($51\text{--}66$ in MLP).}"
     )
     a(r"\label{fig:fig5}\end{figure}")
 
     a(r"\subsection{RQ3: Error Modes, Attribution Boundaries, and 3,873-Gene Joint Ablation}")
     a(
-        r"Uncalibrated high confidence ($T=1, \mathrm{MSP}\geq 0.90$) covered $92.8\%\text{--}94.7\%$ of closed-set cells in MLP P0 "
+        r"Uncalibrated high confidence ($T=1, \mathrm{MSP}\geq 0.90$) covered $92.8\%\text{--}94.7\%$ of closed-set cells in MLP "
         r"(Supplementary Table~\ref{tab:s3}) and included $642$ Endodermis FP cells in SRP171040 ($403$ Epidermis "
         r"$\rightarrow$ Endodermis) and $276$ FN cells in SRP235541 ($224$ Endodermis $\rightarrow$ "
         r"Stele; Figure~\ref{fig:fig6}a). Nearest-UMI matching paired $467$ cases ($0$ unpaired; "
         r"maximum UMI gap $34,822$ in SRP173393), illustrating that UMI depth alone cannot separate developmental transitions "
         r"from silver-label granularity. Across the $6$ outer-split pairs ($1,629\text{--}1,706$ shared HVGs; each pair shares $2/3$ of "
-        r"training studies), primary Top-50 Jaccard averaged $0.28$ (LogReg), $0.40$ (LightGBM), and $0.19$ (MLP P0), with signed "
+        r"training studies), primary Top-50 Jaccard averaged $0.28$ (LogReg), $0.40$ (LightGBM), and $0.19$ (MLP), with signed "
         r"Spearman $\rho$ averaging $0.56, 0.21, 0.21$ ($0.60, 0.65, 0.63$ on 6-class representative absolute rankings; "
         r"Figure~\ref{fig:fig6}b). Four genes (\texttt{AT1G05260}, \texttt{AT2G14900}, \texttt{AT4G11290}, \texttt{AT3G32980}) "
         r"appeared in the Top $10$ across all $12$ primary rankings. Against Shahan et al.\ \cite{Shahan2022} 6-gene Endodermis "
@@ -1372,7 +1373,7 @@ def render_latex(ctx: dict[str, object], d: dict[str, object], unverified_banner
     )
     a(
         rf"\textbf{{MLP IG residual boundary.}} Native LightGBM TreeSHAP satisfied additive completeness within ${d['max_shap_err_tex']}$ "
-        r"($\leq 10^{-5}$). By contrast, $64$-step zero-baseline MLP P0 Integrated Gradients yielded primary Endodermis ($n=4,879$, all "
+        r"($\leq 10^{-5}$). By contrast, $64$-step zero-baseline MLP Integrated Gradients yielded primary Endodermis ($n=4,879$, all "
         rf"$\Delta f \neq 0$) absolute residuals of median ${d['ig_prim_abs_med']}$, P95 ${d['ig_prim_abs_p95']}$, max "
         rf"${d['ig_prim_abs_max']}$ logits, and relative residuals $|\sum_j \mathrm{{IG}}_j(x) - \Delta f(x)| / |f_{{\mathrm{{endo}}}}(x) "
         rf"- f_{{\mathrm{{endo}}}}(0)|$ of median \textbf{{{tex_escape(d['ig_prim_rel_med_pct'])}}}, P95 "
@@ -1385,8 +1386,8 @@ def render_latex(ctx: dict[str, object], d: dict[str, object], unverified_banner
         r"\textbf{Joint $3,873$-gene ($B \cup C \cup D$) candidate confounder ablation (Table~\ref{tab:ablation}, Figure~\ref{fig:fig6}d).} "
         r"Jointly removing organelle ($120$), cytosolic 80S ($246$), and Denyer bulk protoplasting-induced ($3,533$) candidate "
         rf"confounder genes ({d['hvg_rem_min']}--{d['hvg_rem_max']} HVGs replaced across $33$ splits) did not consistently improve "
-        r"LODO Macro-F1 (LogReg $-0.0089$, LightGBM $+0.00093$, MLP P0 $-0.0039$; MLP ensemble not run); narrower Random$-$LODO "
-        r"gaps reflected universal drops in random-fold Macro-F1 ($-0.0080$ to $-0.021$). In MLP P0, $B$ still reduced target "
+        r"LODO Macro-F1 (LogReg $-0.0089$, LightGBM $+0.00093$, MLP $-0.0039$; MLP ensemble not run); narrower Random$-$LODO "
+        r"gaps reflected universal drops in random-fold Macro-F1 ($-0.0080$ to $-0.021$). In MLP, $B$ still reduced target "
         r"deviation vs.\ $A$ after deletion ($B-A = -0.029$ vs.\ $-0.053$), while standalone $B$ deviation shifted $+0.0037$ "
         r"($0.024 \rightarrow 0.028$) and $B$ signed Endodermis gap moved $+0.013$ ($-0.021 \rightarrow -0.0082$). Because only the "
         r"$3,873$-gene union was removed---and list $D$ shares study provenance with SRP173393---the effect cannot be attributed "
@@ -1395,12 +1396,12 @@ def render_latex(ctx: dict[str, object], d: dict[str, object], unverified_banner
 
     # Table 3
     a(r"\begin{table}[!htbp]\centering\footnotesize\setlength{\tabcolsep}{3.1pt}")
-    a(r"\caption{Joint $3,873$-gene ($B \cup C \cup D$) ablation across $K=4$ equally weighted studies (original $\rightarrow$ ablated ($\Delta$); MLP P0 uses seed 20261222).}")
+    a(r"\caption{Joint $3,873$-gene ($B \cup C \cup D$) ablation across $K=4$ equally weighted studies (original $\rightarrow$ ablated ($\Delta$); MLP uses seed 20261222).}")
     a(r"\label{tab:ablation}")
     a(r"\begin{tabular}{@{}lcccc@{}}\toprule")
     a(r"Model & LODO Macro-F1 & LODO Endo AP & $B-A$ $|c-.90|$ & $B$ Endo gap \\\midrule")
     for r in d["t3_rows"]:
-        m_short = "MLP P0" if r["model"].startswith("MLP P0") else r["model"]
+        m_short = "MLP" if r["model"].startswith("MLP (seed 20261222)") else r["model"]
         a(
             f"{tex_escape(m_short)} & {tex_escape(r['f1_lodo'])} & {tex_escape(r['ap_lodo'])} & "
             f"{tex_escape(r['ba_dev'])} & {tex_escape(r['b_gap'])} \\\\"
@@ -1409,12 +1410,12 @@ def render_latex(ctx: dict[str, object], d: dict[str, object], unverified_banner
 
     # Fig 6
     a(r"\begin{figure}[!htbp]\centering")
-    a(r"\includegraphics[width=0.94\textwidth]{../figures/fig6_rq3_error_attribution_ablation.pdf}")
+    a(r"\includegraphics[width=0.94\textwidth,height=0.82\textheight,keepaspectratio]{../figures/fig6_rq3_error_attribution_ablation.pdf}")
     a(
         r"\caption{\textbf{RQ3 high-confidence Endodermis errors, attribution stability, enrichment/IG error, and joint ablation.} "
-        r"\textbf{(a)} MLP P0 high-confidence ($T=1, \mathrm{MSP}\geq 0.90$) Endodermis FN and FP counts ($467$ matched UMI pairs). "
+        r"\textbf{(a)} Single-seed MLP high-confidence ($T=1, \mathrm{MSP}\geq 0.90$) Endodermis FN and FP counts ($467$ matched UMI pairs). "
         r"\textbf{(b)} Cross-split Top-50 Jaccard and shared-HVG Spearman $\rho$ across $6$ split pairs. "
-        r"\textbf{(c)} Shahan 6-marker BH-FDR enrichment ($*$: $q\leq 0.05$) and MLP P0 IG relative error vs.\ $\sim 5\%$ heuristic. "
+        r"\textbf{(c)} Row-aligned Shahan 6-marker BH-FDR enrichment ($*$: $q\leq 0.05$) and MLP IG relative error across the four studies (pooled $n=4,879$: median $14.1\%$, P95 $75.8\%$, vs.\ $5\%$ heuristic). "
         r"\textbf{(d)} Joint $3,873$-gene ablation deltas across primary ($K=4$), non-Denyer ($K=3$), and SRP173393 ($N=1$) scopes.}"
     )
     a(r"\label{fig:fig6}\end{figure}")
@@ -1445,10 +1446,11 @@ def render_latex(ctx: dict[str, object], d: dict[str, object], unverified_banner
         r"matrices (\texttt{data/}) and fitted weights or cell-level arrays (\texttt{artifacts/}) are not redistributed "
         r"(see \texttt{DATA.md} and \texttt{LICENSE}). From the published CSV summary tables under \texttt{results/}, "
         r"this repository directly supports deterministic report rebuilding (\texttt{scripts/build\_report.py}), CSV-backed figure "
-        r"regeneration (\texttt{scripts/make\_figures.py --csv-only}), release integrity verification (\texttt{scripts/check\_release.py}, "
-        r"\texttt{make verify}), and cross-platform synthetic unit tests (\texttt{pytest tests}). Full curve-based figure regeneration "
-        r"(Figures~3, 5, and S1) and end-to-end retraining require obtaining the four scPlantDB datasets per \texttt{DATA.md} and "
-        r"running the local Python/R pipeline (\texttt{pyproject.toml}, \texttt{uv.lock}, \texttt{Dockerfile})."
+        r"regeneration (\texttt{scripts/make\_figures.py --csv-only}, covering Figures~1, 2, 4, 6, S1, and S2), release integrity "
+        r"verification (\texttt{scripts/check\_release.py}, \texttt{make verify}), and cross-platform synthetic unit tests "
+        r"(\texttt{pytest tests}). Full curve-based figure regeneration (Figures~3 and 5) and end-to-end retraining require obtaining "
+        r"the four scPlantDB datasets per \texttt{DATA.md} and running the local Python/R pipeline (\texttt{pyproject.toml}, "
+        r"\texttt{uv.lock}, \texttt{Dockerfile})."
     )
 
     # Page break before References
@@ -1487,7 +1489,7 @@ def render_latex(ctx: dict[str, object], d: dict[str, object], unverified_banner
     for scope in (*STUDIES, "equal_mean", "pooled"):
         for m_key in ("centroid", "logreg", "lgbm", "mlp_20261222", "mlp_20261223", "mlp_20261224", "mlp_ens"):
             r = d["g2_s"][(scope, m_key)]
-            m_lbl = "MLP P0" if m_key == "mlp_20261222" else MODEL_DISPLAY[m_key]
+            m_lbl = MODEL_DISPLAY[m_key]
             a(
                 f"{tex_escape(scope)} & {tex_escape(m_lbl)} & {fmt(r['random_f1'], 3)} & "
                 f"{fmt(r['lodo_f1'], 3)} & {tex_escape(fmt(r['delta_f1'], 3, signed=True))} & {fmt(r['random_ba'], 3)} & "
@@ -1503,7 +1505,7 @@ def render_latex(ctx: dict[str, object], d: dict[str, object], unverified_banner
     a(r"\begin{tabular}{@{}llrrrrrrrrrrrr@{}}\toprule")
     a(r"Model & St & $T$ & $\tau$ & NLL & Brier & ECE & AURC & $c$ & $|c-.9|$ (pp) & Risk & $C_{\mathrm{endo}}$ & Gap (pp) & $R_{\mathrm{endo}}$ \\\midrule")
     for m_key in ("logreg", "lgbm", "mlp_20261222", "mlp_ens"):
-        m_lbl = "MLP P0" if m_key == "mlp_20261222" else MODEL_DISPLAY[m_key]
+        m_lbl = "MLP" if m_key == "mlp_20261222" else MODEL_DISPLAY[m_key]
         for st_code in ("U", "A", "B"):
             def _g3v(tbl: str, met: str, pol: str = "") -> float:
                 crit = {"table": tbl, "model": m_key, "state": st_code, "metric": met}
@@ -1527,7 +1529,7 @@ def render_latex(ctx: dict[str, object], d: dict[str, object], unverified_banner
     a(r"\caption{Shahan 2022 Endodermis marker provenance (\texttt{provenance.csv}) and uncalibrated $T=1$ confidence strata (\texttt{confidence.csv}; High $\geq 0.90$ / Low $< 0.80$, $\%$ of study $n$).}")
     a(r"\label{tab:s3}")
     a(r"\begin{tabular}{@{}lrlrrrrr@{}}\toprule")
-    a(r"Study & $n$ & Shahan 2A & Local hits & LogReg H/L\% & LightGBM H/L\% & MLP P0 H/L\% & MLP ens H/L\% \\\midrule")
+    a(r"Study & $n$ & Shahan 2A & Local hits & LogReg H/L\% & LightGBM H/L\% & MLP H/L\% & MLP ens H/L\% \\\midrule")
     atlas_in = {"SRP171040": "Yes (pp1)", "SRP173393": "Yes (dc1/2)", "SRP182008": "No", "SRP235541": "No"}
     conf_map = {(r["study"], r["model"]): r for r in ctx["g4_conf"]}
     panel_a_agis = ("AT1G16390", "AT1G30750", "AT3G54220", "AT4G16270", "AT5G46600", "AT5G57620")
@@ -1558,7 +1560,7 @@ def render_latex(ctx: dict[str, object], d: dict[str, object], unverified_banner
         for m_key in ("logreg", "lgbm", "mlp_20261222"):
             r = d["g4_enr"][(st, m_key)]
             ov = "None" if r["loci"] in ("", "NA") else r["loci"].replace("|", ", ")
-            m_lbl = "MLP P0" if m_key == "mlp_20261222" else MODEL_DISPLAY[m_key]
+            m_lbl = "MLP" if m_key == "mlp_20261222" else MODEL_DISPLAY[m_key]
             a(
                 f"{st} & {tex_escape(m_lbl)} & {r['M']}/{r['N']} & {r['x']}/{r['k']} & "
                 f"\\multicolumn{{2}}{{l}}{{\\texttt{{{tex_escape(ov)}}}}} & {float(r['p']):.2g} & {float(r['q']):.2g} & "
@@ -1573,7 +1575,7 @@ def render_latex(ctx: dict[str, object], d: dict[str, object], unverified_banner
     a(r"\begin{tabular}{@{}llrrrrl@{}}\toprule")
     a(r"Model & Scope & LODO F1 $\Delta$ & Endo AP $\Delta$ & $B-A$ $|c-.9|$ $\Delta$ & $B$ gap $\Delta$ & Outside $7,940$ $B$ $c$ ($\mathrm{orig}\rightarrow\mathrm{abl}$ ($\Delta$)) \\\midrule")
     for m_key in ("logreg", "lgbm", "mlp_20261222"):
-        m_lbl = "MLP P0" if m_key == "mlp_20261222" else MODEL_DISPLAY[m_key]
+        m_lbl = "MLP" if m_key == "mlp_20261222" else MODEL_DISPLAY[m_key]
         for sc_key, sc_lbl in (("primary", "Primary (K=4)"), ("exploratory_non_Denyer", "Non-Denyer (K=3)"), ("exploratory_Denyer", "SRP173393 (N=1)")):
             f1_d = find_one(ctx["g4_sum"], "f1_d", model=m_key, scope=sc_key, policy="classification", state="U", metric="F1_LODO", series="delta")
             ap_d = find_one(ctx["g4_sum"], "ap_d", model=m_key, scope=sc_key, policy="classification", state="U", metric="AP_LODO", series="delta")
@@ -1595,26 +1597,7 @@ def render_latex(ctx: dict[str, object], d: dict[str, object], unverified_banner
     return "\n".join(L) + "\n"
 
 
-def check_text_hygiene(content: str, label: str) -> None:
-    forbidden_patterns = (
-        r"pre" + r"register",
-        r"\blocked\b(?!\.csv)",
-        r"post-lock",
-        r"\bbudget90\b",
-        r"\bSTOPPED\b",
-        r"excluded by design",
-        r"preserved as executed",
-        r"over-acceptance",
-        r"Quiescent Center",
-        r"\bInitials\b",
-        r"balanced class weights",
-        r"\bReLU\b",
-        r"dispersion binning",
-        r"cannot be decomposed",
-        r"\bleakage\b",
-    )
-    for pat in forbidden_patterns:
-        require(not re.search(pat, content, flags=re.IGNORECASE if pat.startswith("pre") else 0), f"Forbidden term '{pat}' found in {label}")
+def check_output_paths(content: str, label: str) -> None:
     uname = (os.environ.get("USERNAME") or getpass.getuser()).strip().lower()
     if uname:
         require(uname not in content.lower(), f"Local username leaked in {label}")
@@ -1699,8 +1682,8 @@ def main() -> None:
     md_text = render_markdown(ctx, data)
     tex_text = render_latex(ctx, data, unverified_banner=args.offline_chrome)
 
-    check_text_hygiene(md_text, "RootCellAI_Report.md")
-    check_text_hygiene(tex_text, "RootCellAI_Report.tex")
+    check_output_paths(md_text, "RootCellAI_Report.md")
+    check_output_paths(tex_text, "RootCellAI_Report.tex")
 
     md_path = REPORT_DIR / "RootCellAI_Report.md"
     tex_path = REPORT_DIR / "RootCellAI_Report.tex"

@@ -10,7 +10,7 @@ PYFLAGS := -B
 
 help:
 	@echo "RootCellAI targets:"
-	@echo "  make verify   Run standard-library release integrity, link, number, and hygiene checks"
+	@echo "  make verify   Run standard-library release integrity, link, and summary-table checks"
 	@echo "  make report   Rebuild report/RootCellAI_Report.{md,tex,pdf} from published CSV summaries"
 	@echo "  make figs     Regenerate figures/fig1..fig6, figS1 & figS2 (add --csv-only without artifacts/)"
 	@echo "  make data     Verify public sample metadata and print data acquisition guide"
