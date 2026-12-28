@@ -4,6 +4,7 @@
 
 Single-cell RNA sequencing measures gene activity cell by cell, and machine-learning models are increasingly used to identify each cell's type. These models are often tested on random splits, where training and test cells come from the same studies. RootCellAI asks what happens when the test study has never been seen, using 52,384 *Arabidopsis* root cells from four independent studies (labels from scPlantDB).
 
+- **Preprint (Research Square):** [Cross-Study Calibration and Cell-Type-Specific Reliability of Plant Single-Cell Annotation](https://doi.org/10.21203/rs.3.rs-12240588/v1) ([Zenodo Archive](https://doi.org/10.5281/zenodo.25632035))
 - **Technical Report**: [report/RootCellAI_Report.pdf](report/RootCellAI_Report.pdf) ([Markdown](report/RootCellAI_Report.md) · [LaTeX](report/RootCellAI_Report.tex))
 - **Code & Data Guide**: [Reproducibility & Structure](#reproducibility-and-repository-structure) · [DATA.md](DATA.md) · [LICENSE](LICENSE)
 
