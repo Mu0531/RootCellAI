@@ -6,16 +6,16 @@
 \usepackage{graphicx}
 \usepackage{booktabs}
 \usepackage{array}
-\usepackage{tabularx}
 \usepackage{xcolor}
 \usepackage{caption}
 \usepackage{enumitem}
-\usepackage[hidelinks,pdftitle={Cross-Study Calibration, Unseen-Tissue Rejection Failure, and Multi-Source Label Sensitivity in Plant Single-Cell Annotation},pdfauthor={Mu Liang},pdfsubject={RootCellAI Benchmark Technical Report v2.0},pdfkeywords={Arabidopsis thaliana, scRNA-seq, cross-study generalization, OOD rejection, calibration, preregistration}]{hyperref}
+\def\UrlBreaks{\do\/\do-\do.\do\_}
+\usepackage[hidelinks,pdftitle={Cross-Study Calibration, Unseen-Tissue Rejection, and Nine-Study Validation in Arabidopsis thaliana Root Single-Cell Annotation},pdfauthor={Mu Liang},pdfsubject={RootCellAI Benchmark Technical Report v2.0.0},pdfkeywords={Arabidopsis thaliana root, scRNA-seq, cross-study generalization, calibration, out-of-distribution rejection, frozen evaluation protocol}]{hyperref}
 \captionsetup{font=footnotesize,labelfont=bf,skip=3pt}
-\linespread{0.97}\selectfont
-\setlength{\parskip}{2.4pt}
+\linespread{0.965}\selectfont
+\setlength{\parskip}{2.2pt}
 \setlength{\parindent}{0pt}
-\setlength{\emergencystretch}{2.0em}
+\setlength{\emergencystretch}{2.2em}
 \setlength{\textfloatsep}{6pt plus 2pt minus 2pt}
 \setlength{\floatsep}{5pt plus 2pt minus 2pt}
 \setlength{\intextsep}{5pt plus 2pt minus 2pt}
@@ -27,169 +27,220 @@
 \setcounter{bottomnumber}{2}
 \setcounter{totalnumber}{3}
 \makeatletter
-\renewcommand\section{\@startsection{section}{1}{\z@}{-7pt plus -1.5pt minus -1pt}{2.5pt}{\large\bfseries}}
-\renewcommand\subsection{\@startsection{subsection}{2}{\z@}{-5pt plus -1pt minus -1pt}{2pt}{\normalsize\bfseries}}
+\renewcommand\section{\@startsection{section}{1}{\z@}{-7.5pt plus -1.5pt minus -1pt}{2.8pt}{\large\bfseries}}
+\renewcommand\subsection{\@startsection{subsection}{2}{\z@}{-5.5pt plus -1pt minus -1pt}{2.0pt}{\normalsize\bfseries}}
 \makeatother
 \begin{document}
-{\centering
-{\large\bfseries Cross-Study Calibration, Unseen-Tissue Rejection Failure, and Multi-Source Label Sensitivity in Plant Single-Cell Annotation\par}
+\font\titlebi="[lmroman12-bold]:mapping=tex-text;slant=0.18" at 14.4pt
+{\raggedright\Large\bfseries Cross-Study Calibration, Unseen-Tissue Rejection, and Nine-Study Validation in {\titlebi Arabidopsis thaliana} Root Single-Cell Annotation\par}
+\vspace{5pt}
+{\normalsize\textbf{Mu Liang}\textsuperscript{1,*}\par}
+\vspace{2pt}
+{\small\textsuperscript{1}Independent Researcher, Beijing, China\par}
+{\small\textsuperscript{*}Correspondence: \href{mailto:mu@stillmargin.com}{mu@stillmargin.com} \quad|\quad ORCID: 0009-0009-6996-8611\par}
+\vspace{5pt}\hrule\vspace{6pt}
+{\small\textbf{Abstract.} Automated cell-type annotation in plant single-cell RNA sequencing is commonly benchmarked on random data splits, leaving cross-laboratory transfer, confidence calibration, unseen-tissue rejection, and reference-label dependence poorly characterized. We first conducted a diagnostic benchmark across four \textit{Arabidopsis thaliana} root droplet datasets harmonized in scPlantDB comprising 52,384 closed-set cells across six major root tissues on 32,241 shared AGI loci plus 7,940 outside-closed-set cells. Five-fold pooled stratified random splits overstated unseen-study leave-one-study-out Macro-F1 across all 20 study-by-model pairs, with four-study mean drops from +0.105 to +0.191 driven mainly by bidirectional Columella and lateral root cap confusion, while nearest-centroid classification led unseen-study Endodermis F1 (0.90). At 90\% target coverage, selecting maximum softmax probability cutoffs on held-out training studies stabilized target-coverage error, whereas temperature scaling improved probability calibration without removing study-specific Endodermis coverage gaps. Across 24 leave-one-tissue by leave-one-study rotations, calibrated ResidualMLP rejected only 30.66\% of unseen root tissue cells at matched 90\% known acceptance (26.09\% under locked deployment), and L2-kNN dual gates gained only +1.07 to +2.84 percentage points, falling below the pre-specified +10 percentage-point criterion. Binomial UMI thinning, external leaf controls, and 200-model retraining on independent FACS bulk projections further exposed depth confounding and logit scale drift. We then evaluated exploratory LightGBM negative maximum raw logit against calibrated ResidualMLP across five held-out \textit{Arabidopsis thaliana} root studies (208,755 six-class cells, 28 rotations, 30,766 shared loci across nine studies) under a SHA-256-frozen protocol with a pre-unblinding RFC 3161 timestamped amendment. The pre-specified primary hypothesis was unconfirmed: although matched unseen-tissue rejection rose by +16.392 percentage points across all five studies, selective risk changed by $-$0.240 percentage points, locked deployment coverage MAD was 4.640 percentage points, and the Amendment 1 score-shift check reached +4.875 percentage points, the Endodermis absolute coverage gap increased by +2.017 percentage points, exceeding the 2 percentage-point upper bound.\par}
 \vspace{4pt}
-{\normalsize\textbf{Mu Liang} $\cdot$ RootCellAI Benchmark Technical Report (v2.0: Phase 1/1b Diagnostic Benchmark \& $K=9$ Preregistration)\par}
-\vspace{5pt}\hrule\vspace{5pt}}
-\begin{quote}\small\textbf{Abstract.} Automated cell-type annotation in plant single-cell RNA sequencing (scRNA-seq) is routinely benchmarked on within-study random splits, leaving cross-laboratory generalization, confidence-threshold transfer, unseen-tissue rejection, and silver-standard label dependence insufficiently audited. Across four independent \textit{Arabidopsis thaliana} root droplet scRNA-seq studies harmonized in scPlantDB (SRP171040, SRP173393, SRP182008, SRP235541; $K=4$, $52,384$ six-tissue closed-set cells on $32,241$ TAIR10/Araport11 AGI loci plus $7,940$ outside-closed-set cells), we report a unified four-question diagnostic benchmark (RQ1--RQ4) and preregister a prospective nine-study expansion ($K=9$, $261,139$ six-class cells). First (\textbf{RQ1}, v1.2.1 deterministic GPU weights), 5-fold random-split Macro-F1 overstated leave-one-study-out (LODO) Macro-F1 across all $20$ study-by-model comparisons ($0.833\text{--}0.955$ vs.\ $0.728\text{--}0.764$; drops of $+0.105$ to $+0.191$), driven by bidirectional Columella $\leftrightarrow$ LRC confusion whose dominant direction reversed across studies while Centroid led unseen-study Endodermis F1 ($0.90$). Second (\textbf{RQ2}, v1.2.1 GPU weights), selecting $90\%$-target maximum softmax probability (MSP) cutoffs on held-out training studies---rather than temperature scaling itself---stabilized outer target-coverage error $|c - 0.90|$ ($A/B/U$ in percentage points [pp]: LogReg $4.6/3.1/1.9$, LightGBM $15.6/3.4/3.5$, MLP P0 $7.7/2.4/2.2$, MLP ensemble $9.4/2.8/2.4$), whereas inner-LODO temperature scaling ($B$) reduced MLP P0 NLL ($1.66 \rightarrow 0.79 \rightarrow 0.63$) and 15-bin ECE ($0.166 \rightarrow 0.130 \rightarrow 0.075$) without eliminating study-specific Endodermis coverage gaps. Third (\textbf{RQ3}, v2 CPU-retrained exact 11-tensor ResidualMLP across $24$ leave-one-tissue $\times$ leave-one-study rotations, with a 16-tensor block disclosed alongside as an architectural-deviation sensitivity control), MLP-11 MSP-B rejected only \textbf{30.66\%} of held-out unseen root tissue cells at matched $90\%$ known acceptance (\textbf{26.09\%} under locked deployment at \textbf{91.46\%} known acceptance), misaccepting \textbf{69.34\%} of unseen-tissue cells; pre-specified L2-kNN + MSP dual gates ($5+5$ and $8+2$) gained only \textbf{+1.07~pp} and \textbf{+2.84~pp} ($<10.0$~pp threshold; \textbf{No-Go}; 16-tensor: $+0.46 / +1.58$~pp). Dual-convention reporting exposed deployment shrinkage on secondary MLP-11 Mahalanobis ($45.42\% \rightarrow 34.63\%$, $+2.32$~pp wider Endodermis gap), within-study depth confounding in external GSE167135 leaf controls (Detected AGIs alone rejected \textbf{58.27\%} of guard cells across ATML1p vs.\ TMMp libraries), and \textbf{+20.91~pp} (\textbf{+7.22~pp} QC-retained) false-rejection drift on LightGBM $-\max(\mathrm{raw\_logits})$ at $10\%$ binomial UMI thinning (while thinned root rejection at $450/442$~UMI remained \textbf{19.47\%}/\textbf{19.63\%} vs.\ \textbf{92.31\%} on same-depth TMMp leaf mesophyll). Fourth (\textbf{RQ4}), multi-source auditing confirmed $100.00\%$ concordance ($\kappa=1.000$) between CellBlaster and scPlantDB (shared origin), $87.75\%$ ($\kappa=0.845$) with Shahan on three reused libraries, and $60.42\%$ ($\kappa=0.524$) against independent FACS references (PRJNA323955 + GSE7631); across $200$ FACS-retrained models, MLP-11 dual gates remained No-Go ($+1.94/+3.75$~pp) while LightGBM $-\max(\mathrm{raw\_logits})$ achieved $+13.59$~pp matched gain but breached deployment MAD ($7.86 > 5.0$~pp). Finally, we correct three historical v1.2.1 statements---decomposing $B \cup C \cup D$ HVG hits ($B=0$ in $33/33$ splits, $C=0\text{--}27$, $D=460\text{--}597$) with HVG-matched random controls and 3-seed MLP ($-0.26$~pp), removing causal suberin-protoplasting claims, and resolving MLP Integrated Gradients residuals via $\alpha=t^4$ 256-point Gauss--Legendre quadrature ($\mathrm{P95}: 0.6722 \rightarrow 2.17\times 10^{-15}$ across $4,879$ cells and $487,900$ real-reference paths, updating enrichment from $6/12$ to $7/12$)---and lock a public preregistration (PROTOCOL\_v2\_EXPANSION\_v1.0\_PREREG\_EN.md) for prospective $K=9$ evaluation with zero prior outer evaluations on the five expansion studies.\end{quote}
+{\small\textbf{Keywords:} \textit{Arabidopsis thaliana} root; single-cell RNA sequencing; cross-study generalization; calibration; out-of-distribution rejection; frozen evaluation protocol\par}
+\vspace{5pt}\hrule\vspace{5pt}
 \section{Introduction and Related Work}
-Cross-laboratory deployment of plant single-cell RNA-seq classifiers confronts simultaneous shifts in protoplast dissociation, developmental zone sampling, reporter lines, sequencing depth, and reference annotation granularity \cite{Denyer2019,Shahan2022,He2024,Eekhout2026}. Although supervised classifiers and foundation models score above $0.90$ Macro-F1 on within-study splits \cite{Abdelaal2019,Lu2026}, recent ICLR~2026 benchmarking of plant scRNA-seq foundation models under cross-domain experimental shift highlights substantial vulnerability to unseen laboratory protocols \cite{ICLR2026PlantFM}. Operational reliability requires more than closed-set top-1 accuracy (\textbf{RQ1}): laboratories automating acceptance at a target coverage such as $90\%$ need transferable probability calibration and thresholds (\textbf{RQ2}) \cite{Guo2017,Yu2022,Jones2021,Rabanser2025}, effective abstention when an unseen study contains unmodeled cell types (\textbf{RQ3}) \cite{Khatri2022,Corbetta2024,LopezDeCastro2025}, and auditability against independent non-clustering reference labels and technical confounders (\textbf{RQ4}) \cite{Li2016,Gifford2008}.
+Deploying single-cell transcriptomic classifiers across independent plant biology laboratories exposes models to simultaneous shifts in protoplast dissociation protocols, developmental zone sampling, reporter backgrounds, sequencing depth, and reference annotation granularity \cite{Denyer2019,Shahan2022,He2024,Eekhout2026}. While supervised classifiers and transformer-based annotation architectures report high accuracy under within-study cross-validation \cite{Abdelaal2019,Lu2026}, recent cross-domain evaluation of plant scRNA-seq foundation models on stress prediction demonstrated pronounced sensitivity to experimental shift, with performance falling by 20--30 AUROC points across unseen protocols \cite{FernandezBurda2026}. Reliable cross-study annotation in \textit{Arabidopsis thaliana} root scRNA-seq requires four properties beyond random-split accuracy: (1) stable closed-set classification on unseen laboratories; (2) transferable probability calibration and selective-acceptance cutoffs \cite{Guo2017,Yu2022,Jones2021,Rabanser2025}; (3) rejection of genuinely unmodeled root tissues under simultaneous study and lineage shift \cite{Khatri2022,LopezDeCastro2025,Corbetta2026} (where \cite{Corbetta2026} develops graph- and ontology-constrained conformal prediction sets); and (4) robustness to silver-standard reference label provenance and depth confounding.
 
-This v2 report unifies our retained \texttt{v1.2.1} closed-set classification and calibration benchmark (\textbf{RQ1--RQ2}) with a comprehensive cross-study unseen-tissue rejection and confounding diagnosis (\textbf{RQ3--RQ4}), three explicit corrections to \texttt{v1.2.1} (single-category $B/C/D$ HVG decomposition with HVG-matched controls, descriptive-only suberin reporting, and converged $\alpha=t^4$ 256-point Gauss--Legendre Integrated Gradients across $487,900$ real-reference paths), and a cryptographically locked public preregistration (\texttt{v1.0}) for prospective $K=9$ validation.
-\section{Diagnostic Cohort (K = 4), Provenance, and Split Design}
-Auditing five candidate \textit{A.\ thaliana} root studies in scPlantDB \cite{He2024} excluded perturbation-only \texttt{SRP330542} \cite{Graeff2021} ($0$ untreated wild-type controls). Across the four eligible studies (\texttt{SRP171040} \cite{Ryu2019}, \texttt{SRP173393} \cite{Denyer2019}, \texttt{SRP182008} \cite{Zhang2019}, \texttt{SRP235541} \cite{Wendrich2020}; $9$ Col-0 wild-type/reporter libraries across $19$ runs), $88,520$ H5AD rows were deduplicated ($13,116$ consistent duplicates collapsed; $316$ conflicting rows removed) and filtered ($14,764$ mutant rows excluded) to $60,324$ QC-passing cells ($\geq 200$ detected genes, $>0$ UMI) on $32,241$ shared TAIR10/Araport11 AGI loci (Figure~\ref{fig:fig1}a, Table~\ref{tab:cohort}): \textbf{52,384 closed-set cells} across six root tissues (\texttt{Columella}, \texttt{Cortex}, \texttt{Endodermis} [$4,879$], \texttt{Epidermis}, \texttt{LRC}, \texttt{Stele}) and \textbf{7,940 outside-closed-set cells} ($3,584$ cell-cycle phase, $1,795$ \texttt{Meristematic cell}, $1,393$ \texttt{Unknow}, $911$ unresolved parent \texttt{Root cap}, and $257$ \texttt{Stem cell niche}). Because $96.8\%$ of those $7,940$ cells represent cell-cycle/progenitor states, unassigned clusters, or parent \texttt{Root cap} annotations subsuming \texttt{Columella}/\texttt{LRC}, they cannot evaluate true unseen-tissue rejection. For the 6-locus suberin-associated Endodermis panel (\texttt{AT3G11430}, \texttt{AT5G58860}, \texttt{AT5G41040}, \texttt{AT5G22500}, \texttt{AT3G44540}, \texttt{AT3G44550} \cite{SerraGeldner2022}; $\geq 2/6$ detected), descriptive counts were $3, 0, 84, 3$ (Supplementary Figure~\ref{fig:figs2}); subgroup modeling was not pursued ($<3$ studies with $\geq 50$ cells), and no causal protoplasting claim is inferred from these counts.
-\begin{table}[!htbp]\centering\footnotesize\setlength{\tabcolsep}{4.2pt}
-\caption{Four-study ($K=4$) diagnostic \textit{A.\ thaliana} root cohort summary across $32,241$ shared TAIR10/Araport11 AGI loci.}
+We present a two-stage benchmark restricted to \textit{A.\ thaliana} root droplet scRNA-seq. First, across four diagnostic studies (52,384 closed-set cells across six major root tissues plus 7,940 outside-closed-set cells), we evaluate closed-set generalization, 90\%-target confidence-threshold transfer, unseen-tissue rejection across 24 leave-one-tissue $\times$ leave-one-study rotations, synthetic count permutations, external leaf controls \cite{LopezAnido2021}, binomial UMI thinning, multi-source label concordance with 200-model retraining on independent FACS-sorted bulk references \cite{Li2016,Gifford2008}, single-category gene ablations, and numerically converged neural feature attributions. Second, because exploratory screening on the diagnostic cohort highlighted LightGBM negative maximum raw logit as a candidate unseen-tissue scorer, we froze a nine-study evaluation protocol by SHA-256 prior to any outer-fold evaluation on five held-out \textit{A.\ thaliana} root studies (208,755 six-class cells, 28 rotations) together with a pre-unblinding RFC 3161 timestamped amendment, and report the complete nine-study outcome alongside all pre-specified sensitivity analyses.
+\section{Cohorts, Screening Criteria, and Overlap Audit}
+\subsection{Four-Study Diagnostic Cohort ($K = 4$)}
+Five candidate \textit{A.\ thaliana} root droplet scRNA-seq datasets cataloged in scPlantDB \cite{He2024} were screened prior to modeling. SRP330542 \cite{Graeff2021} contained exclusively brassinosteroid-treated libraries (0 untreated wild-type controls) and was excluded before modeling. Across the four eligible studies---SRP171040 \cite{Ryu2019}, SRP173393 \cite{Denyer2019}, SRP182008 \cite{Zhang2019}, and SRP235541 \cite{Wendrich2020} (9 Col-0 wild-type or developmental GFP/YFP reporter libraries across 19 runs)---88,520 H5AD records were deduplicated by composite cell key (13,116 consistent duplicates collapsed to highest UMI; 316 label-conflicting rows removed) and filtered to remove 14,764 mutant records (rhd6, gl2, shr-3). All 60,324 retained cells passed conservative quality control ($\geq 200$ detected genes, $>0$ UMI) on the shared 32,241-gene TAIR10/Araport11 AGI universe (Figure~\ref{fig:fig1}a, Table~\ref{tab:cohort}).
+\begin{table}[!htbp]\centering\footnotesize\setlength{\tabcolsep}{3.4pt}
+\caption{Four-study \textit{A.\ thaliana} root diagnostic cohort (32,241 shared AGI loci), outer-LODO training pool sizes, and descriptive suberin counts.}
 \label{tab:cohort}
 \begin{tabular}{@{}llrrrrrr@{}}\toprule
-Study & Publication & H5AD rows & Closed $n$ & Outside $n$ & Endodermis ($\%$) & LODO train $N$ & Suberin $\geq 2/6$ ($+/-$) \\\midrule
+Study & Publication & H5AD rows & Closed $n$ & Outside $n$ & Ref.\ Endo (\%) & LODO train $N$ & Suberin $+ / -$ \\\midrule
 SRP171040 & Ryu et al. (2019) & 33,956 & 20,631 & 549 & 2,230 (10.8\%) & 31,753 & 3 / 2,227 \\
 SRP173393 & Denyer et al. (2019) & 13,252 & 7,750 & 3,514 & 452 (5.8\%) & 44,634 & 0 / 452 \\
 SRP182008 & Zhang et al. (2019) & 13,514 & 11,877 & 1,637 & 854 (7.2\%) & 40,507 & 84 / 770 \\
 SRP235541 & Wendrich et al. (2020) & 27,798 & 12,126 & 2,240 & 1,343 (11.1\%) & 40,258 & 3 / 1,340 \\
-\midrule\textbf{Total} & \textbf{$K=4$ studies} & \textbf{88,520} & \textbf{52,384} & \textbf{7,940} & \textbf{4,879 (9.3\%)} & \textbf{33 + 24 splits} & \textbf{1/4 $\geq 50$ (descr.)} \\
-\bottomrule\end{tabular}\end{table}
+\midrule
+\textbf{Total ($K=4$)} & \textbf{4 eligible studies} & \textbf{88,520} & \textbf{52,384} & \textbf{7,940} & \textbf{4,879 (9.3\%)} & --- & \textbf{90 / 4,789 (1/4 $\geq 50$)} \\\bottomrule
+\end{tabular}\end{table}
 \begin{figure}[!htbp]\centering
-\includegraphics[width=0.95\textwidth]{../figures/fig1_cohort_splits.pdf}
-\caption{\textbf{Diagnostic cohort filtering, parallel closed/outside partition, tissue composition, and LODO split sizes.} \textbf{(a)} Record deduplication and filtering from $88,520$ H5AD rows to $52,384$ closed-set and $7,940$ outside-closed-set cells. \textbf{(b)} Six-tissue closed-set mix and Endodermis counts. \textbf{(c)} Outer-LODO training vs.\ held-out validation sizes (minimum $1,306$ training Endodermis cells across all $33$ closed splits).}
+\includegraphics[width=0.92\textwidth]{../figures/fig1_cohort_splits.pdf}
+\caption{\textbf{Diagnostic cohort selection ($K = 4$), tissue composition, and outer-LODO split sizes.} \textbf{(a)} Record flow from 88,520 scPlantDB H5AD rows into 52,384 closed-set six-tissue cells and 7,940 outside-closed-set cells (96.8\% cell-cycle, meristematic, unassigned, or unresolved Root cap). \textbf{(b)} Tissue proportions and reference Endodermis support. \textbf{(c)} Outer-LODO training and held-out study sizes (minimum 2,649 training Endodermis cells).}
 \label{fig:fig1}\end{figure}
+Ontology harmonization (\texttt{configs/cell\_ontology\_map.csv}) partitioned the 60,324 QC-passing cells into 52,384 closed-set cells across six major root tissues (Columella, Cortex, Endodermis [4,879 cells], Epidermis, LRC, Stele; Figure~\ref{fig:fig1}b) and 7,940 outside-closed-set cells (3,584 cell-cycle phase, 1,795 Meristematic cell, 1,393 Unknow, 911 unresolved Root cap, and 257 Stem cell niche). Because 96.8\% of outside cells represent cell-cycle states, meristematic progenitors, unassigned clusters, or parent Root cap labels subsuming Columella and LRC, they cannot serve as a controlled unseen-tissue benchmark. Descriptive counts for the 6-locus suberin-associated Endodermis panel (AT3G11430, AT5G58860, AT5G41040, AT5G22500, AT3G44540, AT3G44550 \cite{SerraGeldner2022}; $\geq 2/6$ detected) were 3, 0, 84, and 3 across the four studies (Supplementary Figure~\ref{fig:figs2}); with only 1/4 studies meeting the 50-cell floor, suberin subgroup modeling was not executed and no causal protoplasting claim is drawn.
+\subsection{Nine-Study Expansion Screening and Sample-Overlap Audit ($K = 9$)}
+All 14 \textit{A.\ thaliana} root entries in scPlantDB's 30-entry atlas catalog were audited before protocol freeze. Beyond the four diagnostic studies ($S_{\mathrm{old}}$) and excluded SRP330542, five candidate entries lacked untreated wild-type droplet root libraries (mutants, nuclei, or reporter-only subsets). Five independent wild-type droplet studies met all admission criteria as the held-out evaluation cohort ($S_{\mathrm{new}}$): SRP166333 \cite{JeanBaptiste2019} (2 libraries, 10,668 six-class cells, 4 present classes lacking Columella and LRC), SRP169576 \cite{Shulse2019} (Drop-seq, 10 libraries, 22,747 cells), SRP267870 \cite{Shahan2022} (11 fresh wild-type libraries, 115,344 cells), SRP285817 \cite{Gala2021} (2 untreated control libraries, 5,575 cells), and SRP394711 \cite{Nolan2023} (6 untreated control libraries, 54,421 cells). Heat-shock, bulk, bent-root, brassinosteroid/solvent-treated, mutant, and reused libraries were excluded before modeling. In SRP169576, libraries A--C (1\% sucrose, 13,807 cells) were admitted before protocol freeze alongside libraries D--J (no sucrose, 8,940 cells) to harmonize basal medium and tracked in a pre-specified sucrose stratification.
+
+Provenance and leakage auditing explicitly excluded three libraries in SRP267870 reusing $S_{\mathrm{old}}$ runs (pp1 / GSM3490689 from SRP171040; dc1 / GSM3511858 and dc2 / GSM3511859 from SRP173393) and one reused library in SRP394711 (sc\_1 / GSM4625993). Automated checks across all 36 study pairs and all 903 physical-library pairs (including all 156 SRP267870 $\times$ $S_{\mathrm{old}}$ and 372 $S_{\mathrm{old}} \times S_{\mathrm{new}}$ library pairs) confirmed zero GSM, SRX, BioSample, and SRR overlaps (28/36 study pairs GSM-comparable because SRP182008 lacks GSM accessions) and zero identical 32,241-AGI raw count profiles. The admitted $K=9$ cohort comprises 40 libraries (119 SRR runs) and 261,139 six-class cells ($S_{\mathrm{new}}$: 31 libraries, 100 SRR runs, 208,755 cells), sharing 30,766 expressed AGI loci across all nine studies while modeled on the fixed 32,241-AGI feature axis (1,475 loci are structurally zero in Drop-seq SRP169576 and had 0/2,000 overlap with training HVGs in all 7/7 SRP169576 fits).
 \section{Methods}
-\textbf{Fold-isolated preprocessing, model provenance, and Welford HVG audit.} Within every split independently, top $2,000$ HVGs were selected on training raw integer counts via Seurat~v3 (\texttt{batch\_key='study'}), normalized by full-32,241-AGI CP10K + \texttt{log1p}, and standardized via training-fitted z-scores clipped to $[-10, +10]$. Retained RQ1--RQ2 summaries (Table~\ref{tab:rq12}, Supplementary Tables~\ref{tab:s1}--\ref{tab:s2}) report sealed \texttt{v1.2.1} deterministic GPU weights (\texttt{protocol-v1.2.1}: Centroid, L2 LogReg, LightGBM, single-seed MLP P0 [seed \texttt{20261222}], and 3-seed MLP ensemble). All \texttt{v2} RQ3--RQ4, positive-control, UMI-thinning, and converged IG analyses use deterministic CPU-retrained weights of the \textbf{exact restored \texttt{v1.2.1} 11-tensor \texttt{ResidualMLP}} (\texttt{MLP-11}, $579,462$ parameters on $2,000$ HVGs: $[256, 128]$ with \texttt{LayerNorm}, \texttt{SiLU}, \texttt{Dropout(0.2)}, and a bias-free linear skip $256\rightarrow 128$; AdamW $\mathrm{lr}=10^{-3}$, weight decay $10^{-4}$, batch size $512$, $30$ epochs), which achieved outer-LODO 6-class Macro-F1 of $0.7086, 0.7151, 0.7405, 0.8869$ (equal mean $0.7628$, within $1.0$~pp of original 3-seed GPU intervals in $4/4$ studies; \texttt{results/v2/cpu\_sixclass\_acceptance.csv}); a 16-tensor two-layer residual block (\texttt{MLP-16}, mean $0.7580$) is disclosed alongside as an architectural-deviation sensitivity control. Auditing cohort sum-of-squares vs.\ Scanpy Welford variance across all $100$ training splits (\texttt{hvg\_welford\_boundary\_100splits.csv}) showed $2,000/2,000$ identical HVGs in $96/100$ splits and $1$ tie-boundary HVG swap ($1,999/2,000$ shared columns byte-identical) in $4/100$ splits.
+\subsection{Partition Design, Preprocessing, Classifiers, and Calibration}
+\textbf{Closed-set splits and preprocessing ($K = 4$).} Across the 52,384 closed-set cells, 33 splits were constructed: 5 pooled stratified random splits (stratified jointly by study and canonical cell type across all four studies), 4 outer LODO folds, 12 capacity-matched in-domain inner folds (3 random splits per outer training pool), and 12 held-out-study inner folds (3 inner-LODO folds per pool; minimum training Endodermis: 3,903 random, 2,649 outer LODO, 1,637 in-domain inner, 1,306 held-out-study inner). Inside every training partition independently, top 2,000 HVGs were selected strictly on training raw integer UMI counts via Seurat v3 (\texttt{flavor="seurat\_v3"}, \texttt{batch\_key="study"} when $\geq 2$ studies), followed by CP10K normalization, $\log(1+x)$ transformation, and training-fitted per-gene $z$-score standardization clipped to $[-10, +10]$. Comparing cohort sum-of-squares against Scanpy Welford variance accumulation across 100 closed-set and leave-tissue splits verified 2,000/2,000 identical HVGs in 96/100 splits and a single tie-boundary swap (1,999/2,000 shared HVGs, identical standardization on all shared columns) in 4/100 splits.
 
-\textbf{Leave-one-tissue $\times$ leave-one-study OOD design and dual conventions (RQ3).} Holding out each of $4$ studies and $6$ tissues defines $24$ outer rotations ($72$ inner-LODO + $24$ outer = $96$ 5-class fits per model family), ensuring zero training or calibration exposure to held-out study $s$ or held-out tissue $t$. Every scorer is reported under both \textbf{Matched 90\% known acceptance} (test threshold set at $90.00\%$ known-query acceptance in $(s,t)$) and \textbf{Locked inner-LODO deployment} (threshold locked on inner-LODO known out-of-fold scores from the $3$ training studies, tracking deployed rejection and known coverage error $\mathrm{MAD} = |c_{\mathrm{dep}} - 0.90|$). Pre-specified primary dual gates ($5+5$ and $8+2$) combine an inner-LODO L2-normalized 128D penultimate-layer $15$-NN distance veto ($5\%$ or $8\%$) with a re-tuned \texttt{MSP-B} threshold targeting $90\%$ combined inner-LODO known acceptance; \textbf{Go} required simultaneously: (C1) four-study equal-mean matched-$90\%$ rejection gain $\geq +10.0$~pp over \texttt{MSP-B}, (C2) gain $>0$ in $\geq 3/4$ studies, (C3) selective risk $\Delta \leq +1.0$~pp and Endodermis abs.\ gap $\Delta \leq +2.0$~pp, and (C4) deployed $\mathrm{MAD} \leq 5.0$~pp. Secondary/exploratory scorers span the $2\times 2$ (\texttt{MLP 128D} vs.\ \texttt{PCA50} $\times$ \texttt{Raw} vs.\ \texttt{L2}) grid, regularized Mahalanobis ($\lambda=10^{-2}$), class-conditional conformal sets ($\alpha=0.10$), and raw logit/energy/entropy scores.
+\textbf{Models, weight provenance, and calibration.} Five closed-set configurations were benchmarked on $K=4$: Centroid (L2-normalized class-mean cosine baseline), L2-regularized multinomial logistic regression (LogReg; L-BFGS, $C=1.0$, \texttt{max\_iter}=200, balanced weights), LightGBM (300 trees, learning rate 0.05, 31 leaves, \texttt{min\_child\_samples}=20, row/feature subsampling 0.8, balanced weights, seed 20261222), single-seed ResidualMLP (seed 20261222; 579,462 parameters on 2,000 HVGs: $[256, 128]$ with LayerNorm, SiLU, Dropout 0.2, and a bias-free linear skip $256 \rightarrow 128$ summed with the main projection; AdamW $\mathrm{lr}=10^{-3}$, weight decay $10^{-4}$, batch size 512, 30 epochs, class-weighted cross-entropy), and a 3-seed ResidualMLP probability ensemble (seeds 20261222--20261224). Tables~\ref{tab:rq12} and \ref{tab:s1}--\ref{tab:s2} retain the original $K=4$ GPU baseline weights; all $K=4$ leave-tissue OOD, permutation, leaf, UMI-thinning, FACS-retraining, and converged attribution experiments use deterministic CPU-retrained ResidualMLP weights (outer-LODO Macro-F1: 0.7086, 0.7151, 0.7405, 0.8869; mean 0.7628, within 1.0~pp of 3-seed GPU intervals in 4/4 studies). A two-layer residual variant (four-study mean 0.7580) is reported alongside as an architecture control. At 90\% target coverage on each outer LODO fold, three calibration states were compared: \textit{in-domain scaling} ($T \in [0.05, 20]$ and 90\% MSP cutoff $\tau$ fitted on 3-fold in-domain out-of-fold logits), \textit{held-out-study scaling} ($T$ and $\tau$ fitted on inner-LODO held-out-study logits), and \textit{uncalibrated with held-out-study cutoff} ($T=1$, $\tau$ from inner-LODO held-out-study logits).
+\subsection{Leave-One-Tissue $\times$ Leave-One-Study OOD Design and Operating Conventions}
+Each study $s$ and root tissue $t$ were held out jointly (24 outer rotations in $K=4$, 3 inner-LODO calibration folds each; 96 fits per model family). Every scorer is reported under two parallel conventions: (1) \textbf{Matched 90\% known-tissue acceptance} (oracle per-rotation cutoff at exact 90.0\% known acceptance isolating score ranking: unknown rejection rate, selective risk, Endodermis acceptance $C_{\mathrm{endo}}$, and $|C_{\mathrm{endo}} - 90\%|$); and (2) \textbf{Locked inner-LODO deployment} (thresholds frozen strictly on inner-LODO folds without seeing the held-out study, measuring realized known acceptance, target deviation MAD $= \mathrm{mean}|c - 90\%|$, and deployed rejection). Primary $K=4$ dual gates paired held-out-study MSP with $k$-nearest-neighbor distance ($k=50$ in L2-normalized 128D ResidualMLP embeddings or raw PCA50) by splitting the 10\% calibration abstention budget into 5\% MSP + 5\% kNN (5+5) or 8\% MSP + 2\% kNN (8+2) against a pre-specified $+10.0$~pp matched rejection criterion. Secondary scorers comprised 128D penultimate Mahalanobis distance (pooled within-class covariance with $n-5$ denominator and symmetric pseudoinverse \texttt{rcond}$=10^{-12}$), class-conditional conformal prediction sets ($\alpha=0.10$ and $1-\max_c p_c$), negative maximum raw logit ($-\max_c z_c$), negative logsumexp energy, Shannon entropy, and two trivial depth baselines (detected AGI count and expression fraction).
+\subsection{Controls, UMI Thinning, Multi-Source Label Audit, Attributions, and Ablations}
+\textbf{Permutations, leaf controls, and UMI thinning.} Three permutations acted strictly on known-tissue cells of each held-out study restricted to the fold's 2,000 training HVGs: bi-marginal swaps (8-pass raw integer swaps preserving cell and gene totals), gene-wise column shuffling in $\log(1+\mathrm{CP10K})$, and within-cell raw HVG shuffling. External leaf controls comprised 5,349 wild-type \textit{A.\ thaliana} cells from GSE167135 / SRP307169 \cite{LopezAnido2021} (1,938 Mesophyll and 3,411 Leaf guard cells across deep ATML1p SRX10136411 and three shallow TMMp libraries SRX10136412--14). All 52,384 known-root cells were thinned binomially to 50\%, 25\%, and 10\% UMI and to target medians matching ATML1p mesophyll (2,628 UMI target; realized root thinned median 2,403 UMI), TMMp mesophyll (450 UMI), and pooled TMMp median (442 UMI), evaluated across all cells and the paired QC-retained ($\geq 200$ AGI) subset.
 
-\textbf{Controls, UMI thinning, multi-source labels (RQ4), converged IG, and controlled ablations.} Without refitting, all outer models scored bi-marginal, gene-wise, and within-cell HVG count permutations plus $5,349$ external \textit{A.\ thaliana} leaf cells from \texttt{GSE167135} \cite{LopezAnido2021} ($1,938$ \texttt{Mesophyll}, $3,411$ \texttt{Leaf guard cell} across deep \texttt{ATML1p} [\texttt{SRX10136411}] and shallow \texttt{TMMp} [\texttt{SRX10136412--14}]), benchmarked against trivial \texttt{Detected AGIs}. All $52,384$ known-root cells underwent binomial UMI thinning ($100\%, 50\%, 25\%, 10\%$, plus \texttt{ATML1p} [$2,581$], \texttt{TMMp} [$450$], and pooled \texttt{TMMp} [$442$~UMI] target medians) across all cells and paired QC-retained ($\geq 200$ genes) subsets. Cell-level \texttt{scPlantDB} labels were audited against \texttt{CellBlaster} ($48,532$ shared 6-class cells), \texttt{Shahan} \cite{Shahan2022} ($11,002$ cells across $3$ reused libraries), and cluster-free FACS-sorted bulk references (\texttt{PRJNA323955} \cite{Li2016}, $39$ libraries + \texttt{GSE7631} \cite{Gifford2008}), followed by full $200$-model retraining of \texttt{MLP-11} and \texttt{LightGBM} under FACS labels. For attribution, $\alpha = t^4$ power substitution with 256-point composite Gauss--Legendre \texttt{float64} quadrature was evaluated on all $4,879$ Endodermis cells from zero baseline and $50$ real training references ($487,900$ paths across \texttt{MLP-11}/\texttt{MLP-16}), updating 12-test BH-FDR enrichment against the 6-AGI Shahan panel (\texttt{AT1G16390}, \texttt{AT1G30750}, \texttt{AT3G54220}, \texttt{AT4G16270}, \texttt{AT5G46600}, \texttt{AT5G57620}; all genes reported strictly as verified AGI IDs). Single-category $B$ ($120$ organelle), $C$ ($246$ ribosomal \cite{Salih2020}), and $D$ ($3,533$ Denyer protoplasting \cite{Denyer2019}) deletions were tested against $10$ expression-matched random draws ($756$ fits), $10$ HVG-identity $\times$ expression-bin exact-matched draws ($A1$, $120$ fits), and 3-seed paired MLP ($16$ fits).
+\textbf{Multi-source labels, attributions, and ablations.} Cell-level scPlantDB labels were audited against CellBlaster (48,532 shared six-class cells), Shahan et al.\ \cite{Shahan2022} (11,002 cells on three reused libraries), and a cluster-free FACS reference built from 39 sorted root RNA-seq libraries in Li et al.\ \cite{Li2016} (PRJNA323955; 13 lines $\times$ 3 replicates, excluding WOX5 and SCR), using nine KCl-control ATH1 microarrays in Gifford et al.\ \cite{Gifford2008} (GSE7631: GSM184476--78 E4722 LRC, GSM184485--87 E1001 Epi+Cortex, GSM184522--24 WOL Stele) solely to screen WER-derived LRC markers (GSE7631 lacks Columella and merges populations). Each cell was projected by 1,120-gene Pearson correlation on the same single-cell matrix; FACS-retrained closed-set Macro-F1 (200 fits across 4 closed + 96 leave-tissue splits) therefore reflects expression-derived targets and is not directly comparable to scPlantDB F1. Unscaled Endodermis scores across all 4,879 reference Endodermis cells were attributed via standardized feature-coefficient products ($x \cdot \mathrm{coef}$, LogReg), native TreeSHAP (\texttt{pred\_contrib=True}, LightGBM \cite{Lundberg2020}), and Integrated Gradients (ResidualMLP \cite{Sundararajan2017}) using $\alpha=t^4$ ($d\alpha=4t^3\,dt$) with 256-point composite Gauss--Legendre \texttt{float64} quadrature from the zero baseline (4,879 cells) and 50 stratified real training references per fold (243,950 paths per MLP; 487,900 total paths), updating 12-test BH-FDR hypergeometric enrichment \cite{Benjamini1995} against the 6-AGI Shahan panel (AT1G16390, AT1G30750, AT3G54220, AT4G16270, AT5G46600, AT5G57620). Single-category deletions of organellar (120 loci), cytosolic 80S ribosomal (246 loci \cite{Salih2020}), and protoplasting-induced genes (3,533 loci \cite{Denyer2019}) were tested on LogReg, the two-layer residual MLP variant, and LightGBM against 10 expression-matched draws (756 fits), 10 HVG-matched random controls (120 fits), and 3-seed paired MLP (16 fits).
+\subsection{Frozen Nine-Study Protocol and Pre-Unblinding Amendment 1 ($K = 9$)}
+Before any outer-fold model fit or evaluation on $S_{\mathrm{new}}$, the $K=9$ protocol was cryptographically frozen (\texttt{preregistration/PROTOCOL\_v2\_EXPANSION\_v1.0\_PREREG\_EN.md}, SHA-256 \texttt{089766c5}{\allowbreak}\texttt{498219dd}{\allowbreak}\texttt{0d32ed7f}{\allowbreak}\texttt{5f5f6fc7}{\allowbreak}\texttt{8a0eb232}{\allowbreak}\texttt{2ec910d7}{\allowbreak}\texttt{0c14c732}{\allowbreak}\texttt{83cf6cc1}; 15-file bundle \texttt{RootCellAI\_v2\_PREREG\_v1.0\_EN.zip}, SHA-256 \texttt{9d69e558}{\allowbreak}\texttt{1c16759d}{\allowbreak}\texttt{68f67ae7}{\allowbreak}\texttt{480ba686}{\allowbreak}\texttt{a50d2f74}{\allowbreak}\texttt{5738bd0e}{\allowbreak}\texttt{b904cddd}{\allowbreak}\texttt{8b6372db}). Each outer rotation trains on 8 studies (5 known tissues) and calibrates across 8 inner-LODO folds (each trained on 7 studies; 216 inner + 52 outer + 9 closed = 277 splits $\times$ 3 models = 831 fits). Confirming frozen LightGBM $-\max(\mathrm{raw\_logits})$ over ResidualMLP held-out-study MSP on $S_{\mathrm{new}}$ (28 primary rotations, 23 Endodermis-known rotations) required passing four criteria simultaneously: (1) equal-study matched-90\% rejection gain $\geq +10.0$~pp with $\geq 4/5$ studies positive; (2) matched-90\% selective risk $\Delta \leq +1.0$~pp; (3) tissue-equal matched-90\% Endodermis absolute gap $\Delta \leq +2.0$~pp (23 rotations); and (4) locked 8-inner-fold deployed MAD $\leq 5.0$~pp. At fold 113/277 prior to unblinding, Amendment 1 received a DigiCert RFC 3161 timestamp (2026-12-30 20:28:55 UTC+8, 12:28:55 UTC; \texttt{preregistration/amendment1/amendment1\_bundle.zip}, SHA-256 \texttt{0a902e86}{\allowbreak}\texttt{bcc2166d}{\allowbreak}\texttt{0764226a}{\allowbreak}\texttt{321886e8}{\allowbreak}\texttt{94141e0e}{\allowbreak}\texttt{3c688b59}{\allowbreak}\texttt{18765d07}{\allowbreak}\texttt{8cc45af0}), adding the condition LightGBM $-\max(\mathrm{raw\_logits}) - \mathrm{LightGBM\ MSP} > +3.0$~pp (margin chosen knowing the $K=4$ difference $+6.69$~pp). The $K=9$ run executed in a single deterministic process on an AMD Ryzen 9 8940HX + NVIDIA RTX 5060 Laptop GPU workstation after passing a 53/53 forward-versus-reversed blind bitwise parity check on SRP171040 $\leftrightarrow$ SRP173393, running CPU LightGBM concurrently with GPU ResidualMLP and \texttt{float64} L-BFGS LogReg (\texttt{sparse64.cu}, locked in \texttt{identity.json} inside the RFC 3161-timestamped Amendment 1 archive).
 \section{Results}
-\subsection{Retained Closed-Set Baseline (RQ1--RQ2, \texttt{v1.2.1} GPU Provenance)}
-Across all $20/20$ study-by-model comparisons (Table~\ref{tab:rq12}, Figures~\ref{fig:fig2}--\ref{fig:fig3}, Supplementary Table~\ref{tab:s1}; \texttt{v1.2.1} GPU weights), 5-fold random Macro-F1 exceeded LODO Macro-F1 by $+0.105$ (Centroid, $0.833 \rightarrow 0.728$) to $+0.191$ (LightGBM, $0.955 \rightarrow 0.764$; MLP P0 $0.940 \rightarrow 0.755$). Errors concentrated in bidirectional Columella $\leftrightarrow$ LRC confusion reversing direction between \texttt{SRP171040} ($78\%$ Columella $\rightarrow$ LRC in MLP P0) and \texttt{SRP173393} ($65\%$ LRC $\rightarrow$ Columella), while Centroid led unseen-study Endodermis F1 (\textbf{0.90} vs.\ $0.82\text{--}0.84$). Under $90\%$-target MSP transfer (RQ2, Figures~\ref{fig:fig4}--\ref{fig:fig5}, Supplementary Table~\ref{tab:s2}), selecting thresholds on held-out training studies stabilized coverage ($|c-0.90|$ under $A/B/U$: MLP P0 $7.7/2.4/2.2$~pp, LightGBM $15.6/3.4/3.5$~pp; $51\text{--}66$ equal-budget swaps), whereas inner-LODO temperature scaling ($B$) improved probability calibration (MLP P0 NLL $1.66 \rightarrow 0.79 \rightarrow 0.63$, ECE $0.166 \rightarrow 0.130 \rightarrow 0.075$) without removing study-specific Endodermis coverage gaps ($-8.8$ to $+6.5$~pp).
-\begin{table}[!htbp]\centering\footnotesize\setlength{\tabcolsep}{3.6pt}
-\caption{Retained four-study equal-weight ($K=4$) RQ1 classification and RQ2 $90\%$-target threshold transfer (\textbf{provenance: \texttt{v1.2.1} deterministic GPU weights, \texttt{protocol-v1.2.1}}; $|c-0.90|$ and $B-A$ deltas in pp).}
+\subsection{Closed-Set Generalization and Threshold Transfer ($K = 4$)}
+Across all 20 study-by-model pairs on identical closed-set cells (Table~\ref{tab:rq12}, Figure~\ref{fig:fig2}a--c, Supplementary Table~\ref{tab:s1}), 5-fold pooled stratified random splits overstated unseen-study LODO Macro-F1, with per-study drops from +0.073 to +0.254 ($+0.260$ across all three individual MLP seeds) and four-study equal-mean drops of $+0.105$ (Centroid, 0.833 $\rightarrow$ 0.728), $+0.167$ (LogReg, 0.920 $\rightarrow$ 0.753), $+0.185$ (single-seed MLP, 0.940 $\rightarrow$ 0.755), $+0.184$ (3-seed MLP ensemble, 0.944 $\rightarrow$ 0.760), and $+0.191$ (LightGBM, 0.955 $\rightarrow$ 0.764). Roughly 71\% of LightGBM's random-split margin over Centroid vanished on unseen studies ($+0.122 \rightarrow +0.036$). Errors concentrated in bidirectional Columella $\leftrightarrow$ LRC confusion whose dominant direction reversed between SRP171040 (78\% Columella $\rightarrow$ LRC in single-seed MLP, 82\% in LightGBM) and SRP173393 (65\% LRC $\rightarrow$ Columella in single-seed MLP, 77\% in LightGBM; Figure~\ref{fig:fig3}a, Supplementary Figure~\ref{fig:figs1}), while Centroid led unseen-study Endodermis F1 (\textbf{0.90} vs.\ 0.82--0.84; Figure~\ref{fig:fig3}b--c).
+\begin{table}[!htbp]\centering\scriptsize\setlength{\tabcolsep}{2.6pt}
+\caption{Four-study closed-set Macro-F1 (5-fold pooled random vs.\ outer LODO) and 90\%-target MSP threshold-transfer summary.}
 \label{tab:rq12}
 \begin{tabular}{@{}lrrrrrrrrr@{}}\toprule
-Model (\texttt{v1.2.1} GPU) & Rand F1 & LODO F1 & Drop & Endo AP & $A$ $|c-.9|$ & $B$ $|c-.9|$ & $U$ $|c-.9|$ & $B-A$ gap & $B-A$ risk \\\midrule
+Model ($K=4$ baseline) & Rand F1 & LODO F1 & Drop & Endo AP & In-dom $|c-.9|$ & Held-out $|c-.9|$ & Uncal $|c-.9|$ & Endo gap $\Delta$ & Risk $\Delta$ \\\midrule
 Centroid & 0.833 & 0.728 & +0.105 & NA & NA & NA & NA & NA & NA \\
-LogReg & 0.920 & 0.753 & +0.167 & 0.900 & 4.6 & 3.1 & 1.9 & -1.5 & +2.6 \\
-LightGBM & 0.955 & 0.764 & +0.191 & 0.940 & 15.6 & 3.4 & 3.5 & -2.8 & +3.5 \\
-MLP P0 & 0.940 & 0.755 & +0.185 & 0.909 & 7.7 & 2.4 & 2.2 & -0.26 & +3.0 \\
-MLP ensemble & 0.944 & 0.760 & +0.184 & 0.916 & 9.4 & 2.8 & 2.4 & -0.90 & +3.2 \\
+LogReg & 0.920 & 0.753 & +0.167 & 0.900 & 4.6 & 3.1 & 1.9 & $-$1.5 & +2.6 \\
+LightGBM & 0.955 & 0.764 & +0.191 & 0.940 & 15.6 & 3.4 & 3.5 & $-$2.8 & +3.5 \\
+Single-seed MLP (seed 20261222) & 0.940 & 0.755 & +0.185 & 0.909 & 7.7 & 2.4 & 2.2 & $-$0.26 & +3.0 \\
+MLP ensemble (3-seed) & 0.944 & 0.760 & +0.184 & 0.916 & 9.4 & 2.8 & 2.4 & $-$0.90 & +3.2 \\
 \bottomrule\end{tabular}\end{table}
 \begin{figure}[!htbp]\centering
-\includegraphics[width=0.92\textwidth]{../figures/fig2_rq1_generalization.pdf}
-\caption{\textbf{RQ1 within-study random splits vs.\ unseen-study (LODO) generalization ($K=4$, \texttt{v1.2.1} GPU weights).} \textbf{(a)} Paired Macro-F1. \textbf{(b)} Equal-mean drops and 3-seed MLP span. \textbf{(c)} Unseen-study F1 by cell type.}\label{fig:fig2}\end{figure}
+\includegraphics[width=0.88\textwidth]{../figures/fig2_rq1_generalization.pdf}
+\caption{\textbf{Closed-set generalization on $K=4$ studies.} \textbf{(a)} 5-fold pooled random splits (open circles) vs.\ outer-LODO (filled squares) Macro-F1. \textbf{(b)} Four-study equal-mean paired drops (individual studies as open symbols; 3-seed MLP range bar shown). \textbf{(c)} Per-class unseen-study LODO F1.}
+\label{fig:fig2}\end{figure}
 \begin{figure}[!htbp]\centering
-\includegraphics[width=0.92\textwidth]{../figures/fig3_confusion_pr.pdf}
-\caption{\textbf{Cross-study confusion structure and Endodermis performance (\texttt{v1.2.1} GPU weights).} \textbf{(a)} MLP P0 LODO row-$\%$ confusion matrices (LightGBM in Supplementary Figure~\ref{fig:figs1}). \textbf{(b)} Endodermis LODO vs.\ Random AP. \textbf{(c)} Unseen-study Endodermis F1, precision, and recall.}\label{fig:fig3}\end{figure}
+\includegraphics[width=0.84\textwidth]{../figures/fig3_confusion_pr.pdf}
+\caption{\textbf{Single-seed MLP LODO confusion matrices and Endodermis performance.} \textbf{(a)} Row-normalized LODO confusion matrices showing bidirectional Columella $\leftrightarrow$ LRC reversal. \textbf{(b)} Endodermis LODO vs.\ random AP. \textbf{(c)} Unseen-study Endodermis F1, precision, and recall (Centroid leads F1 at 0.90).}
+\label{fig:fig3}\end{figure}
+Under 90\%-target MSP threshold transfer (Figures~\ref{fig:fig4}--\ref{fig:fig5}, Supplementary Table~\ref{tab:s2}), comparing in-domain scaling, held-out-study scaling, and uncalibrated held-out-study cutoffs separated two mechanisms: selecting cutoffs on held-out training studies stabilized target coverage (cutting single-seed MLP mean $|c - 0.90|$ from 7.7~pp under in-domain scaling to 2.4~pp with held-out-study scaling and 2.2~pp without temperature scaling; 51--66 equal-budget swaps per study, $<0.75\%$), whereas held-out-study temperature scaling specifically improved probability calibration (reducing single-seed MLP NLL from 1.66 uncalibrated and 0.79 in-domain to 0.63, and 15-bin ECE from 0.166 and 0.130 to 0.075), while leaving study-specific Endodermis coverage gaps ($-8.8$ to $+6.5$~pp) unresolved.
 \begin{figure}[!htbp]\centering
-\includegraphics[width=0.92\textwidth]{../figures/fig4_calibration_reliability.pdf}
-\caption{\textbf{RQ2 cross-study probability calibration across $U$, $A$, and $B$ (\texttt{v1.2.1} GPU weights).} \textbf{(a)} 15-bin MLP P0 reliability diagrams. \textbf{(b)} Four-study equal-mean NLL, 15-bin ECE, and Brier score.}\label{fig:fig4}\end{figure}
+\includegraphics[width=0.88\textwidth]{../figures/fig4_calibration_reliability.pdf}
+\caption{\textbf{Cross-study probability calibration on $K=4$ studies.} \textbf{(a)} 15-bin reliability diagrams for single-seed MLP (filled connected bins: $n\geq 20$; open markers: $n<20$). \textbf{(b)} Four-study equal-mean NLL, 15-bin ECE, and multiclass Brier score across uncalibrated, in-domain, and held-out-study scaling.}
+\label{fig:fig4}\end{figure}
 \begin{figure}[!htbp]\centering
-\includegraphics[width=0.92\textwidth]{../figures/fig5_rq2_selective_transfer.pdf}
-\caption{\textbf{RQ2 selective threshold transfer and Endodermis/outside acceptance (\texttt{v1.2.1} GPU weights).} \textbf{(a)} MLP P0 selective risk--coverage trajectories across operating policies. \textbf{(b)} Target deviation and Endodermis gap. \textbf{(c)} Inner-LODO ($B$) Endodermis recall and descriptive $7,940$-cell outside acceptance. \textbf{(d)} Unidirectional $B-A$ expansion vs.\ $90\%$ equal-budget swaps.}\label{fig:fig5}\end{figure}
-\subsection{RQ3: Unseen-Tissue Rejection Failure, Dual-Gate No-Go, and Scorer Contrasts}
-Across all $24$ leave-one-tissue $\times$ leave-one-study rotations on CPU-retrained exact 11-tensor \texttt{ResidualMLP} (Table~\ref{tab:ood}, Figure~\ref{fig:fig6}a--b), \texttt{MLP-11 MSP-B} rejected only \textbf{30.66\%} of held-out unseen root tissue cells at matched $90\%$ known acceptance (\textbf{69.34\%} misaccepted; locked deployment rejection \textbf{26.09\%} at \textbf{91.46\%} known acceptance, $\mathrm{MAD}=2.40$~pp). Pre-specified L2-kNN + MSP dual gates $5+5$ and $8+2$ improved matched rejection by only \textbf{+1.07~pp} and \textbf{+2.84~pp} ($4/4$ studies positive, deployed $\mathrm{MAD} = 2.32/2.35$~pp), falling well short of the $+10.0$~pp Go threshold (\textbf{No-Go}; 16-tensor sensitivity control: $+0.46$ and $+1.58$~pp). Secondary \texttt{MLP-11 Mahalanobis} reached $45.42\%$ matched rejection ($+14.77$~pp) but shrank under locked deployment to $34.63\%$ ($+8.53$~pp as known acceptance drifted to $92.91\%$) while widening matched Endodermis absolute coverage gap by $+2.32 > 2.0$~pp, and therefore cannot be retroactively promoted. Across the $2\times 2$ distance grid (Figure~\ref{fig:fig6}c, Supplementary Table~\ref{tab:s3}), maximum dual-gate matched gain was $+3.87$~pp (\texttt{MLP 128D Raw 8+2}), while \texttt{PCA50} gates degraded under deployment ($16.45\%$ Raw / $16.15\%$ L2; $-3.86/-9.26$~pp on LightGBM). Class-conditional conformal sets ($\alpha=0.10$) produced only $0.10\%\text{--}1.41\%$ empty sets on unseen tissues, and locking $1 - \max_c p_c$ at $90\%$ gained $+2.83$~pp matched but lost $-3.29$~pp deployed on \texttt{MLP-11}. Rejection was higher on the $4$ ontogenetically distinct lineages than on the \texttt{Columella}/\texttt{LRC} pair ($34.05\%$ vs.\ $23.86\%$ on \texttt{MLP-11 MSP-B}; Figure~\ref{fig:fig6}d), with misaccepted \texttt{Columella} routing to \texttt{LRC} and \texttt{Cortex}/\texttt{Endodermis} routing to adjacent ground tissues.
-\begin{table}[!htbp]\centering\scriptsize\setlength{\tabcolsep}{2.9pt}
-\caption{Cross-study leave-one-tissue $\times$ leave-one-study ($24$ rotations) unseen-root-tissue rejection under \textbf{Matched 90\%} and \textbf{Locked inner-LODO Deployment} conventions (\textbf{provenance: \texttt{v2} CPU-retrained weights}). *Secondary score (not promoted: deployment shrinkage + $+2.32$~pp Endodermis gap). **Exploratory lead locked for $K=9$ preregistration.}
+\includegraphics[width=0.82\textwidth]{../figures/fig5_rq2_selective_transfer.pdf}
+\caption{\textbf{90\%-target selective threshold transfer on $K=4$ studies.} \textbf{(a)} Selective risk-coverage trajectories. \textbf{(b)} Target coverage deviation $|c-0.90|$ and signed Endodermis gap across in-domain, held-out-study, and uncalibrated held-out-study cutoffs. \textbf{(c)} Endodermis acceptance $C_{\mathrm{endo}}$, effective recall $R_{\mathrm{endo}}$, and outside-set acceptance. \textbf{(d)} Threshold transfer vs.\ 90\% equal-budget swaps.}
+\label{fig:fig5}\end{figure}
+\subsection{Unseen-Tissue Rejection Failure and Scorer Contrasts ($K = 4$)}
+Across 24 leave-one-tissue $\times$ leave-one-study rotations on CPU-retrained ResidualMLP (Table~\ref{tab:ood}, Figure~\ref{fig:fig6}a--b), held-out-study calibrated ResidualMLP MSP rejected only \textbf{30.66\%} of unseen root tissue cells at matched 90\% known acceptance (69.34\% misaccepted; study means 23.61\%--37.81\%) and \textbf{26.09\%} under locked deployment (91.46\% known acceptance, MAD 2.40~pp). Pre-specified L2-kNN + MSP dual gates did not meet the $+10.0$~pp criterion: ResidualMLP 5+5 and 8+2 gained only \textbf{+1.07~pp} (31.72\%, 4/4 positive, risk $-0.13$~pp, Endodermis gap $+0.38$~pp, deployed MAD 2.32~pp) and \textbf{+2.84~pp} (33.50\%, 4/4 positive, risk $-0.21$~pp, Endodermis gap $+0.68$~pp, deployed MAD 2.35~pp, deployed rejection 29.61\%). The two-layer residual architecture control confirmed the same result (MSP 31.22\% / 26.99\%; 5+5 $+0.46$~pp; 8+2 $+1.58$~pp).
+\begin{table}[!htbp]\centering\scriptsize\setlength{\tabcolsep}{1.8pt}
+\caption{Cross-study leave-one-tissue OOD rejection across 24 rotations ($K=4$): matched 90\% known acceptance and locked inner-LODO deployment.}
 \label{tab:ood}
-\begin{tabular}{@{}llrrrrrrrl@{}}\toprule
-Model \& Scorer & Role & AUROC & Match Rej\% & $\Delta$ Own & $\Delta$ MLP11 & Dep Cov\% & MAD & Dep Rej\% & Status \\\midrule
-MLP-11 MSP-B (baseline) & Reference & 0.729 & 30.66 & +0.00 & +0.00 & 91.46 & 2.40 & 26.09 & --- \\
-MLP-11 L2-kNN + MSP (5+5) & Primary gate & 0.734 & 31.72 & +1.07 & +1.07 & 91.32 & 2.32 & 27.08 & No-Go \\
-MLP-11 L2-kNN + MSP (8+2) & Primary gate & 0.740 & 33.50 & +2.84 & +2.84 & 91.05 & 2.35 & 29.61 & No-Go \\
-MLP-16 MSP-B (arch. ctrl) & Dev. baseline & 0.750 & 31.22 & +0.00 & +0.56 & 90.80 & 2.61 & 26.99 & --- \\
-MLP-16 L2-kNN + MSP (5+5) & Dev. control & 0.741 & 31.68 & +0.46 & +1.02 & 90.71 & 2.58 & 27.74 & No-Go \\
-MLP-16 L2-kNN + MSP (8+2) & Dev. control & 0.743 & 32.80 & +1.58 & +2.14 & 90.32 & 2.55 & 30.16 & No-Go \\
-MLP-11 Mahalanobis (128D) & Secondary* & 0.791 & 45.42 & +14.77 & +14.77 & 92.91 & 3.96 & 34.63 & Not promoted* \\
-MLP-11 conformal 1-max p & Secondary & 0.730 & 33.49 & +2.83 & +2.83 & 93.08 & 3.91 & 22.80 & --- \\
-LogReg MSP-B & Aux. baseline & 0.755 & 34.28 & +0.00 & +3.62 & 93.16 & 3.27 & 24.26 & --- \\
-LogReg PCA50 + MSP (5+5) & Aux. gate & 0.704 & 31.73 & -2.55 & +1.07 & 94.53 & 4.87 & 19.51 & No-Go \\
-LightGBM MSP-B & Aux. baseline & 0.798 & 47.48 & +0.00 & +16.83 & 87.44 & 4.10 & 51.03 & --- \\
-LightGBM PCA50 + MSP (5+5) & Aux. gate & 0.758 & 43.62 & -3.86 & +12.96 & 90.98 & 3.78 & 41.54 & No-Go \\
-LightGBM -max(raw\_logits) & Exploratory** & 0.790 & 54.17 & +6.69 & +23.51 & 89.71 & 3.01 & 55.24 & Prereg. K=9** \\
+\begin{tabular}{@{}llrrrrrrrrl@{}}\toprule
+Model \& Scorer & Role & AUROC & Match\% & $\Delta$Own & $\Delta$MLP & DepCov\% & MAD & DepRej\% & Status \\\midrule
+ResidualMLP MSP (held-out scaling) & Baseline & 0.729 & 30.66 & +0.00 & +0.00 & 91.46 & 2.40 & 26.09 & Reference \\
+ResidualMLP L2-kNN + MSP (5+5) & Primary gate & 0.734 & 31.72 & +1.07 & +1.07 & 91.32 & 2.32 & 27.08 & Below +10 pp \\
+ResidualMLP L2-kNN + MSP (8+2) & Primary gate & 0.740 & 33.50 & +2.84 & +2.84 & 91.05 & 2.35 & 29.61 & Below +10 pp \\
+2-layer residual variant MSP & Arch. baseline & 0.750 & 31.22 & +0.00 & +0.56 & 90.80 & 2.61 & 26.99 & Reference \\
+2-layer residual L2-kNN + MSP (5+5) & Arch. control & 0.741 & 31.68 & +0.46 & +1.02 & 90.71 & 2.58 & 27.74 & Below +10 pp \\
+2-layer residual L2-kNN + MSP (8+2) & Arch. control & 0.743 & 32.80 & +1.58 & +2.14 & 90.32 & 2.55 & 30.16 & Below +10 pp \\
+ResidualMLP Mahalanobis (128D) & Secondary* & 0.791 & 45.42 & +14.77 & +14.77 & 92.91 & 3.96 & 34.63 & Not promoted* \\
+ResidualMLP conformal 1-max p & Secondary & 0.730 & 33.49 & +2.83 & +2.83 & 93.08 & 3.91 & 22.80 & --- \\
+LogReg MSP (held-out scaling) & Aux. baseline & 0.755 & 34.28 & +0.00 & +3.62 & 93.16 & 3.27 & 24.26 & Reference \\
+LogReg PCA50 + MSP (5+5) & Aux. gate & 0.704 & 31.73 & $-$2.55 & +1.07 & 94.53 & 4.87 & 19.51 & Below +10 pp \\
+LightGBM MSP (held-out scaling) & Aux. baseline & 0.798 & 47.48 & +0.00 & +16.83 & 87.44 & 4.10 & 51.03 & Reference \\
+LightGBM PCA50 + MSP (5+5) & Aux. gate & 0.758 & 43.62 & $-$3.86 & +12.96 & 90.98 & 3.78 & 41.54 & Below +10 pp \\
+LightGBM PCA50 + MSP (8+2) & Aux. gate & 0.738 & 38.23 & $-$9.26 & +7.57 & 92.75 & 3.95 & 31.39 & Below +10 pp \\
+LightGBM -max(raw\_logits) & Exploratory** & 0.790 & 54.17 & +6.69 & +23.51 & 89.71 & 3.01 & 55.24 & Tested at K=9** \\
 LightGBM -logsumexp & Exploratory & 0.790 & 54.84 & +7.35 & +24.18 & 91.41 & 2.33 & 51.43 & --- \\
 LightGBM Shannon entropy & Exploratory & 0.812 & 54.01 & +6.52 & +23.35 & 86.87 & 4.85 & 59.55 & --- \\
-\bottomrule\end{tabular}\end{table}
+\bottomrule\end{tabular}
+\vspace{2pt}\parbox{\textwidth}{\scriptsize \textit{Notes:} *Secondary ResidualMLP Mahalanobis shrank from 45.42\% matched to 34.63\% deployed (92.91\% known coverage) and widened matched Endodermis absolute gap by $+2.32$~pp ($>2.0$~pp); not promoted. **Exploratory LightGBM $-\max(\mathrm{raw\_logits})$ (54.17\% / 55.24\%, $+23.51$~pp vs.\ ResidualMLP MSP, deployed MAD 3.01~pp) was locked as the single candidate for independent $K=9$ validation (Section~4.6).}
+\end{table}
 \begin{figure}[!htbp]\centering
-\includegraphics[width=0.93\textwidth]{../figures/fig6_ood_rejection_benchmark.pdf}
-\caption{\textbf{RQ3 cross-study unseen-root-tissue OOD rejection benchmark ($24$ rotations, \texttt{v2} CPU weights).} \textbf{(a)} Pre-specified dual-gate matched-$90\%$ gains vs.\ $+10.0$~pp Go threshold (No-Go). \textbf{(b)} Dual-convention Matched-$90\%$ vs.\ Locked-deployment rejection and deployed known coverage $c$. \textbf{(c)} $2\times 2$ (\texttt{MLP 128D} vs.\ \texttt{PCA50} $\times$ \texttt{Raw} vs.\ \texttt{L2}) ablation on \texttt{MLP-11}. \textbf{(d)} Held-out tissue and $4+2$ subgroup rejection.}
+\includegraphics[width=0.88\textwidth]{../figures/fig6_ood_rejection_benchmark.pdf}
+\caption{\textbf{Cross-study unseen-root-tissue rejection benchmark ($K=4$, 24 rotations).} \textbf{(a)} Pre-specified dual-gate matched-90\% gains against the $+10.0$~pp criterion. \textbf{(b)} Matched-90\% vs.\ locked-deployment rejection and realized known coverage. \textbf{(c)} $2\times 2$ embedding $\times$ normalization ablation on ResidualMLP. \textbf{(d)} Per-tissue rejection and non-root-cap (4) vs.\ root-cap (2) subgroup means.}
 \label{fig:fig6}\end{figure}
-\subsection{Positive Controls, \texttt{GSE167135} Leaf Depth Confounding, and Known-Root UMI Thinning}
-On bi-marginal count permutations preserving exact cell and gene integer marginals (Table~\ref{tab:controls}, Figure~\ref{fig:fig7}a), \texttt{MLP-11 MSP-B} rejected only $30.90\% / 26.15\%$ (virtually no higher than real unseen root tissue at $30.66\% / 26.09\%$), rising only under within-cell HVG shuffling ($49.99\% / 43.03\%$). On $5,349$ external \texttt{GSE167135} leaf cells \cite{LopezAnido2021}, \texttt{MLP-11 MSP-B} rejected $28.16\% / 23.84\%$ (\texttt{Mesophyll}) and $48.78\% / 41.52\%$ (\texttt{Leaf guard cell}), compared with $57.40\% / 57.38\%$ and $82.34\% / 83.71\%$ for \texttt{LightGBM MSP-B} and $89.15\% / 89.01\%$ and $93.72\% / 92.91\%$ for \texttt{LightGBM -max(raw\_logits)}. \textbf{Depth-confounding warning:} the trivial \texttt{Detected AGIs} scorer alone rejected \textbf{58.37\% matched / 58.27\% deployed} of leaf guard cells, driven by the sequencing-depth gulf between deep \texttt{ATML1p} (\texttt{SRX10136411}, $2.90\%$ deployed guard rejection, median $5,409$ guard / $2,628$ mesophyll~UMI) and three shallow \texttt{TMMp} replicates (\texttt{SRX10136412--14}, $92.71\%\text{--}96.42\%$, median $473\text{--}510$ guard / $406\text{--}475$ mesophyll~UMI; Figure~\ref{fig:fig7}b, Supplementary Table~\ref{tab:s4}), keeping study, platform, reporter, and organ inseparable and exploratory.
-
-Binomial UMI thinning of all $52,384$ known-root cells (Table~\ref{tab:thinning}, Figure~\ref{fig:fig7}c) demonstrated that \texttt{LightGBM} \texttt{-max(raw\_\allowbreak logits)} suffers \textbf{+20.91~pp} deployed false-rejection drift at $10\%$ UMI (\textbf{+7.22~pp} on paired QC-retained $\geq 200$-gene cells; \texttt{MLP-11 MSP-B}: $+5.15 / +2.51$~pp); yet at \texttt{TMMp} mesophyll median depth ($450$~UMI, and pooled empirical $442$~UMI), thinned root rejection was \textbf{19.47\%} and \textbf{19.63\%}---\textbf{72.85~pp below} same-depth \texttt{TMMp} leaf mesophyll (\textbf{92.31\%})---showing that leaf rejection exceeds depth loss alone while confirming the depth sensitivity of raw max-logits.
-
-\begin{table}[!htbp]\centering\scriptsize\setlength{\tabcolsep}{3.2pt}
-\caption{Synthetic permutations and external \texttt{GSE167135} leaf test reported as \textbf{Matched 90\% / Locked Deployment (\%)} rejection rates.}
+\textbf{2$\times$2 representation grid, conformal sets, and tissue routing (Figure~\ref{fig:fig6}c--d, Supplementary Table~\ref{tab:s3}).} Across all eight MLP 128D vs.\ PCA50 $\times$ Raw vs.\ L2 dual gates on ResidualMLP, matched gains never exceeded $+3.87$~pp (MLP 128D Raw 8+2 at 34.52\% / 30.65\%); standalone MLP 128D kNN reached 38.64\% / 33.05\% (Raw) and 38.09\% / 32.07\% (L2), while PCA50 gates suffered severe deployment drift (16.45\% Raw 8+2 and 16.15\% L2 8+2 on ResidualMLP; on LightGBM, PCA50 + MSP 5+5 and 8+2 lowered matched rejection by $-3.86$ and $-9.26$~pp [43.62\% and 38.23\% vs.\ 47.48\%] and lowered deployed rejection by $-9.49$ and $-19.64$~pp [41.54\% and 31.39\% vs.\ 51.03\%]). Class-conditional conformal sets ($\alpha=0.10$) produced empty-set rejection on only 0.10\%--1.41\% of unseen-tissue cells across all models, while $1-\max_c p_c$ gained $+2.83$~pp matched (33.49\%) but fell $-3.29$~pp deployed (22.80\% at 93.08\% coverage). Matched rejection was higher on the four non-root-cap tissues (Cortex, Endodermis, Epidermis, Stele) than on the Columella/LRC root-cap pair (34.05\% vs.\ 23.86\% for ResidualMLP MSP; 63.84\% vs.\ 34.83\% for LightGBM $-\max(\mathrm{raw\_logits})$).
+\subsection{Positive Controls, Leaf Depth Confounding, and Known-Root UMI Thinning}
+Evaluating count permutations and external GSE167135 leaf cells in both conventions (Table~\ref{tab:controls}, Figure~\ref{fig:fig7}a--b, Supplementary Table~\ref{tab:s4}) exposed both a permutation-control failure and severe within-study depth confounding. On bi-marginal permutations preserving cell and gene totals, ResidualMLP MSP rejected 30.90\% / 26.15\% (matching real unseen root at 30.66\% / 26.09\%), while both LightGBM $-\max(\mathrm{raw\_logits})$ (41.3\% matched vs.\ 54.2\% real unseen root) and ResidualMLP Mahalanobis (39.3\% vs.\ 45.4\%) rejected \textit{fewer} bi-marginal permutations than real unseen root tissues; rejection rose sharply only when within-cell HVG co-expression was destroyed (49.99\% / 43.03\% ResidualMLP MSP; 84.92\% / 84.45\% LightGBM $-\max(\mathrm{raw\_logits})$). On GSE167135 leaf cells (1,938 Mesophyll and 3,411 guard cells), ResidualMLP MSP rejected 28.16\% / 23.84\% of mesophyll and 48.78\% / 41.52\% of guard cells (LightGBM $-\max(\mathrm{raw\_logits})$: 89.15\% / 89.01\% and 93.72\% / 92.91\%). However, GSE167135 is heavily depth-confounded: the trivial Detected AGIs baseline alone rejected \textbf{58.37\% matched / 58.27\% deployed} of guard cells (20.37\% / 16.81\% mesophyll), jumping from 2.90\% deployed guard-cell rejection in deep ATML1p (SRX10136411, median 5,409 guard / 2,628 mesophyll UMI) to 92.71\%--96.42\% across the three shallow TMMp libraries (SRX10136412--14, median 473--510 guard / 406--475 mesophyll UMI; Figure~\ref{fig:fig7}b).
+\begin{table}[!htbp]\centering\scriptsize\setlength{\tabcolsep}{2.6pt}
+\caption{Positive controls (permutations on held-out known cells and GSE167135 leaf cells): Matched 90\% / Deployed \% rejection.}
 \label{tab:controls}
 \begin{tabular}{@{}lrrrrrr@{}}\toprule
 Model \& Scorer & Held Root & Bi-marg.\ Perm & Gene Perm & Cell Perm & Leaf Mesophyll & Leaf Guard Cell \\\midrule
-MLP-11 MSP-B & 30.7 / 26.1 & 30.9 / 26.2 & 33.1 / 28.1 & 50.0 / 43.0 & 28.2 / 23.8 & 48.8 / 41.5 \\
-MLP-11 L2 8+2 & 33.5 / 29.6 & 33.0 / 29.6 & 35.2 / 31.7 & 57.7 / 52.5 & 28.5 / 25.6 & 55.7 / 49.7 \\
-MLP-11 Mahalanobis & 45.4 / 34.6 & 39.3 / 29.1 & 42.1 / 32.0 & 71.3 / 59.2 & 26.6 / 18.8 & 69.0 / 54.8 \\
-LogReg MSP-B & 34.3 / 24.3 & 39.6 / 29.6 & 47.5 / 35.6 & 46.5 / 33.7 & 40.4 / 30.1 & 56.6 / 43.2 \\
-LightGBM MSP-B & 47.5 / 51.0 & 36.1 / 40.7 & 52.7 / 57.8 & 68.6 / 71.5 & 57.4 / 57.4 & 82.3 / 83.7 \\
+ResidualMLP MSP & 30.7 / 26.1 & 30.9 / 26.2 & 33.1 / 28.1 & 50.0 / 43.0 & 28.2 / 23.8 & 48.8 / 41.5 \\
+ResidualMLP L2-kNN + MSP (8+2) & 33.5 / 29.6 & 33.0 / 29.6 & 35.2 / 31.7 & 57.7 / 52.5 & 28.5 / 25.6 & 55.7 / 49.7 \\
+ResidualMLP Mahalanobis & 45.4 / 34.6 & 39.3 / 29.1 & 42.1 / 32.0 & 71.3 / 59.2 & 26.6 / 18.8 & 69.0 / 54.8 \\
+LogReg MSP & 34.3 / 24.3 & 39.6 / 29.6 & 47.5 / 35.6 & 46.5 / 33.7 & 40.4 / 30.1 & 56.6 / 43.2 \\
+LightGBM MSP & 47.5 / 51.0 & 36.1 / 40.7 & 52.7 / 57.8 & 68.6 / 71.5 & 57.4 / 57.4 & 82.3 / 83.7 \\
 LightGBM -max(raw\_logits) & 54.2 / 55.2 & 41.3 / 40.9 & 51.4 / 50.4 & 84.9 / 84.5 & 89.1 / 89.0 & 93.7 / 92.9 \\
 Trivial: Detected AGIs & 11.0 / 11.9 & 10.0 / 11.4 & 4.1 / 5.8 & 10.0 / 11.4 & 20.4 / 16.8 & 58.4 / 58.3 \\
 \bottomrule\end{tabular}\end{table}
-
-\begin{table}[!htbp]\centering\scriptsize\setlength{\tabcolsep}{2.8pt}
-\caption{Known-root binomial UMI thinning ($52,384$ cells): deployed false-rejection rate and paired drift ($\Delta$~pp vs.\ unthinned baseline).}
+\begin{table}[!htbp]\centering\scriptsize\setlength{\tabcolsep}{1.6pt}
+\caption{Known-root binomial UMI thinning (52,384 cells): deployed false rejection and paired drift ($\Delta$~pp vs.\ unthinned baseline; QC$\geq 200$ shows paired unthinned $\rightarrow$ thinned rates).}
 \label{tab:thinning}
 \begin{tabular}{@{}lrrrrr@{}}\toprule
-Thinning Level & $<200$ AGI Fail & MLP-11 MSP-B All & MLP-11 QC$\geq 200$ & LGBM max-logit All & LGBM QC$\geq 200$ \\\midrule
+Thinning Level & $<200$ & ResidualMLP All & MLP QC$\geq 200$ & LGBM max-logit All & LGBM QC$\geq 200$ \\\midrule
 100\% UMI (unthinned) & 0.00\% & 8.54\% (+0.00) & 8.54\% (+0.00) & 10.29\% (+0.00) & 10.29\% (+0.00) \\
-50\% binomial UMI & 0.28\% & 9.23\% (+0.69) & 9.24\% (+0.69) & 13.02\% (+2.73) & 13.01\% (+2.72) \\
-25\% binomial UMI & 14.51\% & 10.71\% (+2.17) & 9.60\% (+1.56) & 18.55\% (+8.26) & 15.06\% (+5.68) \\
-10\% binomial UMI & 42.70\% & 13.69\% (+5.15) & 9.35\% (+2.51) & 31.20\% (+20.91) & 15.71\% (+7.22) \\
-ATML1p depth (2,581 med. UMI) & 0.00\% & 8.90\% (+0.36) & 8.90\% (+0.36) & 10.90\% (+0.61) & 10.90\% (+0.61) \\
-TMMp depth (450 med. UMI) & 0.21\% & 11.81\% (+3.28) & 11.84\% (+3.28) & 19.47\% (+9.17) & 19.51\% (+9.19) \\
-Pooled TMMp med. (442 UMI) & 0.24\% & 11.80\% (+3.27) & 11.83\% (+3.27) & 19.63\% (+9.34) & 19.68\% (+9.36) \\
+50\% binomial UMI & 0.28\% & 9.23\% (+0.69) & 8.55\% $\rightarrow$ 9.24\% (+0.69) & 13.02\% (+2.73) & 10.29\% $\rightarrow$ 13.01\% (+2.72) \\
+25\% binomial UMI & 14.51\% & 10.71\% (+2.17) & 8.04\% $\rightarrow$ 9.60\% (+1.56) & 18.55\% (+8.26) & 9.38\% $\rightarrow$ 15.06\% (+5.68) \\
+10\% binomial UMI & 42.70\% & 13.69\% (+5.15) & 6.83\% $\rightarrow$ 9.35\% (+2.51) & 31.20\% (+20.91) & 8.49\% $\rightarrow$ 15.71\% (+7.22) \\
+ATML1p (2,628 target; 2,403 med.) & 0.00\% & 8.90\% (+0.36) & 8.54\% $\rightarrow$ 8.90\% (+0.36) & 10.90\% (+0.61) & 10.29\% $\rightarrow$ 10.90\% (+0.61) \\
+TMMp target (450 UMI) & 0.21\% & 11.81\% (+3.28) & 8.56\% $\rightarrow$ 11.84\% (+3.28) & 19.47\% (+9.17) & 10.32\% $\rightarrow$ 19.51\% (+9.19) \\
+Pooled TMMp median (442 UMI) & 0.24\% & 11.80\% (+3.27) & 8.56\% $\rightarrow$ 11.83\% (+3.27) & 19.63\% (+9.34) & 10.32\% $\rightarrow$ 19.68\% (+9.36) \\
 \bottomrule\end{tabular}\end{table}
+\textbf{Known-root UMI thinning (Table~\ref{tab:thinning}, Figure~\ref{fig:fig7}c).} At 10\% UMI retention (42.70\% secondary QC failure $<200$ genes), LightGBM $-\max(\mathrm{raw\_logits})$ deployed false rejection drifted by \textbf{+20.91~pp} (10.29\% $\rightarrow$ 31.20\%) across all cells and \textbf{+7.22~pp} (8.49\% $\rightarrow$ 15.71\%) on paired QC-retained cells (ResidualMLP MSP: $+5.15$~pp all / $+2.51$~pp QC-retained). At TMMp mesophyll median depth (450 UMI, 0.21\% QC failure; pooled 442 UMI, 0.24\% fail), LightGBM $-\max(\mathrm{raw\_logits})$ rejected 19.47\% (450 UMI) and 19.63\% (442 UMI) of thinned root cells---72.85~pp below its 92.31\% deployed rejection on same-depth TMMp leaf mesophyll ($n=155$ cells across three TMMp libraries: $46+63+46$).
 \begin{figure}[!htbp]\centering
-\includegraphics[width=0.93\textwidth]{../figures/fig7_controls_depth_labels.pdf}
-\caption{\textbf{Positive controls, \texttt{GSE167135} library depth confounding, known-root UMI thinning, and label-source audit.} \textbf{(a)} Permutations and \texttt{GSE167135} leaf rejection (bars: deployed; open dots: matched $90\%$). \textbf{(b)} \texttt{ATML1p} vs.\ \texttt{TMMp} library depth confounding. \textbf{(c)} Known-root binomial UMI thinning ($100\%\rightarrow 10\%$ and $450/442$~UMI vs.\ $92.31\%$ \texttt{TMMp} leaf mesophyll). \textbf{(d)} Multi-source 6-class concordance ($\kappa$) and $200$-model FACS retraining sensitivity.}
+\includegraphics[width=0.90\textwidth]{../figures/fig7_controls_depth_labels.pdf}
+\caption{\textbf{Positive controls, GSE167135 library depth confounding, UMI thinning, and multi-source label audit.} \textbf{(a)} Permutations and GSE167135 leaf rejection (bars: deployed; circles: matched 90\%). \textbf{(b)} ATML1p vs.\ TMMp depth confounding in guard cells and mesophyll. \textbf{(c)} Known-root binomial UMI thinning vs.\ same-depth TMMp leaf mesophyll ($n=155$, 92.3\%). \textbf{(d)} Multi-source 6-class concordance ($\kappa$) and 200-model FACS retraining sensitivity.}
 \label{fig:fig7}\end{figure}
-\subsection{RQ4: Multi-Source Label Audit and 200-Model FACS Retraining Sensitivity}
-Auditing \texttt{scPlantDB} against three external annotation sources (Table~\ref{tab:labels}, Figure~\ref{fig:fig7}d) established that \texttt{CellBlaster} is \textbf{100.00\% identical ($\kappa=1.000$)} on all $48,532$ shared closed-set cells (shared upstream provenance), \texttt{Shahan} \cite{Shahan2022} agrees on \textbf{87.75\% ($\kappa=0.845$)} of $11,002$ shared cells across three reused libraries (skewed toward high depth: matched median $11,205.5$ vs.\ unmatched $1,533$~UMI), and independent cluster-free FACS-sorted references (\texttt{PRJNA323955} \cite{Li2016} + \texttt{GSE7631} \cite{Gifford2008}) agree on \textbf{60.42\% ($\kappa=0.524$)} across all $52,384$ cells ($58.02\%$ \texttt{scPlantDB Columella} $\rightarrow$ \texttt{FACS LRC}). Complete $200$-model retraining under FACS labels yielded closed-set LODO Macro-F1 of $0.854$ (\texttt{MLP-11}) and $0.879$ (\texttt{LightGBM}), kept \texttt{MLP-11} dual gates \textbf{No-Go} ($+1.94 / +3.75$~pp), and preserved \texttt{LightGBM -max(raw\_logits)}'s matched rejection advantage (\textbf{+13.59~pp}, $4/4$ studies positive, $+12.33$ to $+14.81$~pp, risk $-1.17$~pp, Endodermis gap $+0.01$~pp) while raising its deployed known-acceptance MAD to \textbf{7.86~pp} ($>5.0$~pp limit).
+\subsection{Multi-Source Label Independence Audit and 200-Model FACS Retraining}
+Auditing scPlantDB against external annotation sources (Table~\ref{tab:labels}, Figure~\ref{fig:fig7}d) established that CellBlaster is \textbf{100.00\% identical ($\kappa=1.000$)} on all 48,532 shared closed-set cells (shared upstream origin), Shahan et al.\ \cite{Shahan2022} agrees on \textbf{87.75\% ($\kappa=0.845$)} of 11,002 shared cells across three reused libraries (skewed toward deep cells: matched median 11,205.5 vs.\ 1,533 UMI unmatched), and cluster-free FACS bulk projections (PRJNA323955 \cite{Li2016} + GSE7631 LRC screen \cite{Gifford2008}) agree on \textbf{60.42\% ($\kappa=0.524$)} across all 52,384 cells (58.02\% of scPlantDB Columella assigned to FACS LRC). Full 200-model retraining under FACS labels yielded closed-set LODO Macro-F1 of 0.854 (ResidualMLP) and 0.879 (LightGBM) on expression-derived targets, kept ResidualMLP dual gates below the $+10$~pp criterion ($+1.94 / +3.75$~pp, with ResidualMLP 8+2 breaching 5.0~pp MAD at \textbf{5.34~pp}), and preserved LightGBM $-\max(\mathrm{raw\_logits})$'s matched gain (\textbf{+13.59~pp}, 4/4 positive, $+12.33$ to $+14.81$~pp, risk $-1.17$~pp, Endodermis gap $+0.01$~pp) while raising its deployed MAD to \textbf{7.86~pp} ($>5.0$~pp).
 \begin{table}[!htbp]\centering\scriptsize\setlength{\tabcolsep}{1.8pt}
-\caption{Multi-source 6-class label concordance against \texttt{scPlantDB} and $200$-model independent FACS retraining sensitivity.}
+\caption{Multi-source 6-class label concordance against scPlantDB and 200-model independent FACS retraining sensitivity.}
 \label{tab:labels}
 \begin{tabular}{@{}lrrrrrll@{}}\toprule
-Label Source \& Weights & $n$ & Agree\% & $\kappa$ & MLP11 & LGBM & Match-90\% $\Delta$ vs.\ MLP11 MSP-B & Dep.\ MAD \\\midrule
-\texttt{scPlantDB} (base CPU) & 52,384 & 100.00 & 1.000 & 0.763 & 0.763 & MLP $8+2$: $+2.84$; LGBM: $+23.51$~pp & $2.35 / 3.01$~pp \\
-\texttt{CellBlaster} (shared) & 48,532 & 100.00 & 1.000 & 0.769 & 0.768 & Identical on shared 6-class cells & Non-indep. \\
-\texttt{Shahan} (3 libs) & 11,002 & 87.75 & 0.845 & 0.755 & 0.768 & Subset fixed-weight check ($K=2$) & High-UMI \\
-FACS (fixed \texttt{scPlantDB}) & 52,384 & 60.42 & 0.524 & 0.554 & 0.554 & MLP $5+5/8+2$: $+0.61/+1.81$; LGBM $+16.13$ & $2.81 / 5.47$~pp \\
-\textbf{FACS (200-fit retrain)} & \textbf{52,384} & \textbf{60.42} & \textbf{0.524} & \textbf{0.854} & \textbf{0.879} & \textbf{MLP $5+5/8+2$: $+1.94/+3.75$; LGBM $+13.59$} & \textbf{$5.34 / 7.86$~pp} \\
+Label Source \& Weights & $n$ & Agree\% & $\kappa$ & MLP & LGBM & Match-90\% $\Delta$ vs.\ MLP MSP & Dep.\ MAD \\\midrule
+scPlantDB (K=4 CPU base) & 52,384 & 100.00 & 1.000 & 0.763 & 0.763 & MLP 8+2: $+2.84$; LGBM: $+23.51$~pp & 2.35 / 3.01~pp \\
+CellBlaster (shared) & 48,532 & 100.00 & 1.000 & 0.769 & 0.768 & Identical on shared 6-class cells & Non-indep. \\
+Shahan 2022 (3 libs) & 11,002 & 87.75 & 0.845 & 0.755 & 0.768 & Fixed-weight subset check ($K=2$) & High-UMI \\
+FACS (fixed scPlantDB) & 52,384 & 60.42 & 0.524 & 0.554 & 0.554 & MLP 5+5/8+2: $+0.61$/$+1.81$; LGBM $+16.13$ & 2.81 / 5.47~pp \\
+\textbf{FACS (200-fit retrain)} & \textbf{52,384} & \textbf{60.42} & \textbf{0.524} & \textbf{0.854} & \textbf{0.879} & \textbf{MLP 5+5/8+2: $+1.94$/$+3.75$; LGBM $+13.59$} & \textbf{5.34 / 7.86~pp ($>$5)} \\
 \bottomrule\end{tabular}\end{table}
-\subsection{Corrections to \texttt{v1.2.1}: Gene Ablation Decomposition and Converged MLP Attribution}
-\textbf{Correction 1: $B \cup C \cup D$ HVG decomposition and HVG-matched controls (Table~\ref{tab:ablation}, Figure~\ref{fig:fig8}c--d).} Across all $33$ \texttt{v1.2.1} partitions (\texttt{ablation\_hvg\_hits\_33splits.csv}), $B$ ($120$ organelle loci) hit \textbf{0 HVGs in 33/33 splits}, $C$ ($246$ ribosomal loci) hit \textbf{0--27 HVGs} ($1, 17, 20, 17$ on outer LODO folds), and $D$ ($3,533$ Denyer protoplasting loci) hit \textbf{460--597 HVGs} ($554, 496, 490, 540$), correcting our \texttt{v1.2.1} statement that the joint ablation could not be attributed to a single category. Across single-panel $B/C/D$ deletions ($756$ fits), $10$ HVG-identity $\times$ expression-bin exact-matched random draws ($A1$, $120$ fits), and 3-seed paired MLP ($16$ fits), deleting $D$ beat all $10/10$ HVG-matched random deletions ($+1.48/+1.15/+0.94$~pp; rank $1/11$ in every model), yet relative to the unablated \texttt{full} baseline, LogReg ($-0.91$~pp) and MLP ($-0.41$~pp primary seed; \textbf{-0.26~pp} 3-seed study-equal mean, $2$ up / $2$ down) still declined while LightGBM gained $+0.41$~pp ($2/4$ studies beating both \texttt{full} and matched random mean). Thus, \textbf{we find no consistent evidence that deleting group-$D$ genes improves cross-study closed-set generalization over the full-gene baseline}.
-
-\begin{table}[!htbp]\centering\scriptsize\setlength{\tabcolsep}{2.4pt}
-\caption{Single-category $B/C/D$ LODO Macro-F1 ablations ($756$ fits) and $A1$ training-HVG-matched random controls ($120$ fits; deltas in pp).}
+\subsection{Single-Category Gene Ablations and Converged Neural Attributions}
+\textbf{Single-category gene ablations and HVG-matched controls (Table~\ref{tab:ablation}, Figure~\ref{fig:fig8}c--d).} Across all 33 $K=4$ splits, organellar genes (120 loci) entered \textbf{0 HVGs in 33/33 splits}, ribosomal genes (246 loci) entered 0--27 HVGs (1, 17, 20, 17 on outer LODO folds), and Denyer bulk protoplasting-induced genes (3,533 loci) entered 460--597 HVGs (554, 496, 490, 540), showing that feature replacement in the 3,873-gene union ablation was driven by protoplasting-induced genes. Evaluated on LogReg, the two-layer residual MLP variant (baseline 0.758), and LightGBM (756 single-category fits, 120 HVG-matched random control fits, and 16 three-seed MLP fits), deleting protoplasting-induced genes beat all 10/10 HVG-matched random deletions ($+1.48$/$+1.15$/$+0.94$~pp; rank 1/11 in every model), yet relative to full features LogReg ($-0.91$~pp) and the two-layer MLP variant ($-0.41$~pp primary seed; \textbf{$-$0.26~pp} 3-seed mean, 2 studies up / 2 down) declined while LightGBM gained $+0.41$~pp (2/4 studies above both full and random mean). Deleting protoplasting-induced genes thus does not consistently improve cross-study generalization.
+\begin{table}[!htbp]\centering\scriptsize\setlength{\tabcolsep}{2.1pt}
+\caption{Single-category organellar, ribosomal, and protoplasting-induced LODO Macro-F1 ablations (756 fits) and HVG-matched random controls (120 fits; $\Delta$ in pp).}
 \label{tab:ablation}
 \begin{tabular}{@{}lrrrrrll@{}}\toprule
-Model ($K=4$ LODO) & Full & Del $B$ $\Delta$ & Del $C$ $\Delta$ & Del $D$ $\Delta$ & $A1$ Rand & $D - A1$ (Rank) & $D > \mathrm{Full}\land A1$ \\\midrule
-LogReg & 0.753 & -0.01 (net +0.02) & -0.32 (net +0.15) & -0.91 & -2.07 & +1.15 (rank 1/11) & 2/4 studies \\
-MLP-11 (seed 20261222) & 0.758 & +0.38 (net +0.83) & -0.51 (net +0.10) & -0.41 & -1.89 & +1.48 (rank 1/11) & 2/4 studies \\
-LightGBM & 0.763 & +0.01 (net +0.14) & -0.16 (net -0.04) & +0.41 & -0.53 & +0.94 (rank 1/11) & 2/4 studies \\
+Model ($K=4$ LODO) & Full & Organellar $\Delta$ & Ribosomal $\Delta$ & Protoplast.\ $\Delta$ & HVG-Rand & Prot.\ $-$ Rand (Rank) & $>$ Full \& Rand \\\midrule
+LogReg & 0.753 & $-$0.01 (net +0.02) & $-$0.32 (net +0.15) & $-$0.91 & $-$2.07 & +1.15 (rank 1/11) & 2/4 studies \\
+2-layer residual variant (0.758) & 0.758 & +0.38 (net +0.83) & $-$0.51 (net +0.10) & $-$0.41 & $-$1.89 & +1.48 (rank 1/11) & 2/4 studies \\
+LightGBM & 0.763 & +0.01 (net +0.14) & $-$0.16 (net $-$0.04) & +0.41 & $-$0.53 & +0.94 (rank 1/11) & 2/4 studies \\
 \bottomrule\end{tabular}\end{table}
-
-\textbf{Correction 2: Converged $\alpha=t^4$ 256-point Gauss--Legendre IG and updated marker enrichment (Figure~\ref{fig:fig8}a--b, Supplementary Tables~\ref{tab:s5}--\ref{tab:s6}).} Along zero-baseline paths, $\alpha \leq 0.01$ carried a median \textbf{71.53\%} of total Endodermis-logit variation across all $4,879$ Endodermis cells due to early \texttt{LayerNorm} rescaling. Applying $\alpha = t^4$ + 256-point Gauss--Legendre \texttt{float64} quadrature reduced \texttt{MLP-11} protocol relative residual P95 from \textbf{0.6722} ($3,814/4,879$ cells $\geq 5\%$) to \textbf{$2.17\times 10^{-15}$} ($0/4,879$ cells $\geq 5\%$; native \texttt{float32} endpoint check \textbf{$3.81\times 10^{-7}$}; \texttt{MLP-16} P95 $1.89\times 10^{-13}$). Across \textbf{487,900 real training-cell reference paths} ($243,950$ per MLP architecture), early $\alpha \leq 0.01$ variation share dropped to \textbf{0.39\%} (\texttt{MLP-11} path P95 $9.52\times 10^{-16}$), with four-study equal-union ($2,494$ HVGs) zero- vs.\ real-reference Spearman $\rho =$ \textbf{0.915} (absolute) and \textbf{0.601} (signed mean) and \textbf{40/50} Top-50 overlap ($\mathrm{Jaccard}=0.667$). Reconciled 12-test BH-FDR enrichment (Supplementary Table~\ref{tab:s6}) updated \texttt{SRP171040} \texttt{MLP-11} from un-converged 64-step $1/50$ (\texttt{AT1G16390}, $p=0.0964, q=0.129$, No) to \textbf{2/50 (\texttt{AT1G16390, AT5G57620}, $p=0.00356, q=0.00610 \leq 0.05$, Yes)} under both converged zero-baseline and 50-real-reference IG (\texttt{SRP182008}: $0/50$ zero vs.\ $1/50$ [\texttt{AT5G57620}, $p=0.119, q=0.119$, No] on 50-real-ref), raising significant tests from \textbf{6/12 to 7/12}. Numerical conservation and baseline stability do not imply biological causality.
+\textbf{Converged Integrated Gradients and marker enrichment (Figure~\ref{fig:fig8}a--b, Supplementary Tables~\ref{tab:s5}--\ref{tab:s6}).} Along zero-baseline paths, $\alpha \leq 0.01$ carried a median 71.53\% of total Endodermis-logit variation across 4,879 cells due to early LayerNorm rescaling, explaining 64-step uniform midpoint failure (ResidualMLP P95 residual \textbf{0.6722}, 3,814/4,879 cells $\geq 5\%$). Applying $\alpha=t^4$ + 256-point Gauss--Legendre \texttt{float64} quadrature reduced ResidualMLP zero-baseline protocol residual P95 to \textbf{$2.17\times 10^{-15}$} (0/4,879 $\geq 5\%$; native \texttt{float32} endpoint check $3.81\times 10^{-7}$; two-layer variant $1.89\times 10^{-13}$). Switching from zero baseline to 50 stratified real training-cell references per fold (243,950 ResidualMLP paths; 487,900 paths across both MLP variants) reduced early $\alpha\leq 0.01$ variation from 71.53\% to \textbf{0.39\%} (baseline effect rather than quadrature) with path P95 \textbf{$9.52\times 10^{-16}$}, four-study equal-union Spearman $\rho=$ \textbf{0.915} (absolute) and \textbf{0.601} (signed), and 40/50 Top-50 overlap (Jaccard 0.667). Reconciled 12-test BH-FDR enrichment updated SRP171040 ResidualMLP from unconverged 1/50 (AT1G16390, $q=0.129$) to \textbf{2/50 (AT1G16390, AT5G57620, $p=0.00356, q=0.00610 \leq 0.05$)} under both converged zero and real-reference IG, raising significant tests from 6/12 to \textbf{7/12}.
 \begin{figure}[!htbp]\centering
-\includegraphics[width=0.83\textwidth]{../figures/fig8_ig_ablation_corrections.pdf}
-\caption{\textbf{Methodological corrections to \texttt{v1.2.1}: converged MLP Integrated Gradients and single-category $B/C/D$ ablations.} \textbf{(a)} \texttt{MLP-11} IG relative completeness residuals across quadrature rules ($n=4,879$ cells and $243,950$ real paths). \textbf{(b)} Zero vs.\ 50-real-reference ranking concordance ($487,900$ paths across MLPs) and reconciled $7/12$ enrichment. \textbf{(c)} $B/C/D$ HVG replacement counts across all $33$ splits ($B=0$, $C=0\text{--}27$, $D=460\text{--}597$). \textbf{(d)} Single-panel $B/C/D$ Macro-F1 deltas, $A1$ HVG-matched random controls ($10\times$), and 3-seed MLP ($-0.26$~pp).}
+\includegraphics[width=0.84\textwidth]{../figures/fig8_ig_ablation_corrections.pdf}
+\caption{\textbf{Converged MLP Integrated Gradients and controlled single-category gene ablations.} \textbf{(a)} ResidualMLP IG relative completeness residuals ($n = 4{,}879$ cells and 243,950 real paths). \textbf{(b)} Zero vs.\ 50-real-reference ranking concordance (487,900 paths across MLPs) and reconciled 7/12 enrichment. \textbf{(c)} HVG replacement counts across 33 splits (organellar $=0$, ribosomal 0--27, protoplasting 460--597). \textbf{(d)} Single-category Macro-F1 deltas, HVG-matched random controls ($10\times$), and 3-seed MLP ($-0.26$~pp).}
 \label{fig:fig8}\end{figure}
-\section{Discussion, Limitations, and Locked K = 9 Public Preregistration}
-Across RQ1--RQ4, plant single-cell annotation degrades progressively from closed-set cross-study classification ($0.73\text{--}0.76$ Macro-F1, where held-out-study threshold selection stabilizes $90\%$ coverage and temperature scaling improves NLL/ECE) to unseen-tissue OOD deployment, where calibrated \texttt{MLP-11 MSP-B} misaccepts $69.34\%$ of unseen-lineage cells and penultimate-layer L2-kNN dual gates fail (\textbf{No-Go}, $+1.07 / +2.84$~pp). Four boundaries govern interpretation: (1) effective replication on the diagnostic cohort is $K=4$ studies; (2) \texttt{CellBlaster} shares $100.00\%$ provenance with \texttt{scPlantDB}, whereas cluster-free FACS projections agree at $60.42\%$ ($\kappa=0.524$), reflecting root-cap boundary ambiguity; (3) \texttt{GSE167135} leaf rejection is confounded by within-study \texttt{ATML1p}/\texttt{TMMp} library depth ($58.27\%$ guard-cell rejection from \texttt{Detected AGIs} alone), and sparse suberin counts ($3/0/84/3$) are purely descriptive; and (4) converged attributions establish numerical path fidelity, not biological causality.
+\subsection{Nine-Study Frozen-Protocol Validation and Amendment 1 Outcome ($K = 9$)}
+Across the five held-out expansion studies ($S_{\mathrm{new}}$: 208,755 six-class cells, 28 primary rotations, 23 Endodermis-known rotations; Table~\ref{tab:k9}, Figure~\ref{fig:fig9}a--c, Supplementary Table~\ref{tab:s7}), the pre-specified primary hypothesis comparing frozen LightGBM $-\max(\mathrm{raw\_logits})$ against ResidualMLP held-out-study MSP was \textbf{unconfirmed}: three of four v1.0 criteria passed, while the Endodermis absolute coverage gap exceeded the 2~pp upper bound. Matched-90\% unseen-tissue rejection increased by \textbf{+16.392~pp} (76.17\% vs.\ 59.77\%; gate $\geq +10.0$~pp) with \textbf{5/5} studies positive (Jean-Baptiste +8.587, Shulse +15.815, Shahan +17.049, Gala +17.395, Nolan +23.114~pp; \textbf{Pass}). Matched-90\% selective risk changed by \textbf{$-$0.240~pp} (gate $\leq +1.0$~pp; \textbf{Pass}), and locked 8-inner-fold deployment MAD was \textbf{4.640~pp} (gate $\leq 5.0$~pp; deployed rejection 70.87\% vs.\ 43.49\%; \textbf{Pass}). However, the matched-90\% Endodermis absolute coverage gap $|C_{\mathrm{endo}} - 90\%|$ widened by \textbf{+2.017~pp} across the 23 Endodermis-known rotations (gate $\leq +2.0$~pp; secondary study-equal nesting +2.062~pp; \textbf{Fail}). As a post-hoc descriptive check, this excess did not result from over-rejection of Endodermis cells: LightGBM $-\max(\mathrm{raw\_logits})$ accepted $>90\%$ of Endodermis cells in 22/23 rotations (unweighted mean 95.53\%, range 88.29\%--99.60\%, vs.\ 20/23 and mean 92.90\% for ResidualMLP MSP), widening the two-sided absolute distance $|C_{\mathrm{endo}} - 90\%|$.
+\begin{table}[!htbp]\centering\scriptsize\setlength{\tabcolsep}{4.0pt}
+\caption{Nine-study frozen-protocol confirmatory criteria and pre-unblinding Amendment 1 outcome on $S_{\mathrm{new}}$ (28 rotations, 208,755 cells).}
+\label{tab:k9}
+\begin{tabular}{@{}lrrl@{}}\toprule
+Criterion (LightGBM $-\max(\mathrm{raw\_logits})$ vs.\ ResidualMLP MSP) & Gate & Observed & Status \\\midrule
+C1: Matched-90\% unseen-tissue rejection gain & $\geq +10.0$~pp \& $\geq 4/5$ pos. & +16.392~pp (5/5 pos.) & Pass \\
+C2: Matched-90\% known selective risk $\Delta$ & $\leq +1.0$~pp & $-$0.240~pp & Pass \\
+C3: Matched-90\% Endodermis abs.\ gap $\Delta$ (23 rot.) & $\leq +2.0$~pp & +2.017~pp & \textbf{Fail ($>2$~pp)} \\
+C4: Locked 8-inner-fold deployment MAD & $\leq 5.0$~pp & 4.640~pp & Pass \\
+Amendment 1: LGBM max-logit $-$ LGBM MSP (fold 113/277) & $> +3.0$~pp & +4.875~pp (5/5 pos.) & Pass* \\
+\midrule\textbf{Overall Confirmatory Verdict (v1.0 \& Amended)} & \textbf{All simultaneously} & \textbf{3/4 v1.0 (+ Amend.\ 1)} & \textbf{Unconfirmed} \\\bottomrule
+\end{tabular}\end{table}
+\begin{figure}[!htbp]\centering
+\includegraphics[width=0.86\textwidth]{../figures/fig9_k9_validation.pdf}
+\caption{\textbf{Nine-study frozen-protocol validation ($K=9$).} \textbf{(a)} Per-study paired matched-90\% rejection gains on $S_{\mathrm{new}}$ (28 rotations, 5/5 positive; open circles: individual rotations). \textbf{(b)} Descriptive two-order decomposition of the $+16.392$~pp contrast into model-family and score-function shifts. \textbf{(c)} Four confirmatory v1.0 criteria plus pre-unblinding Amendment 1 (verdict: unconfirmed because C3 $= +2.017$~pp $> 2$~pp). \textbf{(d)} Nine-study closed-set LODO Macro-F1 (open diamonds on Jean-Baptiste: 4-present-class Macro-F1).}
+\label{fig:fig9}\end{figure}
+\textbf{Amendment 1 and two-order decomposition (Figure~\ref{fig:fig9}b).} Pre-unblinding Amendment 1 (fold 113/277; DigiCert RFC 3161 timestamp 2026-12-30 20:28:55 UTC+8; archive SHA-256 \texttt{0a902e86}{\allowbreak}\texttt{bcc2166d}{\allowbreak}\texttt{0764226a}{\allowbreak}\texttt{321886e8}{\allowbreak}\texttt{94141e0e}{\allowbreak}\texttt{3c688b59}{\allowbreak}\texttt{18765d07}{\allowbreak}\texttt{8cc45af0}) measured \textbf{+4.875~pp} (5/5 positive: +0.376 to +8.728~pp), passing the 3.0~pp margin alone while the overall verdict remains \textbf{unconfirmed}. Descriptively decomposing the $+16.392$~pp contrast under both factor orderings (using ResidualMLP $-\max(\mathrm{raw\_logits})$ from Supplementary Table~\ref{tab:s8} for Order 2) yielded +11.517~pp (model) plus +4.875~pp (score) in Order 1 versus +1.328~pp (score) plus +15.065~pp (model) in Order 2. Under both orderings, switching model family drives the majority of the gain while max-logit adds a smaller positive increment in all five studies (interaction +3.548~pp).
 
-\textbf{Prospective $K=9$ study-expansion preregistration (\texttt{v1.0}).} Because \texttt{LightGBM -max(raw\_logits)} was identified during exploratory post-No-Go screening on $S_{\mathrm{old}}$ ($K=4$) and exhibits real depth/FACS-deployment drift ($+20.91$~pp at $10\%$ UMI; $7.86$~pp FACS deployment MAD), we lock a formal prospective preregistration in \texttt{preregistration/PROTOCOL\_v2\_EXPANSION\_v1.0\_PREREG\_EN.md} (SHA-256: \texttt{089766c5}{\allowbreak}\texttt{498219dd}{\allowbreak}\texttt{0d32ed7f}{\allowbreak}\texttt{5f5f6fc7}{\allowbreak}\texttt{8a0eb232}{\allowbreak}\texttt{2ec910d7}{\allowbreak}\texttt{0c14c732}{\allowbreak}\texttt{83cf6cc1}) and \texttt{preregistration/RootCellAI\_v2\_PREREG\_v1.0\_EN.zip} (SHA-256: \texttt{9d69e558}{\allowbreak}\texttt{1c16759d}{\allowbreak}\texttt{68f67ae7}{\allowbreak}\texttt{480ba686}{\allowbreak}\texttt{a50d2f74}{\allowbreak}\texttt{5738bd0e}{\allowbreak}\texttt{b904cddd}{\allowbreak}\texttt{8b6372db}) testing frozen \texttt{LightGBM -max(raw\_logits)} (zero post-hoc logit normalization) against frozen \texttt{MLP-11 MSP-B} trained on $8$ studies and evaluated across five untouched scPlantDB root studies ($S_{\mathrm{new}}$: \texttt{SRP166333} \cite{JeanBaptiste2019}, \texttt{SRP169576} \cite{Shulse2019}, \texttt{SRP267870} \cite{Shahan2022}, \texttt{SRP285817} \cite{Gala2021}, \texttt{SRP394711} \cite{Nolan2023}; $31$ libraries, $208,755$ six-class cells, $28$ primary rotations, $23$ Endodermis-applicable rotations; $K=9$ total $261,139$ cells on $31,910$ shared AGI loci). \textbf{As of publication, outer-fold fits and metric evaluations on $S_{\mathrm{new}}$ equal strictly zero ($0$).} Confirmatory success requires all four gates simultaneously on $S_{\mathrm{new}}$: matched-$90\%$ rejection gain $\geq +10.0$~pp, positive gain in $\geq 4/5$ $S_{\mathrm{new}}$ studies, selective risk $\Delta \leq +1.0$~pp and Endodermis abs.\ gap $\Delta \leq +2.0$~pp, and locked inner-LODO ($7$-fold) deployed known-acceptance $\mathrm{MAD} \leq 5.0$~pp, unlocked only after passing the Target-Host Bitwise Parity Gate ($53/53$ \texttt{AB/BA} arrays \texttt{bitwise\_equal == True} on \texttt{SRP171040} $\leftrightarrow$ \texttt{SRP173393} blind run on the single-process \texttt{AMD Ryzen 9 8940HX + NVIDIA RTX 5060 Laptop GPU} execution host).
-\section{Reproducibility, Data Availability, and Governance}
-Raw/harmonized expression matrices and cell-level labels remain governed by original study and scPlantDB academic terms \cite{He2024} and are \textbf{not redistributed} (\texttt{DATA.md}, \texttt{LICENSE}). From published aggregate CSV summaries (\texttt{results/gate0..gate4/}, \texttt{results/v2/}) and \texttt{preregistration/}, this repository directly reproduces stdlib release/preregistration verification (\texttt{python -B scripts/check\_release.py}), all $30$ figure files (\texttt{python -B scripts/make\_figures.py}), deterministic report compilation (\texttt{python -B scripts/build\_report.py}), and synthetic unit tests (\texttt{python -B -m pytest tests}). Full SHA-256 digests: protocol \texttt{089766c5}{\allowbreak}\texttt{498219dd}{\allowbreak}\texttt{0d32ed7f}{\allowbreak}\texttt{5f5f6fc7}{\allowbreak}\texttt{8a0eb232}{\allowbreak}\texttt{2ec910d7}{\allowbreak}\texttt{0c14c732}{\allowbreak}\texttt{83cf6cc1}; archive \texttt{9d69e558}{\allowbreak}\texttt{1c16759d}{\allowbreak}\texttt{68f67ae7}{\allowbreak}\texttt{480ba686}{\allowbreak}\texttt{a50d2f74}{\allowbreak}\texttt{5738bd0e}{\allowbreak}\texttt{b904cddd}{\allowbreak}\texttt{8b6372db}.
+\textbf{Sensitivity analyses, secondary scorers, and 9-study closed-set LODO (Supplementary Tables~\ref{tab:s7}--\ref{tab:s9}).} None of the four pre-specified sensitivity analyses alter the unconfirmed verdict: laboratory-cluster weighting ($K_{\mathrm{cluster}}=4$: +15.470~pp gain, $-$0.242~pp risk, +1.702~pp Endo gap, 4.490~pp MAD); 10x-only restriction ($K=4$, excl.\ Shulse: +16.536~pp gain, $-$0.304~pp risk, +1.673~pp Endo gap, 5.265~pp MAD $>5$~pp); Shulse sucrose stratification (LightGBM max-logit matched/deployed 67.83\%/70.49\% on 1\% sucrose A--C [13,807 cells] and 70.36\%/72.03\% on no-sucrose D--J [8,940 cells] vs.\ ResidualMLP MSP 52.19\%/46.57\% and 55.10\%/46.42\%); and author COPILOT barcode subsets (SRP267870: 79,274/115,344 six-class cells, 74.22\%/65.53\% vs.\ 57.38\%/35.04\%; SRP394711: 28,905/54,421 cells, 73.66\%/57.17\% vs.\ 52.37\%/32.00\%). Across all 21 secondary scorers (Supplementary Table~\ref{tab:s8}), LightGBM energy matched max-logit (76.59\%/71.71\%), ResidualMLP Mahalanobis shrank from 75.87\% matched to 61.17\% deployed (94.70\% coverage), ResidualMLP 8+2 reached 70.46\%/57.95\%, LogReg max-logit reached 69.01\%/70.36\%, and non-root-cap vs.\ root-cap matched rejection was 87.18\% vs.\ 43.67\% for LightGBM max-logit (64.12\% vs.\ 42.00\% for ResidualMLP MSP). In 9-study closed-set LODO (Figure~\ref{fig:fig9}d, Supplementary Table~\ref{tab:s9}), LightGBM led or tied ResidualMLP in 8/9 studies (6-class Macro-F1 0.763--0.938; 0.653 on 4-class SRP166333, 4-present-class F1 0.979).
+\section{Discussion and Limitations}
+Across the four-study diagnostic cohort and the nine-study frozen-protocol evaluation, \textit{A.\ thaliana} root single-cell annotation exhibits a persistent divide between closed-set classification and open-set reliability. Expanding the training pool from three to eight studies raised closed-set LODO Macro-F1 on every $S_{\mathrm{old}}$ study (LightGBM rising from 0.764 mean at $K=4$ to 0.803--0.894 at $K=9$ and 0.884--0.938 on six-class $S_{\mathrm{new}}$ studies). Even so, the primary $K=9$ confirmatory hypothesis was \textbf{unconfirmed}: LightGBM $-\max(\mathrm{raw\_logits})$ achieved a large unseen-tissue rejection gain (+16.392~pp across 5/5 studies), reduced selective risk ($-$0.240~pp), and met the 5~pp deployment MAD limit (4.640~pp), but widened the two-sided Endodermis absolute coverage gap by +2.017~pp ($>2$~pp upper bound) through elevated Endodermis acceptance (22/23 rotations $>90\%$, mean 95.53\%). Together with false-rejection drift under 10\% UMI thinning ($+20.91$~pp) and deployment MAD breaches under 10x-only restriction (5.265~pp) and FACS retraining (7.86~pp), unnormalized raw logit cutoffs do not guarantee uniform class-level coverage across heterogeneous protocols.
+
+Five boundaries govern interpretation: (1) \textbf{Taxonomic and organ scope:} findings apply specifically to \textit{A.\ thaliana} root droplet scRNA-seq across six major tissues from existing public datasets and should not be extrapolated to other plant organs, nuclei assays, or species without direct testing; (2) \textbf{Permutation-control failure:} bi-marginal permutations yielded lower rejection than real unseen root tissues for both LightGBM $-\max(\mathrm{raw\_logits})$ (41.3\% vs.\ 54.2\%) and ResidualMLP Mahalanobis (39.3\% vs.\ 45.4\%), showing that unseen-tissue separation does not guarantee rejection of structure-disrupted count profiles preserving marginal totals; (3) \textbf{Label provenance and leaf depth confounding:} CellBlaster is 100.00\% identical to scPlantDB on shared cells, cluster-free FACS projections diverge on 39.58\% of cells (chiefly Columella $\leftrightarrow$ LRC), and GSE167135 confounds organ, study, reporter, and sequencing depth (58.27\% guard-cell rejection from Detected AGIs alone); (4) \textbf{Hardware, single neural seed, and cross-host diagnostics:} LightGBM and convex L-BFGS LogReg are deterministic given fixed training data; only ResidualMLP uses random initialization (single fixed seed 20261222 in $K=9$, where $K=4$ three-seed LODO Macro-F1 SD was 0.26~pp $<0.3$~pp), and the primary $K=9$ run executed on a single target hardware environment (AMD Ryzen 9 8940HX + NVIDIA RTX 5060 Laptop GPU). Cross-host CPU vs.\ RTX 5060 diagnostics on the blind AB inner fold (202,079 train, 28,381 query cells) verified that L-BFGS LogReg optimized the same $C=1$ objective to $\mathrm{gtol}<10^{-4}$ ($9.61\times 10^{-5}$ vs.\ $9.82\times 10^{-5}$; 99.32\% class agreement, max-logit Spearman 0.9998), with stopping-point differences shifting raw logits up to 7.28 (median uncalibrated MSP diff $1.32\times 10^{-6}$, P95 3.50~pp, max 25.95~pp), while secondary ResidualMLP Mahalanobis amplified cross-host floating-point differences via near-singular covariance inversion (precision max diff 314.78, query distance Spearman 0.9416, median relative diff 11.28\%); and (5) \textbf{Non-causal attributions:} converged \texttt{float64} path conservation ($2.17\times 10^{-15}$ P95) and baseline ranking stability ($\rho=0.915 / 0.601$) quantify model sensitivity rather than wet-lab mechanism.
+\section{Declarations}
+\textbf{Data availability.} Underlying \textit{A.\ thaliana} scRNA-seq datasets are publicly available from NCBI SRA/GEO ($K=4$: SRP171040 / GSE123013, SRP173393 / GSE123818, SRP182008 / PRJNA517021, SRP235541 / GSE141730; leaf control: SRP307169 / GSE167135; FACS bulk references: PRJNA323955 and GSE7631; $K=9$ expansion: SRP166333 / GSE121619, SRP169576 / GSE122687, SRP267870 / GSE152766, SRP285817 / GSE158761, SRP394711 / GSE212230), with harmonized H5AD matrices hosted by scPlantDB (\url{https://biobigdata.nju.edu.cn/scplantdb}) \cite{He2024}. Raw expression matrices, fitted weights, and cell-level prediction/label tables are not redistributed (\texttt{DATA.md}, \texttt{LICENSE}).
+
+\textbf{Code availability and prior archive.} Analysis code, aggregate summary tables (\texttt{results/\allowbreak gate0..gate4/}, \texttt{results/\allowbreak v2/}, \texttt{results/\allowbreak k9/}), the frozen $K=9$ protocol (\texttt{preregistration/}, protocol SHA-256 \texttt{089766c5}{\allowbreak}\texttt{498219dd}{\allowbreak}\texttt{0d32ed7f}{\allowbreak}\texttt{5f5f6fc7}{\allowbreak}\texttt{8a0eb232}{\allowbreak}\texttt{2ec910d7}{\allowbreak}\texttt{0c14c732}{\allowbreak}\texttt{83cf6cc1}; bundle SHA-256 \texttt{9d69e558}{\allowbreak}\texttt{1c16759d}{\allowbreak}\texttt{68f67ae7}{\allowbreak}\texttt{480ba686}{\allowbreak}\texttt{a50d2f74}{\allowbreak}\texttt{5738bd0e}{\allowbreak}\texttt{b904cddd}{\allowbreak}\texttt{8b6372db}), the RFC 3161-timestamped Amendment 1 package (\texttt{preregistration/\allowbreak amendment1/}, bundle SHA-256 \texttt{0a902e86}{\allowbreak}\texttt{bcc2166d}{\allowbreak}\texttt{0764226a}{\allowbreak}\texttt{321886e8}{\allowbreak}\texttt{94141e0e}{\allowbreak}\texttt{3c688b59}{\allowbreak}\texttt{18765d07}{\allowbreak}\texttt{8cc45af0}), deterministic figure/report scripts (\texttt{scripts/\allowbreak make\_figures.py}, \texttt{scripts/\allowbreak build\_report.py}), and verification suites (\texttt{scripts/\allowbreak check\_release.py}, \texttt{tests/}) are publicly available under the MIT License at \url{https://github.com/Mu0531/RootCellAI} (release tag \texttt{v2.0.0}; prior \texttt{original-release} tag preserved). The version 1 preprint (\textit{Cross-Study Calibration and Cell-Type-Specific Reliability of Plant Single-Cell Annotation}) is available on Research Square (\url{https://doi.org/10.21203/rs.3.rs-12240588/v1}) and archived on Zenodo (\url{https://doi.org/10.5281/zenodo.25632035}); the \texttt{v2.0.0} archive is submitted concurrently to Zenodo.
+
+\textbf{Funding.} This research received no external funding.
+
+\textbf{Competing interests.} The author declares no competing interests.
 \clearpage
 \phantomsection\addcontentsline{toc}{section}{References}
 \begin{thebibliography}{99}\small\setlength{\itemsep}{1.8pt}
@@ -199,10 +250,10 @@ Raw/harmonized expression matrices and cell-level labels remain governed by orig
 \bibitem{Wendrich2020} Wendrich, J. R., Yang, B., Vandamme, N., Verstaen, K., Smet, W., Van de Velde, C., et al. (2020). Vascular transcription factors guide plant epidermal responses to limiting phosphate conditions. Science, 370(6518), eaay4970. DOI: 10.1126/science.aay4970 (SRP235541 / GSE141730).
 \bibitem{Graeff2021} Graeff, M., Rana, S., Wendrich, J. R., Dorier, J., Eekhout, T., Aliaga Fandino, A. C., et al. (2021). A single-cell morpho-transcriptomic map of brassinosteroid action in the Arabidopsis root. Molecular Plant, 14(12), 1985--1999. DOI: 10.1016/j.molp.2021.07.021 (SRP330542 / GSE181178; excluded perturbation-only cohort).
 \bibitem{He2024} He, Z., Luo, Y., Zhou, X., Zhu, T., Lan, Y., \& Chen, D. (2024). scPlantDB: a comprehensive database for exploring cell types and markers of plant cell atlases. Nucleic Acids Research, 52(D1), D1629--D1638. DOI: 10.1093/nar/gkad706.
-\bibitem{ICLR2026PlantFM} On the Robustness of scRNA-seq Foundation Models for Plants Under Cross-Domain Experimental Shift (2026). International Conference on Learning Representations (ICLR 2026). URL: https://iclr.cc/virtual/2026/10017745.
+\bibitem{FernandezBurda2026} Fernandez Burda, M., Bonazzola, R., Stegmayer, G., Ferrante, E., \& Milone, D. H. (2026). On the Robustness of scRNA-seq Foundation Models for Plants Under Cross-Domain Experimental Shift. ICLR 2026 Workshop on Learning Meaningful Representations of Life (LMRL). URL: https://iclr.cc/virtual/2026/10017745.
 \bibitem{Lu2026} Lu, C., Immadi, M. S., Chan, Y. O., Dhakal, S., Xu, D., Libault, M., \& Joshi, T. (2026). scPlantAnnotate: an accurate and robust transformer-based model for plant cell type annotation. Journal of Advanced Research, 88, 719--730. DOI: 10.1016/j.jare.2026.01.035.
-\bibitem{Eekhout2026} Eekhout, T., et al. (2026). Benchmarking sample preparation methods for plant single-cell transcriptomics. Plant Physiology, kiag113. DOI: 10.1093/plphys/kiag113.
-\bibitem{Corbetta2024} Corbetta, D., et al. (2024). Conformal prediction for cell-type annotation and out-of-distribution detection in single-cell transcriptomics (scConform). Bioinformatics, 40(Supplement\_2), i158--i166.
+\bibitem{Eekhout2026} Eekhout, T., De Veirman, L., De Block, J., Persyn, F., Goossens, V., Audenaert, D., Van Isterdael, G., De Rybel, B., \& Grones, C. (2026). Benchmarking plant single cell RNA-sequencing sample processing strategies. The EMBO Journal, 45(12), 4337--4359. DOI: 10.1038/s44318-026-00800-5.
+\bibitem{Corbetta2026} Corbetta, D., Finos, L., Geistlinger, L., \& Risso, D. (2026). Conformal inference for cell-type annotation with graph-structured constraints. Journal of the Royal Statistical Society Series C: Applied Statistics, qlag037. DOI: 10.1093/jrsssc/qlag037 (scConform; arXiv:2410.23786).
 \bibitem{LopezDeCastro2025} Lopez-De-Castro, M., Garcia-Galindo, A., Gonzalez-Gomariz, J., \& Armananzas, R. (2025). Conformal inference for reliable single cell RNA-seq annotation. Bioinformatics, 41(10), btaf521. DOI: 10.1093/bioinformatics/btaf521.
 \bibitem{Khatri2022} Khatri, R., \& Bonn, S. (2022). Uncertainty estimation for single-cell label transfer. Proceedings of the Eleventh Symposium on Conformal and Probabilistic Prediction with Applications (COPA), PMLR, 179, 109--128.
 \bibitem{Abdelaal2019} Abdelaal, T., Michielsen, L., Cats, D., Hoogduin, D., Mei, H., Reinders, M. J. T., \& Mahfouz, A. (2019). A comparison of automatic cell identification methods for single-cell RNA sequencing data. Genome Biology, 20(1), 194. DOI: 10.1186/s13059-019-1795-z.
@@ -210,8 +261,8 @@ Raw/harmonized expression matrices and cell-level labels remain governed by orig
 \bibitem{Yu2022} Yu, Y., Bates, S., Ma, Y., \& Jordan, M. I. (2022). Robust calibration with multi-domain temperature scaling. Advances in Neural Information Processing Systems (NeurIPS), 35, arXiv:2206.02757.
 \bibitem{Jones2021} Jones, E., Sagawa, S., Koh, P. W., Kumar, A., \& Liang, P. (2021). Selective classification can magnify disparities across groups. International Conference on Learning Representations (ICLR 2021), arXiv:2010.14134.
 \bibitem{Rabanser2025} Rabanser, S., \& Papernot, N. (2025). What does it take to build a performant selective classifier? Advances in Neural Information Processing Systems (NeurIPS 2025), arXiv:2510.20242.
-\bibitem{LopezAnido2021} Lopez-Anido, C. B., Vaten, A., Smoot, N. K., Sharma, N., Guo, V., Gong, Y., et al. (2021). Single-cell resolution of lineage trajectories in the Arabidopsis stomatal lineage and developing leaf. Developmental Cell, 56(7), 1043--1055.e4. DOI: 10.1016/j.devcel.2021.03.014 (GSE167135 / SRP307271).
-\bibitem{Li2016} Li, S., Yamada, M., Han, X., Ohler, U., \& Benfey, P. N. (2016). High-resolution expression map of the Arabidopsis root reveals alternative splicing and lincRNA regulation. Developmental Cell, 39(4), 508--522. DOI: 10.1016/j.devcel.2016.10.012 (PRJNA323955 / GSE89340).
+\bibitem{LopezAnido2021} Lopez-Anido, C. B., Vaten, A., Smoot, N. K., Sharma, N., Guo, V., Gong, Y., et al. (2021). Single-cell resolution of lineage trajectories in the Arabidopsis stomatal lineage and developing leaf. Developmental Cell, 56(7), 1043--1055.e4. DOI: 10.1016/j.devcel.2021.03.014 (GSE167135 / SRP307169).
+\bibitem{Li2016} Li, S., Yamada, M., Han, X., Ohler, U., \& Benfey, P. N. (2016). High-resolution expression map of the Arabidopsis root reveals alternative splicing and lincRNA regulation. Developmental Cell, 39(4), 508--522. DOI: 10.1016/j.devcel.2016.10.012 (PRJNA323955).
 \bibitem{Gifford2008} Gifford, M. L., Dean, A., Gutierrez, R. A., Coruzzi, G. M., \& Birnbaum, K. D. (2008). Cell-specific nitrogen responses mediate developmental plasticity. Proceedings of the National Academy of Sciences, 105(2), 803--808. DOI: 10.1073/pnas.0709559105 (GSE7631).
 \bibitem{Shahan2022} Shahan, R., Hsu, C.-W., Nolan, T. M., Cole, B. J., Taylor, I. W., Greenstreet, L., et al. (2022). A single-cell Arabidopsis root atlas reveals developmental trajectories in wild-type and cell identity mutants. Developmental Cell, 57(4), 543--560.e9. DOI: 10.1016/j.devcel.2022.01.008 (SRP267870 / GSE152766).
 \bibitem{JeanBaptiste2019} Jean-Baptiste, K., McFaline-Figueroa, J. L., Alexandre, C. M., Dorrity, M. W., Saunders, L., Bubb, K. L., et al. (2019). Dynamics of gene expression in single root cells of Arabidopsis thaliana. The Plant Cell, 31(5), 993--1011. DOI: 10.1105/tpc.18.00785 (SRP166333 / GSE121619).
@@ -230,153 +281,210 @@ Raw/harmonized expression matrices and cell-level labels remain governed by orig
 \renewcommand{\thefigure}{S\arabic{figure}}\setcounter{figure}{0}
 \section{Supplementary Figures and Tables}
 \begin{figure}[!htbp]\centering
-\includegraphics[width=0.90\textwidth]{../figures/figS1_lgbm_confusion.pdf}
-\caption{\textbf{LightGBM four-study LODO row-normalized confusion matrices ($\%$, \texttt{v1.2.1} GPU provenance).} Companion to Figure~\ref{fig:fig3}a.}\label{fig:figs1}\end{figure}
+\includegraphics[width=0.88\textwidth]{../figures/figS1_lgbm_confusion.pdf}
+\caption{\textbf{LightGBM four-study LODO row-normalized confusion matrices (\%).} Companion to Figure~\ref{fig:fig3}a.}\label{fig:figs1}\end{figure}
 \begin{figure}[!htbp]\centering
-\includegraphics[width=0.62\textwidth]{../figures/figS2_suberin_subgroup.pdf}
-\caption{\textbf{Descriptive 6-locus suberin-panel Endodermis counts ($\geq 2$ of $6$ loci detected).} Only $1/4$ studies reached the $50$-cell per-study support floor; reported descriptively without causal protoplasting inference.}\label{fig:figs2}\end{figure}
-\begin{table}[!htbp]\centering\scriptsize\setlength{\tabcolsep}{3.2pt}
-\caption{Closed-set Random vs.\ LODO classification metrics (\texttt{results/gate2/classification/study.csv}, \textbf{provenance: \texttt{v1.2.1} GPU weights}).}\label{tab:s1}
+\includegraphics[width=0.60\textwidth]{../figures/figS2_suberin_subgroup.pdf}
+\caption{\textbf{Descriptive 6-locus suberin-panel Endodermis counts ($\geq 2$ of 6 loci detected).} Only 1/4 studies reached the 50-cell floor; reported descriptively without causal protoplasting inference.}\label{fig:figs2}\end{figure}
+\begin{table}[!htbp]\centering\scriptsize\setlength{\tabcolsep}{2.6pt}
+\caption{Four-study closed-set Random vs.\ LODO classification metrics (AP columns report Endodermis Average Precision).}\label{tab:s1}
 \begin{tabular}{@{}llrrrrrrrrr@{}}\toprule
-Scope & Model & Rand F1 & LODO F1 & Drop & Rand BA & LODO BA & Rand MCC & LODO MCC & Rand AP & LODO AP \\\midrule
+Scope & Model & Rand F1 & LODO F1 & Drop & Rand BA & LODO BA & Rand MCC & LODO MCC & Rand Endo AP & LODO Endo AP \\\midrule
 SRP171040 & Centroid & 0.858 & 0.701 & +0.157 & 0.889 & 0.771 & 0.841 & 0.718 & NA & NA \\
 SRP171040 & LogReg & 0.948 & 0.726 & +0.222 & 0.951 & 0.800 & 0.940 & 0.757 & 0.996 & 0.983 \\
 SRP171040 & LightGBM & 0.974 & 0.734 & +0.240 & 0.973 & 0.812 & 0.969 & 0.784 & 0.999 & 0.983 \\
-SRP171040 & MLP P0 & 0.961 & 0.711 & +0.250 & 0.963 & 0.792 & 0.953 & 0.748 & 0.998 & 0.975 \\
-SRP171040 & MLP (seed 20261223) & 0.963 & 0.704 & +0.259 & 0.964 & 0.788 & 0.956 & 0.747 & 0.997 & 0.968 \\
-SRP171040 & MLP (seed 20261224) & 0.962 & 0.702 & +0.260 & 0.963 & 0.786 & 0.955 & 0.745 & 0.996 & 0.963 \\
+SRP171040 & 1-seed MLP (22) & 0.961 & 0.711 & +0.250 & 0.963 & 0.792 & 0.953 & 0.748 & 0.998 & 0.975 \\
+SRP171040 & 1-seed MLP (23) & 0.963 & 0.704 & +0.259 & 0.964 & 0.788 & 0.956 & 0.747 & 0.997 & 0.968 \\
+SRP171040 & 1-seed MLP (24) & 0.962 & 0.702 & +0.260 & 0.963 & 0.786 & 0.955 & 0.745 & 0.996 & 0.963 \\
 SRP171040 & MLP ensemble & 0.965 & 0.710 & +0.254 & 0.965 & 0.792 & 0.958 & 0.752 & 0.998 & 0.975 \\
 SRP173393 & Centroid & 0.742 & 0.657 & +0.085 & 0.793 & 0.729 & 0.706 & 0.602 & NA & NA \\
 SRP173393 & LogReg & 0.886 & 0.690 & +0.196 & 0.889 & 0.733 & 0.893 & 0.692 & 0.944 & 0.850 \\
 SRP173393 & LightGBM & 0.930 & 0.696 & +0.235 & 0.921 & 0.744 & 0.939 & 0.722 & 0.974 & 0.898 \\
-SRP173393 & MLP P0 & 0.914 & 0.710 & +0.204 & 0.914 & 0.756 & 0.916 & 0.713 & 0.964 & 0.881 \\
-SRP173393 & MLP (seed 20261223) & 0.912 & 0.713 & +0.199 & 0.907 & 0.761 & 0.917 & 0.714 & 0.962 & 0.860 \\
-SRP173393 & MLP (seed 20261224) & 0.914 & 0.724 & +0.190 & 0.916 & 0.770 & 0.915 & 0.722 & 0.962 & 0.867 \\
+SRP173393 & 1-seed MLP (22) & 0.914 & 0.710 & +0.204 & 0.914 & 0.756 & 0.916 & 0.713 & 0.964 & 0.881 \\
+SRP173393 & 1-seed MLP (23) & 0.912 & 0.713 & +0.199 & 0.907 & 0.761 & 0.917 & 0.714 & 0.962 & 0.860 \\
+SRP173393 & 1-seed MLP (24) & 0.914 & 0.724 & +0.190 & 0.916 & 0.770 & 0.915 & 0.722 & 0.962 & 0.867 \\
 SRP173393 & MLP ensemble & 0.922 & 0.720 & +0.202 & 0.919 & 0.766 & 0.925 & 0.723 & 0.968 & 0.880 \\
 SRP182008 & Centroid & 0.866 & 0.793 & +0.073 & 0.882 & 0.826 & 0.862 & 0.783 & NA & NA \\
 SRP182008 & LogReg & 0.888 & 0.734 & +0.154 & 0.890 & 0.747 & 0.881 & 0.729 & 0.970 & 0.840 \\
 SRP182008 & LightGBM & 0.943 & 0.768 & +0.176 & 0.940 & 0.767 & 0.938 & 0.762 & 0.990 & 0.934 \\
-SRP182008 & MLP P0 & 0.916 & 0.737 & +0.179 & 0.914 & 0.748 & 0.909 & 0.735 & 0.975 & 0.874 \\
-SRP182008 & MLP (seed 20261223) & 0.915 & 0.724 & +0.191 & 0.914 & 0.732 & 0.908 & 0.722 & 0.974 & 0.855 \\
-SRP182008 & MLP (seed 20261224) & 0.915 & 0.726 & +0.189 & 0.914 & 0.737 & 0.907 & 0.730 & 0.974 & 0.839 \\
+SRP182008 & 1-seed MLP (22) & 0.916 & 0.737 & +0.179 & 0.914 & 0.748 & 0.909 & 0.735 & 0.975 & 0.874 \\
+SRP182008 & 1-seed MLP (23) & 0.915 & 0.724 & +0.191 & 0.914 & 0.732 & 0.908 & 0.722 & 0.974 & 0.855 \\
+SRP182008 & 1-seed MLP (24) & 0.915 & 0.726 & +0.189 & 0.914 & 0.737 & 0.907 & 0.730 & 0.974 & 0.839 \\
 SRP182008 & MLP ensemble & 0.922 & 0.733 & +0.188 & 0.920 & 0.742 & 0.916 & 0.735 & 0.978 & 0.875 \\
 SRP235541 & Centroid & 0.867 & 0.762 & +0.105 & 0.856 & 0.758 & 0.873 & 0.788 & NA & NA \\
 SRP235541 & LogReg & 0.958 & 0.861 & +0.097 & 0.957 & 0.844 & 0.955 & 0.855 & 0.991 & 0.926 \\
 SRP235541 & LightGBM & 0.972 & 0.857 & +0.115 & 0.971 & 0.834 & 0.970 & 0.845 & 0.996 & 0.946 \\
-SRP235541 & MLP P0 & 0.968 & 0.860 & +0.108 & 0.966 & 0.841 & 0.966 & 0.853 & 0.995 & 0.905 \\
-SRP235541 & MLP (seed 20261223) & 0.966 & 0.873 & +0.093 & 0.965 & 0.856 & 0.964 & 0.867 & 0.995 & 0.927 \\
-SRP235541 & MLP (seed 20261224) & 0.967 & 0.882 & +0.085 & 0.965 & 0.868 & 0.965 & 0.877 & 0.994 & 0.930 \\
+SRP235541 & 1-seed MLP (22) & 0.968 & 0.860 & +0.108 & 0.966 & 0.841 & 0.966 & 0.853 & 0.995 & 0.905 \\
+SRP235541 & 1-seed MLP (23) & 0.966 & 0.873 & +0.093 & 0.965 & 0.856 & 0.964 & 0.867 & 0.995 & 0.927 \\
+SRP235541 & 1-seed MLP (24) & 0.967 & 0.882 & +0.085 & 0.965 & 0.868 & 0.965 & 0.877 & 0.994 & 0.930 \\
 SRP235541 & MLP ensemble & 0.970 & 0.878 & +0.092 & 0.968 & 0.861 & 0.968 & 0.871 & 0.995 & 0.931 \\
-equal\_mean & Centroid & 0.833 & 0.728 & +0.105 & 0.855 & 0.771 & 0.820 & 0.723 & NA & NA \\
-equal\_mean & LogReg & 0.920 & 0.753 & +0.167 & 0.922 & 0.781 & 0.917 & 0.758 & 0.975 & 0.900 \\
-equal\_mean & LightGBM & 0.955 & 0.764 & +0.191 & 0.951 & 0.789 & 0.954 & 0.778 & 0.990 & 0.940 \\
-equal\_mean & MLP P0 & 0.940 & 0.755 & +0.185 & 0.939 & 0.784 & 0.936 & 0.762 & 0.983 & 0.909 \\
-equal\_mean & MLP (seed 20261223) & 0.939 & 0.754 & +0.186 & 0.937 & 0.784 & 0.936 & 0.763 & 0.982 & 0.903 \\
-equal\_mean & MLP (seed 20261224) & 0.939 & 0.759 & +0.181 & 0.939 & 0.790 & 0.936 & 0.768 & 0.982 & 0.900 \\
-equal\_mean & MLP ensemble & 0.944 & 0.760 & +0.184 & 0.943 & 0.791 & 0.942 & 0.770 & 0.985 & 0.916 \\
-pooled & Centroid & 0.846 & 0.735 & +0.111 & 0.858 & 0.740 & 0.835 & 0.721 & NA & NA \\
-pooled & LogReg & 0.934 & 0.759 & +0.174 & 0.934 & 0.764 & 0.927 & 0.762 & 0.988 & 0.908 \\
-pooled & LightGBM & 0.964 & 0.772 & +0.192 & 0.962 & 0.769 & 0.960 & 0.781 & 0.995 & 0.929 \\
-pooled & MLP P0 & 0.950 & 0.756 & +0.193 & 0.949 & 0.761 & 0.944 & 0.762 & 0.992 & 0.899 \\
-pooled & MLP (seed 20261223) & 0.950 & 0.756 & +0.194 & 0.949 & 0.762 & 0.945 & 0.763 & 0.992 & 0.901 \\
-pooled & MLP (seed 20261224) & 0.950 & 0.758 & +0.192 & 0.949 & 0.765 & 0.944 & 0.767 & 0.991 & 0.901 \\
-pooled & MLP ensemble & 0.954 & 0.762 & +0.192 & 0.952 & 0.767 & 0.949 & 0.770 & 0.993 & 0.909 \\
+4-study mean & Centroid & 0.833 & 0.728 & +0.105 & 0.855 & 0.771 & 0.820 & 0.723 & NA & NA \\
+4-study mean & LogReg & 0.920 & 0.753 & +0.167 & 0.922 & 0.781 & 0.917 & 0.758 & 0.975 & 0.900 \\
+4-study mean & LightGBM & 0.955 & 0.764 & +0.191 & 0.951 & 0.789 & 0.954 & 0.778 & 0.990 & 0.940 \\
+4-study mean & 1-seed MLP (22) & 0.940 & 0.755 & +0.185 & 0.939 & 0.784 & 0.936 & 0.762 & 0.983 & 0.909 \\
+4-study mean & 1-seed MLP (23) & 0.939 & 0.754 & +0.186 & 0.937 & 0.784 & 0.936 & 0.763 & 0.982 & 0.903 \\
+4-study mean & 1-seed MLP (24) & 0.939 & 0.759 & +0.181 & 0.939 & 0.790 & 0.936 & 0.768 & 0.982 & 0.900 \\
+4-study mean & MLP ensemble & 0.944 & 0.760 & +0.184 & 0.943 & 0.791 & 0.942 & 0.770 & 0.985 & 0.916 \\
+Pooled & Centroid & 0.846 & 0.735 & +0.111 & 0.858 & 0.740 & 0.835 & 0.721 & NA & NA \\
+Pooled & LogReg & 0.934 & 0.759 & +0.174 & 0.934 & 0.764 & 0.927 & 0.762 & 0.988 & 0.908 \\
+Pooled & LightGBM & 0.964 & 0.772 & +0.192 & 0.962 & 0.769 & 0.960 & 0.781 & 0.995 & 0.929 \\
+Pooled & 1-seed MLP (22) & 0.950 & 0.756 & +0.193 & 0.949 & 0.761 & 0.944 & 0.762 & 0.992 & 0.899 \\
+Pooled & 1-seed MLP (23) & 0.950 & 0.756 & +0.194 & 0.949 & 0.762 & 0.945 & 0.763 & 0.992 & 0.901 \\
+Pooled & 1-seed MLP (24) & 0.950 & 0.758 & +0.192 & 0.949 & 0.765 & 0.944 & 0.767 & 0.991 & 0.901 \\
+Pooled & MLP ensemble & 0.954 & 0.762 & +0.192 & 0.952 & 0.767 & 0.949 & 0.770 & 0.993 & 0.909 \\
 \bottomrule\end{tabular}\end{table}
-\begin{table}[!htbp]\centering\scriptsize\setlength{\tabcolsep}{2.8pt}
-\caption{Four-study equal-weight calibration and $90\%$-target threshold-transfer metrics across $U$, $A$, and $B$ (\texttt{results/gate3/summary.csv}, \textbf{provenance: \texttt{v1.2.1} GPU weights}).}\label{tab:s2}
+\begin{table}[!htbp]\centering\scriptsize\setlength{\tabcolsep}{2.4pt}
+\caption{Four-study equal-weight calibration and 90\%-target threshold transfer across uncalibrated, in-domain, and held-out-study scaling.}\label{tab:s2}
 \begin{tabular}{@{}llrrrrrrrrrrrr@{}}\toprule
-Model & St & $T$ & $\tau$ & NLL & Brier & ECE & AURC & $c$ & $|c-.9|$ & Risk & $C_{\mathrm{endo}}$ & Gap & $R_{\mathrm{endo}}$ \\\midrule
-LogReg & U & 1.00 & 0.95 & 2.17 & 0.35 & 0.168 & 0.067 & 0.909 & 1.9 & 0.153 & 0.910 & +0.11 & 0.759 \\
-LogReg & A & 3.02 & 0.81 & 0.84 & 0.31 & 0.122 & 0.066 & 0.856 & 4.6 & 0.134 & 0.849 & -0.70 & 0.733 \\
-LogReg & B & 6.81 & 0.47 & 0.57 & 0.28 & 0.049 & 0.069 & 0.931 & 3.1 & 0.160 & 0.909 & -2.2 & 0.759 \\
-LightGBM & U & 1.00 & 0.81 & 0.74 & 0.29 & 0.113 & 0.054 & 0.871 & 3.5 & 0.121 & 0.824 & -4.7 & 0.730 \\
-LightGBM & A & 1.24 & 0.92 & 0.64 & 0.28 & 0.095 & 0.055 & 0.744 & 15.6 & 0.084 & 0.705 & -3.9 & 0.667 \\
-LightGBM & B & 2.48 & 0.53 & 0.55 & 0.26 & 0.076 & 0.056 & 0.866 & 3.4 & 0.119 & 0.799 & -6.7 & 0.727 \\
-MLP P0 & U & 1.00 & 0.97 & 1.66 & 0.35 & 0.166 & 0.094 & 0.897 & 2.2 & 0.146 & 0.885 & -1.2 & 0.755 \\
-MLP P0 & A & 2.28 & 0.92 & 0.79 & 0.32 & 0.130 & 0.101 & 0.823 & 7.7 & 0.120 & 0.804 & -1.8 & 0.723 \\
-MLP P0 & B & 3.68 & 0.60 & 0.63 & 0.29 & 0.075 & 0.105 & 0.912 & 2.4 & 0.151 & 0.891 & -2.1 & 0.759 \\
-MLP ensemble & U & 1.00 & 0.85 & 1.39 & 0.31 & 0.137 & 0.064 & 0.888 & 2.4 & 0.136 & 0.864 & -2.4 & 0.748 \\
-MLP ensemble & A & 2.02 & 0.89 & 0.76 & 0.29 & 0.105 & 0.064 & 0.806 & 9.4 & 0.110 & 0.782 & -2.4 & 0.707 \\
-MLP ensemble & B & 3.51 & 0.51 & 0.60 & 0.28 & 0.061 & 0.064 & 0.906 & 2.8 & 0.142 & 0.873 & -3.3 & 0.754 \\
-\bottomrule\end{tabular}\end{table}
-\begin{table}[!htbp]\centering\scriptsize\setlength{\tabcolsep}{3.4pt}
-\caption{Complete $2\times 2$ (\texttt{MLP 128D} vs.\ \texttt{PCA50} $\times$ \texttt{Raw} vs.\ \texttt{L2}) kNN and dual-gate ablation (\texttt{results/v2/ood\_distance\_grid\_means.csv}, \texttt{v2} CPU provenance).}\label{tab:s3}
-\begin{tabular}{@{}lllrrrrrr@{}}\toprule
-Model & View & Budget & AUROC & Match Rej\% & Match $\Delta$ (pp) & Dep Cov\% & Dep Rej\% & Dep $\Delta$ (pp) \\\midrule
-mlp11 & \texttt{mlp\_l2} & 0+10 (kNN) & 0.749 & 38.09 & +7.43 & 91.67 & 32.07 & +5.98 \\
-mlp11 & \texttt{mlp\_raw} & 0+10 (kNN) & 0.757 & 38.64 & +7.99 & 91.52 & 33.05 & +6.95 \\
-mlp11 & \texttt{pca\_l2} & 0+10 (kNN) & 0.698 & 30.76 & +0.10 & 93.22 & 12.64 & -13.46 \\
-mlp11 & \texttt{pca\_raw} & 0+10 (kNN) & 0.612 & 21.41 & -9.25 & 94.40 & 14.04 & -12.06 \\
-mlp11 & \texttt{mlp\_l2} & 5+5 gate & 0.734 & 31.72 & +1.07 & 91.32 & 27.08 & +0.99 \\
-mlp11 & \texttt{mlp\_raw} & 5+5 gate & 0.744 & 32.17 & +1.51 & 91.25 & 27.51 & +1.41 \\
-mlp11 & \texttt{pca\_l2} & 5+5 gate & 0.710 & 29.72 & -0.93 & 92.09 & 20.24 & -5.85 \\
-mlp11 & \texttt{pca\_raw} & 5+5 gate & 0.669 & 27.69 & -2.97 & 93.62 & 19.88 & -6.21 \\
-mlp11 & \texttt{mlp\_l2} & 8+2 gate & 0.740 & 33.50 & +2.84 & 91.05 & 29.61 & +3.51 \\
-mlp11 & \texttt{mlp\_raw} & 8+2 gate & 0.749 & 34.52 & +3.87 & 91.01 & 30.65 & +4.56 \\
-mlp11 & \texttt{pca\_l2} & 8+2 gate & 0.706 & 30.33 & -0.33 & 92.91 & 16.15 & -9.95 \\
-mlp11 & \texttt{pca\_raw} & 8+2 gate & 0.656 & 25.22 & -5.44 & 94.38 & 16.45 & -9.65 \\
-mlp16 & \texttt{mlp\_l2} & 0+10 (kNN) & 0.752 & 35.81 & +4.59 & 90.26 & 33.69 & +6.71 \\
-mlp16 & \texttt{mlp\_raw} & 0+10 (kNN) & 0.757 & 36.48 & +5.27 & 90.27 & 34.08 & +7.10 \\
-mlp16 & \texttt{pca\_l2} & 0+10 (kNN) & 0.698 & 30.76 & -0.45 & 93.22 & 12.64 & -14.35 \\
-mlp16 & \texttt{pca\_raw} & 0+10 (kNN) & 0.612 & 21.41 & -9.81 & 94.40 & 14.04 & -12.95 \\
-mlp16 & \texttt{mlp\_l2} & 5+5 gate & 0.741 & 31.68 & +0.46 & 90.71 & 27.74 & +0.75 \\
-mlp16 & \texttt{mlp\_raw} & 5+5 gate & 0.742 & 31.93 & +0.71 & 90.68 & 28.05 & +1.06 \\
-mlp16 & \texttt{pca\_l2} & 5+5 gate & 0.708 & 29.54 & -1.68 & 91.51 & 21.25 & -5.74 \\
-mlp16 & \texttt{pca\_raw} & 5+5 gate & 0.665 & 27.08 & -4.14 & 92.96 & 21.12 & -5.86 \\
-mlp16 & \texttt{mlp\_l2} & 8+2 gate & 0.743 & 32.80 & +1.58 & 90.32 & 30.16 & +3.17 \\
-mlp16 & \texttt{mlp\_raw} & 8+2 gate & 0.746 & 33.14 & +1.92 & 90.25 & 30.74 & +3.76 \\
-mlp16 & \texttt{pca\_l2} & 8+2 gate & 0.705 & 30.23 & -0.98 & 92.55 & 17.18 & -9.80 \\
-mlp16 & \texttt{pca\_raw} & 8+2 gate & 0.650 & 24.64 & -6.58 & 94.08 & 17.19 & -9.79 \\
+Model & State & $T$ & $\tau$ & NLL & Brier & ECE & AURC & $c$ & $|c-.9|$ & Risk & $C_{\mathrm{endo}}$ & Gap & $R_{\mathrm{endo}}$ \\\midrule
+LogReg & Uncal. & 1.00 & 0.95 & 2.17 & 0.35 & 0.168 & 0.067 & 0.909 & 1.9 & 0.153 & 0.910 & +0.11 & 0.759 \\
+LogReg & In-dom. & 3.02 & 0.81 & 0.84 & 0.31 & 0.122 & 0.066 & 0.856 & 4.6 & 0.134 & 0.849 & $-$0.70 & 0.733 \\
+LogReg & Held-out & 6.81 & 0.47 & 0.57 & 0.28 & 0.049 & 0.069 & 0.931 & 3.1 & 0.160 & 0.909 & $-$2.2 & 0.759 \\
+LightGBM & Uncal. & 1.00 & 0.81 & 0.74 & 0.29 & 0.113 & 0.054 & 0.871 & 3.5 & 0.121 & 0.824 & $-$4.7 & 0.730 \\
+LightGBM & In-dom. & 1.24 & 0.92 & 0.64 & 0.28 & 0.095 & 0.055 & 0.744 & 15.6 & 0.084 & 0.705 & $-$3.9 & 0.667 \\
+LightGBM & Held-out & 2.48 & 0.53 & 0.55 & 0.26 & 0.076 & 0.056 & 0.866 & 3.4 & 0.119 & 0.799 & $-$6.7 & 0.727 \\
+1-seed MLP (22) & Uncal. & 1.00 & 0.97 & 1.66 & 0.35 & 0.166 & 0.094 & 0.897 & 2.2 & 0.146 & 0.885 & $-$1.2 & 0.755 \\
+1-seed MLP (22) & In-dom. & 2.28 & 0.92 & 0.79 & 0.32 & 0.130 & 0.101 & 0.823 & 7.7 & 0.120 & 0.804 & $-$1.8 & 0.723 \\
+1-seed MLP (22) & Held-out & 3.68 & 0.60 & 0.63 & 0.29 & 0.075 & 0.105 & 0.912 & 2.4 & 0.151 & 0.891 & $-$2.1 & 0.759 \\
+MLP ensemble & Uncal. & 1.00 & 0.85 & 1.39 & 0.31 & 0.137 & 0.064 & 0.888 & 2.4 & 0.136 & 0.864 & $-$2.4 & 0.748 \\
+MLP ensemble & In-dom. & 2.02 & 0.89 & 0.76 & 0.29 & 0.105 & 0.064 & 0.806 & 9.4 & 0.110 & 0.782 & $-$2.4 & 0.707 \\
+MLP ensemble & Held-out & 3.51 & 0.51 & 0.60 & 0.28 & 0.061 & 0.064 & 0.906 & 2.8 & 0.142 & 0.873 & $-$3.3 & 0.754 \\
 \bottomrule\end{tabular}\end{table}
 \begin{table}[!htbp]\centering\scriptsize\setlength{\tabcolsep}{3.0pt}
-\caption{Within-\texttt{GSE167135} library depth confounding across deep \texttt{ATML1p} and shallow \texttt{TMMp} replicates (Matched 90\% / Deployed $\%$ rejection).}\label{tab:s4}
+\caption{Complete $2\times 2$ (MLP 128D vs.\ PCA50 $\times$ Raw vs.\ L2) kNN and dual-gate ablation ($K=4$).}\label{tab:s3}
+\begin{tabular}{@{}lllrrrrrr@{}}\toprule
+Model & Representation & Budget & AUROC & Match\% & Match $\Delta$ & DepCov\% & DepRej\% & Dep $\Delta$ \\\midrule
+ResidualMLP & MLP 128D L2 & 0+10 (kNN) & 0.749 & 38.09 & +7.43 & 91.67 & 32.07 & +5.98 \\
+ResidualMLP & MLP 128D Raw & 0+10 (kNN) & 0.757 & 38.64 & +7.99 & 91.52 & 33.05 & +6.95 \\
+ResidualMLP & PCA50 L2 & 0+10 (kNN) & 0.698 & 30.76 & +0.10 & 93.22 & 12.64 & $-$13.46 \\
+ResidualMLP & PCA50 Raw & 0+10 (kNN) & 0.612 & 21.41 & $-$9.25 & 94.40 & 14.04 & $-$12.06 \\
+ResidualMLP & MLP 128D L2 & 5+5 gate & 0.734 & 31.72 & +1.07 & 91.32 & 27.08 & +0.99 \\
+ResidualMLP & MLP 128D Raw & 5+5 gate & 0.744 & 32.17 & +1.51 & 91.25 & 27.51 & +1.41 \\
+ResidualMLP & PCA50 L2 & 5+5 gate & 0.710 & 29.72 & $-$0.93 & 92.09 & 20.24 & $-$5.85 \\
+ResidualMLP & PCA50 Raw & 5+5 gate & 0.669 & 27.69 & $-$2.97 & 93.62 & 19.88 & $-$6.21 \\
+ResidualMLP & MLP 128D L2 & 8+2 gate & 0.740 & 33.50 & +2.84 & 91.05 & 29.61 & +3.51 \\
+ResidualMLP & MLP 128D Raw & 8+2 gate & 0.749 & 34.52 & +3.87 & 91.01 & 30.65 & +4.56 \\
+ResidualMLP & PCA50 L2 & 8+2 gate & 0.706 & 30.33 & $-$0.33 & 92.91 & 16.15 & $-$9.95 \\
+ResidualMLP & PCA50 Raw & 8+2 gate & 0.656 & 25.22 & $-$5.44 & 94.38 & 16.45 & $-$9.65 \\
+2-layer res. & MLP 128D L2 & 0+10 (kNN) & 0.752 & 35.81 & +4.59 & 90.26 & 33.69 & +6.71 \\
+2-layer res. & MLP 128D Raw & 0+10 (kNN) & 0.757 & 36.48 & +5.27 & 90.27 & 34.08 & +7.10 \\
+2-layer res. & PCA50 L2 & 0+10 (kNN) & 0.698 & 30.76 & $-$0.45 & 93.22 & 12.64 & $-$14.35 \\
+2-layer res. & PCA50 Raw & 0+10 (kNN) & 0.612 & 21.41 & $-$9.81 & 94.40 & 14.04 & $-$12.95 \\
+2-layer res. & MLP 128D L2 & 5+5 gate & 0.741 & 31.68 & +0.46 & 90.71 & 27.74 & +0.75 \\
+2-layer res. & MLP 128D Raw & 5+5 gate & 0.742 & 31.93 & +0.71 & 90.68 & 28.05 & +1.06 \\
+2-layer res. & PCA50 L2 & 5+5 gate & 0.708 & 29.54 & $-$1.68 & 91.51 & 21.25 & $-$5.74 \\
+2-layer res. & PCA50 Raw & 5+5 gate & 0.665 & 27.08 & $-$4.14 & 92.96 & 21.12 & $-$5.86 \\
+2-layer res. & MLP 128D L2 & 8+2 gate & 0.743 & 32.80 & +1.58 & 90.32 & 30.16 & +3.17 \\
+2-layer res. & MLP 128D Raw & 8+2 gate & 0.746 & 33.14 & +1.92 & 90.25 & 30.74 & +3.76 \\
+2-layer res. & PCA50 L2 & 8+2 gate & 0.705 & 30.23 & $-$0.98 & 92.55 & 17.18 & $-$9.80 \\
+2-layer res. & PCA50 Raw & 8+2 gate & 0.650 & 24.64 & $-$6.58 & 94.08 & 17.19 & $-$9.79 \\
+\bottomrule\end{tabular}\end{table}
+\begin{table}[!htbp]\centering\scriptsize\setlength{\tabcolsep}{2.8pt}
+\caption{Within-GSE167135 library depth confounding across deep ATML1p and shallow TMMp replicates (Matched 90\% / Deployed \%).}\label{tab:s4}
 \begin{tabular}{@{}llrrrrrrr@{}}\toprule
-Leaf Type & Library (Reporter) & $n$ & Med.\ UMI & Med.\ AGIs & Detected AGIs & MLP-11 MSP-B & LGBM MSP-B & LGBM max-logit \\\midrule
-Mesophyll & \texttt{SRX10136411} (ATML1p) & 1,783 & 2628 & 1063 & 14.1/10.3 & 27.2/23.1 & 56.2/55.8 & 88.8/88.7 \\
-Mesophyll & \texttt{SRX10136412} (TMMp\_rep1) & 46 & 475 & 378 & 87.1/84.1 & 38.6/32.9 & 73.2/76.7 & 94.4/93.9 \\
-Mesophyll & \texttt{SRX10136413} (TMMp\_rep2) & 63 & 446 & 346 & 96.2/97.6 & 38.6/31.5 & 71.5/76.7 & 92.8/92.0 \\
-Mesophyll & \texttt{SRX10136414} (TMMp\_rep3) & 46 & 406 & 330 & 92.4/90.3 & 40.5/33.2 & 68.6/73.8 & 92.1/91.1 \\
-Leaf guard cell & \texttt{SRX10136411} (ATML1p) & 1,357 & 5409 & 2029 & 3.7/2.9 & 49.8/42.5 & 87.7/89.3 & 94.7/94.6 \\
-Leaf guard cell & \texttt{SRX10136412} (TMMp\_rep1) & 701 & 510 & 380 & 92.9/92.7 & 48.2/40.5 & 79.3/80.5 & 93.0/91.7 \\
-Leaf guard cell & \texttt{SRX10136413} (TMMp\_rep2) & 615 & 474 & 362 & 95.7/96.4 & 47.9/40.7 & 78.7/80.0 & 93.1/91.6 \\
-Leaf guard cell & \texttt{SRX10136414} (TMMp\_rep3) & 738 & 473 & 361 & 95.1/95.6 & 48.2/41.3 & 78.4/79.5 & 93.2/92.0 \\
+Leaf Type & Library (Reporter) & $n$ & Med.\ UMI & Med.\ AGIs & Detected AGIs & MLP MSP & LGBM MSP & LGBM max-logit \\\midrule
+Mesophyll & SRX10136411 (ATML1p) & 1,783 & 2628 & 1063 & 14.1/10.3 & 27.2/23.1 & 56.2/55.8 & 88.8/88.7 \\
+Mesophyll & SRX10136412 (TMMp\_rep1) & 46 & 475 & 378 & 87.1/84.1 & 38.6/32.9 & 73.2/76.7 & 94.4/93.9 \\
+Mesophyll & SRX10136413 (TMMp\_rep2) & 63 & 446 & 346 & 96.2/97.6 & 38.6/31.5 & 71.5/76.7 & 92.8/92.0 \\
+Mesophyll & SRX10136414 (TMMp\_rep3) & 46 & 406 & 330 & 92.4/90.3 & 40.5/33.2 & 68.6/73.8 & 92.1/91.1 \\
+Leaf guard cell & SRX10136411 (ATML1p) & 1,357 & 5409 & 2029 & 3.7/2.9 & 49.8/42.5 & 87.7/89.3 & 94.7/94.6 \\
+Leaf guard cell & SRX10136412 (TMMp\_rep1) & 701 & 510 & 380 & 92.9/92.7 & 48.2/40.5 & 79.3/80.5 & 93.0/91.7 \\
+Leaf guard cell & SRX10136413 (TMMp\_rep2) & 615 & 474 & 362 & 95.7/96.4 & 47.9/40.7 & 78.7/80.0 & 93.1/91.6 \\
+Leaf guard cell & SRX10136414 (TMMp\_rep3) & 738 & 473 & 361 & 95.1/95.6 & 48.2/41.3 & 78.4/79.5 & 93.2/92.0 \\
 \bottomrule\end{tabular}\end{table}
-\begin{table}[!htbp]\centering\scriptsize\setlength{\tabcolsep}{3.6pt}
-\caption{Integrated Gradients numerical completeness convergence across zero-baseline and $487,900$ real-reference paths (\texttt{ig\_zero\_residuals.csv}, \texttt{ig\_real\_path\_residuals.csv}).}\label{tab:s5}
+\begin{table}[!htbp]\centering\scriptsize\setlength{\tabcolsep}{3.0pt}
+\caption{Integrated Gradients numerical completeness convergence across zero-baseline and 487,900 real-reference paths.}\label{tab:s5}
 \begin{tabular}{@{}llrrrrr@{}}\toprule
-Model & Baseline \& Quadrature Rule & Count & Protocol Median & Protocol P95 & Unfloored P95 & $\geq 5\%$ \\\midrule
-\texttt{mlp11} & Zero: \texttt{uniform64\_f32} & 4,879 & 1.55e-01 & 6.72e-01 & 6.79e-01 & 3,814 \\
-\texttt{mlp11} & Zero: \texttt{uniform64\_f64} & 4,879 & 1.55e-01 & 6.72e-01 & 6.79e-01 & 3,814 \\
-\texttt{mlp11} & Zero: \texttt{power4\_gl128} & 4,879 & 6.06e-15 & 1.78e-11 & 1.78e-11 & 0 \\
-\texttt{mlp11} & Zero: \texttt{power4\_gl256} & 4,879 & 3.57e-16 & 2.17e-15 & 2.20e-15 & 0 \\
-\texttt{mlp11} & Zero: \texttt{power4\_gl512} & 4,879 & 3.55e-16 & 2.13e-15 & 2.19e-15 & 0 \\
-\texttt{mlp11} & Zero: \texttt{power4\_gl256\_native\_endpoints} & 4,879 & 1.16e-07 & 3.81e-07 & 3.88e-07 & 0 \\
-\texttt{mlp11} & 50-real: \texttt{power4\_gl256} (path) & 243,950 & 2.24e-16 & 9.52e-16 & 9.95e-16 & 0 \\
-\texttt{mlp11} & 50-real: \texttt{power4\_gl256} (per\_cell\_mean) & 4,879 & 2.19e-16 & 7.75e-16 & 7.89e-16 & 0 \\
-\texttt{mlp16} & Zero: \texttt{uniform64\_f32} & 4,879 & 4.12e-01 & 9.16e-01 & 9.27e-01 & 4,129 \\
-\texttt{mlp16} & Zero: \texttt{uniform64\_f64} & 4,879 & 4.12e-01 & 9.16e-01 & 9.27e-01 & 4,129 \\
-\texttt{mlp16} & Zero: \texttt{power4\_gl128} & 4,879 & 3.68e-11 & 1.70e-08 & 1.75e-08 & 0 \\
-\texttt{mlp16} & Zero: \texttt{power4\_gl256} & 4,879 & 6.38e-16 & 1.89e-13 & 2.01e-13 & 0 \\
-\texttt{mlp16} & Zero: \texttt{power4\_gl512} & 4,879 & 2.72e-16 & 2.50e-15 & 2.72e-15 & 0 \\
-\texttt{mlp16} & Zero: \texttt{power4\_gl256\_native\_endpoints} & 4,879 & 1.08e-07 & 3.90e-07 & 4.23e-07 & 0 \\
-\texttt{mlp16} & 50-real: \texttt{power4\_gl256} (path) & 243,950 & 2.51e-16 & 1.04e-15 & 1.13e-15 & 0 \\
-\texttt{mlp16} & 50-real: \texttt{power4\_gl256} (per\_cell\_mean) & 4,879 & 2.37e-16 & 7.53e-16 & 8.01e-16 & 0 \\
+Model & Baseline \& Quadrature Rule & Count & Protocol Med. & Protocol P95 & Raw P95 & $\geq 5\%$ \\\midrule
+ResidualMLP & Zero: 64-pt uniform (float32) & 4,879 & 1.55e-01 & 6.72e-01 & 6.79e-01 & 3,814 \\
+ResidualMLP & Zero: 64-pt uniform (float64) & 4,879 & 1.55e-01 & 6.72e-01 & 6.79e-01 & 3,814 \\
+ResidualMLP & Zero: $\alpha = t^4$ GL-128 (float64) & 4,879 & 6.06e-15 & 1.78e-11 & 1.78e-11 & 0 \\
+ResidualMLP & Zero: $\alpha = t^4$ GL-256 (float64) & 4,879 & 3.57e-16 & 2.17e-15 & 2.20e-15 & 0 \\
+ResidualMLP & Zero: $\alpha = t^4$ GL-512 (float64) & 4,879 & 3.55e-16 & 2.13e-15 & 2.19e-15 & 0 \\
+ResidualMLP & Zero: $\alpha = t^4$ GL-256 (native float32) & 4,879 & 1.16e-07 & 3.81e-07 & 3.88e-07 & 0 \\
+ResidualMLP & 50-real: $\alpha = t^4$ GL-256 (per-path) & 243,950 & 2.24e-16 & 9.52e-16 & 9.95e-16 & 0 \\
+ResidualMLP & 50-real: $\alpha = t^4$ GL-256 (per-cell mean) & 4,879 & 2.19e-16 & 7.75e-16 & 7.89e-16 & 0 \\
+2-layer res. & Zero: 64-pt uniform (float32) & 4,879 & 4.12e-01 & 9.16e-01 & 9.27e-01 & 4,129 \\
+2-layer res. & Zero: 64-pt uniform (float64) & 4,879 & 4.12e-01 & 9.16e-01 & 9.27e-01 & 4,129 \\
+2-layer res. & Zero: $\alpha = t^4$ GL-128 (float64) & 4,879 & 3.68e-11 & 1.70e-08 & 1.75e-08 & 0 \\
+2-layer res. & Zero: $\alpha = t^4$ GL-256 (float64) & 4,879 & 6.38e-16 & 1.89e-13 & 2.01e-13 & 0 \\
+2-layer res. & Zero: $\alpha = t^4$ GL-512 (float64) & 4,879 & 2.72e-16 & 2.50e-15 & 2.72e-15 & 0 \\
+2-layer res. & Zero: $\alpha = t^4$ GL-256 (native float32) & 4,879 & 1.08e-07 & 3.90e-07 & 4.23e-07 & 0 \\
+2-layer res. & 50-real: $\alpha = t^4$ GL-256 (per-path) & 243,950 & 2.51e-16 & 1.04e-15 & 1.13e-15 & 0 \\
+2-layer res. & 50-real: $\alpha = t^4$ GL-256 (per-cell mean) & 4,879 & 2.37e-16 & 7.53e-16 & 8.01e-16 & 0 \\
 \bottomrule\end{tabular}\end{table}
-\begin{table}[!htbp]\centering\scriptsize\setlength{\tabcolsep}{1.9pt}
-\caption{Reconciled positive Top-50 Endodermis 6-AGI marker hypergeometric enrichment across $12$ BH-FDR tests (\texttt{enrichment\_table\_s4\_reconciled.csv}, updating historical \texttt{v1.2.1} Table~S4 from $6/12$ to $7/12$ at $q\leq 0.05$).}\label{tab:s6}
-\begin{tabular}{@{}lllcll@{}}\toprule
-Study & Model & $M/N$ & \texttt{v1.2.1} 64-pt & \texttt{v2} 256-pt Zero ($x$, AGIs, $q$) & \texttt{v2} 256-pt Real50 ($x$, AGIs, $q$) \\\midrule
-SRP171040 & LogReg & 4/2000 & 1/50 (0.13, N) & 1 (\texttt{AT1G16390}; 0.13, N) & 1 (\texttt{AT1G16390}; 0.12, N) \\
-SRP171040 & LGBM & 4/2000 & 2/50 (0.0071, Y) & 2 (\texttt{AT1G30750,AT5G57620}; 0.0061, Y) & 2 (\texttt{AT1G30750,AT5G57620}; 0.0061, Y) \\
-SRP171040 & MLP-11 & 4/2000 & 1/50 (0.13, N) & 2 (\texttt{AT1G16390,AT5G57620}; 0.0061, Y) & 2 (\texttt{AT1G16390,AT5G57620}; 0.0061, Y) \\
-SRP173393 & LogReg & 4/2000 & 2/50 (0.0071, Y) & 2 (\texttt{AT1G30750,AT4G16270}; 0.0061, Y) & 2 (\texttt{AT1G30750,AT4G16270}; 0.0061, Y) \\
-SRP173393 & LGBM & 4/2000 & 1/50 (0.13, N) & 1 (\texttt{AT1G30750}; 0.13, N) & 1 (\texttt{AT1G30750}; 0.12, N) \\
-SRP173393 & MLP-11 & 4/2000 & 3/50 (0.00023, Y) & 3 (\texttt{AT1G16390,AT4G16270,AT5G57620}; 0.00023, Y) & 3 (\texttt{AT1G16390,AT4G16270,AT5G57620}; 0.00023, Y) \\
-SRP182008 & LogReg & 5/2000 & 1/50 (0.13, N) & 1 (\texttt{AT3G54220}; 0.13, N) & 1 (\texttt{AT3G54220}; 0.12, N) \\
-SRP182008 & LGBM & 5/2000 & 1/50 (0.13, N) & 1 (\texttt{AT1G16390}; 0.13, N) & 1 (\texttt{AT1G16390}; 0.12, N) \\
-SRP182008 & MLP-11 & 5/2000 & 0/50 (1, N) & 0 (\texttt{None}; 1, N) & 1 (\texttt{AT5G57620}; 0.12, N) \\
-SRP235541 & LogReg & 4/2000 & 2/50 (0.0071, Y) & 2 (\texttt{AT1G16390,AT1G30750}; 0.0061, Y) & 2 (\texttt{AT1G16390,AT1G30750}; 0.0061, Y) \\
-SRP235541 & LGBM & 4/2000 & 3/50 (0.00023, Y) & 3 (\texttt{AT1G16390,AT1G30750,AT5G57620}; 0.00023, Y) & 3 (\texttt{AT1G16390,AT1G30750,AT5G57620}; 0.00023, Y) \\
-SRP235541 & MLP-11 & 4/2000 & 3/50 (0.00023, Y) & 3 (\texttt{AT1G16390,AT4G16270,AT5G57620}; 0.00023, Y) & 3 (\texttt{AT1G16390,AT4G16270,AT5G57620}; 0.00023, Y) \\
+\begin{table}[!htbp]\centering\scriptsize\setlength{\tabcolsep}{1.6pt}
+\caption{Reconciled positive Top-50 Endodermis 6-AGI marker hypergeometric enrichment across 12 BH-FDR tests (updating 6/12 to 7/12 at $q\leq 0.05$).}\label{tab:s6}
+\begin{tabular}{@{}lll>{\raggedright\arraybackslash}p{0.96in}>{\raggedright\arraybackslash}p{1.88in}>{\raggedright\arraybackslash}p{1.88in}@{}}\toprule
+Study & Model & $M/N$ & 64-pt & 256-pt Zero ($x$, AGIs, $q$) & 256-pt Real50 ($x$, AGIs, $q$) \\\midrule
+SRP171040 & LogReg & 4/2000 & 1/50 (0.13, N) & 1 (AT1G16390; 0.13, N) & 1 (AT1G16390; 0.12, N) \\
+SRP171040 & LGBM & 4/2000 & 2/50 (0.0071, Y) & 2 (AT1G30750, AT5G57620; 0.0061, Y) & 2 (AT1G30750, AT5G57620; 0.0061, Y) \\
+SRP171040 & ResMLP & 4/2000 & 1/50 (0.13, N) & 2 (AT1G16390, AT5G57620; 0.0061, Y) & 2 (AT1G16390, AT5G57620; 0.0061, Y) \\
+SRP173393 & LogReg & 4/2000 & 2/50 (0.0071, Y) & 2 (AT1G30750, AT4G16270; 0.0061, Y) & 2 (AT1G30750, AT4G16270; 0.0061, Y) \\
+SRP173393 & LGBM & 4/2000 & 1/50 (0.13, N) & 1 (AT1G30750; 0.13, N) & 1 (AT1G30750; 0.12, N) \\
+SRP173393 & ResMLP & 4/2000 & 3/50 (0.00023, Y) & 3 (AT1G16390, AT4G16270, AT5G57620; 0.00023, Y) & 3 (AT1G16390, AT4G16270, AT5G57620; 0.00023, Y) \\
+SRP182008 & LogReg & 5/2000 & 1/50 (0.13, N) & 1 (AT3G54220; 0.13, N) & 1 (AT3G54220; 0.12, N) \\
+SRP182008 & LGBM & 5/2000 & 1/50 (0.13, N) & 1 (AT1G16390; 0.13, N) & 1 (AT1G16390; 0.12, N) \\
+SRP182008 & ResMLP & 5/2000 & 0/50 (1, N) & 0 (None; 1, N) & 1 (AT5G57620; 0.12, N) \\
+SRP235541 & LogReg & 4/2000 & 2/50 (0.0071, Y) & 2 (AT1G16390, AT1G30750; 0.0061, Y) & 2 (AT1G16390, AT1G30750; 0.0061, Y) \\
+SRP235541 & LGBM & 4/2000 & 3/50 (0.00023, Y) & 3 (AT1G16390, AT1G30750, AT5G57620; 0.00023, Y) & 3 (AT1G16390, AT1G30750, AT5G57620; 0.00023, Y) \\
+SRP235541 & ResMLP & 4/2000 & 3/50 (0.00023, Y) & 3 (AT1G16390, AT4G16270, AT5G57620; 0.00023, Y) & 3 (AT1G16390, AT4G16270, AT5G57620; 0.00023, Y) \\
 \bottomrule\end{tabular}\end{table}
+\begin{table}[!htbp]\centering\scriptsize\setlength{\tabcolsep}{3.0pt}
+\caption{Nine-study ($K=9$) per-study primary contrasts on $S_{\mathrm{new}}$, Amendment 1, and sensitivity analyses (all $\Delta$ in pp).}\label{tab:s7}
+\begin{tabular}{@{}lrrrrr@{}}\toprule
+Study / Sensitivity Analysis & Match Gain $\Delta$ & Amend.\ 1 $\Delta$ & Risk $\Delta$ & Endo Gap $\Delta$ & Dep.\ MAD \\\midrule
+Jean-Baptiste (SRP166333) & +8.587 & +0.376 & +0.072 & +2.707 & 7.656 \\
+Shulse (SRP169576) & +15.815 & +4.116 & +0.013 & +3.194 & 2.140 \\
+Shahan (SRP267870) & +17.049 & +5.669 & $-$0.231 & +2.889 & 5.499 \\
+Gala (SRP285817) & +17.395 & +5.487 & $-$0.823 & $-$1.714 & 2.919 \\
+Nolan (SRP394711) & +23.114 & +8.728 & $-$0.233 & +3.233 & 4.987 \\
+\midrule
+\textbf{Primary $S_{\mathrm{new}}$ mean (5 studies, 28 rot.)} & \textbf{+16.392} & \textbf{+4.875} & \textbf{$-$0.240} & \textbf{+2.017} & \textbf{4.640} \\
+Sensitivity 1: Lab clusters ($K_{\mathrm{cluster}}=4$) & +15.470 & --- & $-$0.242 & +1.702 & 4.490 \\
+Sensitivity 2: 10x-only ($K=4$, excl.\ Shulse) & +16.536 & --- & $-$0.304 & +1.673 & 5.265 ($>5$) \\
+\bottomrule\end{tabular}\end{table}
+\begin{table}[!htbp]\centering\scriptsize\setlength{\tabcolsep}{3.0pt}
+\caption{Nine-study ($K=9$) study-equal OOD metrics across all 21 model $\times$ scorer combinations on $S_{\mathrm{new}}$.}\label{tab:s8}
+\begin{tabular}{@{}lrrrrrrr@{}}\toprule
+Model \& Scorer & AUROC & MatchRej\% & MatchRisk\% & EndoGap\% & DepCov\% & DepMAD & DepRej\% \\\midrule
+LightGBM -- Detected AGIs (trivial) & 0.490 & 10.07 & 4.24 & 2.53 & 83.41 & 15.57 & 16.16 \\
+LightGBM -- $-\mathrm{logsumexp}$ energy & 0.896 & 76.59 & 2.65 & 5.88 & 93.25 & 4.67 & 71.71 \\
+LightGBM -- Shannon entropy & 0.890 & 70.71 & 1.91 & 4.16 & 93.77 & 4.01 & 61.12 \\
+LightGBM -- Expression fraction (trivial) & 0.467 & 5.74 & 4.22 & 6.96 & 90.71 & 4.75 & 4.76 \\
+LightGBM -- $-\max(\mathrm{raw\_logits})$ & 0.895 & 76.17 & 2.48 & 5.86 & 93.39 & 4.64 & 70.87 \\
+LightGBM -- MSP (held-out scaling) & 0.889 & 71.29 & 1.93 & 4.07 & 93.75 & 3.99 & 61.33 \\
+LogReg -- Detected AGIs (trivial) & 0.490 & 10.07 & 5.91 & 2.53 & 83.41 & 15.57 & 16.16 \\
+LogReg -- $-\mathrm{logsumexp}$ energy & 0.883 & 68.97 & 4.21 & 5.22 & 88.53 & 4.18 & 70.49 \\
+LogReg -- Shannon entropy & 0.827 & 50.67 & 3.04 & 5.98 & 91.69 & 3.61 & 41.35 \\
+LogReg -- Expression fraction (trivial) & 0.467 & 5.74 & 6.03 & 6.96 & 90.71 & 4.75 & 4.76 \\
+LogReg -- $-\max(\mathrm{raw\_logits})$ & 0.883 & 69.01 & 4.18 & 5.24 & 88.58 & 4.15 & 70.36 \\
+LogReg -- MSP (held-out scaling) & 0.853 & 60.14 & 3.17 & 5.74 & 91.24 & 3.46 & 54.71 \\
+ResidualMLP -- L2-kNN + MSP (5+5) & 0.880 & 67.74 & 2.75 & 4.27 & 93.75 & 3.98 & 51.46 \\
+ResidualMLP -- L2-kNN + MSP (8+2) & 0.887 & 70.46 & 2.82 & 4.23 & 93.59 & 3.96 & 57.95 \\
+ResidualMLP -- Detected AGIs (trivial) & 0.490 & 10.07 & 5.19 & 2.53 & 83.41 & 15.57 & 16.16 \\
+ResidualMLP -- $-\mathrm{logsumexp}$ energy & 0.840 & 61.15 & 2.75 & 4.72 & 94.13 & 4.45 & 45.19 \\
+ResidualMLP -- Shannon entropy & 0.843 & 55.69 & 2.71 & 4.15 & 93.52 & 3.97 & 39.45 \\
+ResidualMLP -- Expression fraction (trivial) & 0.467 & 5.74 & 5.23 & 6.96 & 90.71 & 4.75 & 4.76 \\
+ResidualMLP -- Mahalanobis (128D) & 0.915 & 75.87 & 3.05 & 4.11 & 94.70 & 4.91 & 61.17 \\
+ResidualMLP -- $-\max(\mathrm{raw\_logits})$ & 0.840 & 61.10 & 2.75 & 4.72 & 94.11 & 4.44 & 45.05 \\
+ResidualMLP -- MSP (held-out scaling) & 0.854 & 59.77 & 2.72 & 3.80 & 93.77 & 3.98 & 43.49 \\
+\bottomrule\end{tabular}\end{table}
+\begin{table}[!htbp]\centering\scriptsize\setlength{\tabcolsep}{3.4pt}
+\caption{Nine-study closed-set LODO Macro-F1 (8 training studies per fold across $S_{\mathrm{old}}$ and $S_{\mathrm{new}}$).}\label{tab:s9}
+\begin{tabular}{@{}lrrrrl@{}}\toprule
+Study (Cohort) & Cells $n$ & ResidualMLP & LightGBM & LogReg & Note \\\midrule
+Ryu (SRP171040) ($S_{\mathrm{old}}$) & 20,631 & 0.816 & 0.831 & 0.809 & 6 classes \\
+Denyer (SRP173393) ($S_{\mathrm{old}}$) & 7,750 & 0.742 & 0.763 & 0.731 & 6 classes \\
+Zhang (SRP182008) ($S_{\mathrm{old}}$) & 11,877 & 0.783 & 0.803 & 0.753 & 6 classes \\
+Wendrich (SRP235541) ($S_{\mathrm{old}}$) & 12,126 & 0.896 & 0.894 & 0.890 & 6 classes \\
+Jean-Baptiste (SRP166333) ($S_{\mathrm{new}}$) & 10,668 & 0.652 & 0.653 & 0.650 & 4 present classes: 0.978 / 0.979 / 0.976 \\
+Shulse (SRP169576) ($S_{\mathrm{new}}$) & 22,747 & 0.921 & 0.931 & 0.904 & 6 classes \\
+Shahan (SRP267870) ($S_{\mathrm{new}}$) & 115,344 & 0.919 & 0.937 & 0.913 & 6 classes \\
+Gala (SRP285817) ($S_{\mathrm{new}}$) & 5,575 & 0.921 & 0.938 & 0.901 & 6 classes \\
+Nolan (SRP394711) ($S_{\mathrm{new}}$) & 54,421 & 0.869 & 0.884 & 0.857 & 6 classes \\
+\bottomrule\end{tabular}\end{table}
+\clearpage
+\section{Version Changes from v1}
+Relative to the initial published version 1 preprint (\textit{Cross-Study Calibration and Cell-Type-Specific Reliability of Plant Single-Cell Annotation}; Research Square DOI \texttt{10.21203/rs.3.rs-12240588/v1}; Zenodo DOI \texttt{10.5281/zenodo.25632035}; GitHub tag \texttt{original-release}), this \texttt{v2.0.0} revision retains the four-study closed-set generalization and calibration baselines while adding: (1) the 24-rotation leave-one-tissue $\times$ leave-one-study unseen-tissue rejection benchmark, positive controls, and GSE167135 leaf depth-confounding audit; (2) known-root binomial UMI thinning across 52,384 cells; (3) multi-source label concordance auditing and 200-model full retraining on independent FACS bulk projections; (4) the complete nine-study frozen-protocol evaluation ($K=9$, 261,139 cells across 30,766 shared loci) with pre-unblinding RFC 3161 timestamped Amendment 1; and (5) three methodological corrections to v1---decomposing HVG hits in the 3,873-gene ablation with HVG-matched random controls and 3-seed MLP runs, restricting sparse suberin-panel counts (3 / 0 / 84 / 3) to descriptive reporting without protoplasting claims, and resolving MLP Integrated Gradients non-convergence via $\alpha=t^4$ 256-point Gauss--Legendre \texttt{float64} quadrature across 487,900 real-reference paths (updating marker enrichment from 6/12 to 7/12).
 \end{document}
