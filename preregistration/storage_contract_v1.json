@@ -1,0 +1,214 @@
+{
+  "acceptance": "all ties, upper limit on raw negative maximum, lower limit on calibrated MSP",
+  "archive": "C contiguous, compressed NPZ, numeric only, allow_pickle=False",
+  "binding": "global int32 ordinals, exact view SHA-256, model and input digests, immutable receipt last",
+  "candidate_thread_set": [
+    4,
+    8,
+    12,
+    16
+  ],
+  "classes": [
+    "Columella",
+    "Cortex",
+    "Endodermis",
+    "Epidermis",
+    "LRC",
+    "Stele"
+  ],
+  "closed": "six outputs, no distances or calibration",
+  "common": [
+    "classes",
+    "genes",
+    "mean",
+    "scale",
+    "train",
+    "query",
+    "logits"
+  ],
+  "cpu_learners_and_transforms": [
+    "preprocess",
+    "lightgbm",
+    "logreg",
+    "pca",
+    "knn"
+  ],
+  "deterministic_cuda": {
+    "CUBLAS_WORKSPACE_CONFIG": ":4096:8",
+    "cpu_shuffle_seed": 20261222,
+    "cuda_matmul_fp32_precision": "ieee",
+    "cudnn_benchmark": false,
+    "fp32_precision": "ieee",
+    "python_hash_seed": 20261222,
+    "use_deterministic_algorithms": true
+  },
+  "deterministic_host_policy": "Single target workstation (e.g., AMD Ryzen 9 8940HX + NVIDIA RTX 5060 Laptop GPU), single serial training process; MLP 11 executes on IEEE-754 deterministic CUDA or deterministic CPU locked once before formal launch; LightGBM, LogReg, preprocessing, PCA50 and kNN execute on CPU with thread counts locked once from {4, 8, 12, 16} via zero-real-data synthetic median timing.",
+  "devices_allowed_for_mlp11": [
+    "cuda:0",
+    "cpu"
+  ],
+  "enabled": false,
+  "fits_on_new_studies": 0,
+  "fold": "one physical head per model and fit",
+  "k": 50,
+  "manifest_sha256": "f7a62adc9402e4294ecbdb50a45bd85bab83c7227f3d47be3913fe1d0ff0ab85",
+  "max_fit_processes": 1,
+  "models": {
+    "lightgbm": [
+      "booster"
+    ],
+    "logreg": [
+      "coef",
+      "intercept"
+    ],
+    "mlp11": [
+      "stem.0.weight",
+      "stem.0.bias",
+      "stem.1.weight",
+      "stem.1.bias",
+      "main.weight",
+      "main.bias",
+      "skip.weight",
+      "head.0.weight",
+      "head.0.bias",
+      "head.3.weight",
+      "head.3.bias"
+    ]
+  },
+  "outer_evaluations_on_new_studies": 0,
+  "pair": "two directed inner OOF views when both eligible, one if only one outer is eligible",
+  "permanent_distance": {
+    "lightgbm": [
+      "pca_components",
+      "pca_mean",
+      "pca_singular",
+      "pca_variance",
+      "pca_variance_ratio",
+      "pca_noise",
+      "pca_raw"
+    ],
+    "logreg": [
+      "pca_components",
+      "pca_mean",
+      "pca_singular",
+      "pca_variance",
+      "pca_variance_ratio",
+      "pca_noise",
+      "pca_raw"
+    ],
+    "mlp11": [
+      "mahal_center",
+      "mahal_precision",
+      "mahal_mlp",
+      "mlp_l2"
+    ]
+  },
+  "policy": "OOF index views resolve to retained query ordinals, no repeated arrays or outer calibration",
+  "policy_count": 156,
+  "policy_fields": [
+    "model",
+    "outer",
+    "held",
+    "classes",
+    "oof_parts",
+    "inner_study_n",
+    "oof_ids_sha256",
+    "oof_logits_sha256",
+    "oof_distance_sha256",
+    "training_roster_sha256",
+    "temperature",
+    "limits",
+    "gates",
+    "tie_rule",
+    "class_support",
+    "conformal_status",
+    "unknown_direction",
+    "policy_sha256",
+    "schema",
+    "score",
+    "protocol_sha256",
+    "manifest_sha256",
+    "oof_index_views",
+    "inner_acceptance"
+  ],
+  "policy_max_bytes": 65536,
+  "predecessor_schema": "rootcellai-expansion-compact-2",
+  "preregistration_version": "1.0",
+  "priority": "AboveNormal",
+  "receipt_max_bytes": 32768,
+  "roster_sha256": "aed3e99057a27a42f7f20500d7529637136190669bf6e063ec0cc65bb4de1e8f",
+  "runtime_limits": {
+    "free_ram_bytes_at_least": 2147483648,
+    "free_volume_net_headroom_bytes_at_least": 5368709120,
+    "max_fit_processes": 1,
+    "peak_rss_recorded_and_bounded": true
+  },
+  "schema": "rootcellai-expansion-compact-v1.0",
+  "score": "-max(raw_logits)",
+  "seed": 20261222,
+  "stage0b_cpu_reference_threads": {
+    "knn": 8,
+    "lightgbm": 8,
+    "logreg": 4,
+    "mlp11": 8,
+    "pca": 8,
+    "preprocess": 8
+  },
+  "stage0b_timing_sha256": "354ba0bf7b52494b368e7fb32c9e0270712d39c500ec6d2ba36d924937382836",
+  "status": "public preregistration v1.0; S_new outer fits and evaluations = 0; formal K=9 queue locked behind target-host 53/53 AB/BA bitwise parity gate",
+  "target_host_gate": {
+    "bitwise_equal_required": true,
+    "directions": [
+      "AB",
+      "BA"
+    ],
+    "held": "Cortex",
+    "metrics_computed": false,
+    "pair": [
+      "SRP171040",
+      "SRP173393"
+    ],
+    "permanent_arrays_required": 53,
+    "query_labels_decoded": false,
+    "reload_and_distance_replay_bitwise_equal": true,
+    "required_receipts": [
+      "environment_host.json",
+      "bitwise_receipt_host.json"
+    ]
+  },
+  "tie_rule": "first ascending score with exact equal-study cumulative mass >= 9/10, include all ties",
+  "transient": {
+    "lightgbm": [
+      "reference_pca",
+      "query_pca"
+    ],
+    "logreg": [
+      "reference_pca",
+      "query_pca"
+    ],
+    "mlp11": [
+      "reference_embedding",
+      "embedding"
+    ]
+  },
+  "unlabeled_integer_cache": {
+    "agi_columns": 32241,
+    "allowed": true,
+    "cross_fold_feature_sharing_prohibited": true,
+    "labels_or_obs_stored": false,
+    "per_split_independent_refit": [
+      "seurat_v3_hvg_2000",
+      "full_agi_cp10k_log1p",
+      "standard_scaler_512",
+      "pca50",
+      "distance_references",
+      "model_parameters"
+    ],
+    "row_verification": [
+      "agi_n",
+      "agi_umi",
+      "profile_sha256"
+    ],
+    "verified_rows": 261139
+  }
+}

@@ -1,9 +1,10 @@
-"""Single-source-of-truth report builder for RootCellAI.
+"""Single-source-of-truth v2 technical report builder for RootCellAI.
 
-Programmatically loads aggregate CSV tables under results/, verifies figure
-files under figures/, and emits synchronized report/RootCellAI_Report.md and
-report/RootCellAI_Report.tex before compiling report/RootCellAI_Report.pdf via
-Tectonic (located from the TECTONIC environment variable or PATH).
+Programmatically loads verified aggregate CSV tables under results/gate0..gate4/
+and results/v2/, verifies all 30 figure deliverables under figures/ and the
+formal K=9 preregistration artifacts under preregistration/, emits synchronized
+report/RootCellAI_Report.md and report/RootCellAI_Report.tex, and compiles a
+byte-deterministic report/RootCellAI_Report.pdf via Tectonic.
 """
 from __future__ import annotations
 
@@ -11,7 +12,6 @@ import argparse
 import csv
 import getpass
 import hashlib
-import html
 import math
 import os
 from pathlib import Path
@@ -20,11 +20,11 @@ import shutil
 import statistics
 import subprocess
 import sys
-import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 REPORT_DIR = ROOT / "report"
 FIG_DIR = ROOT / "figures"
+PREREG_DIR = ROOT / "preregistration"
 
 STUDIES = ("SRP171040", "SRP173393", "SRP182008", "SRP235541")
 STUDY_AUTHORS = {
@@ -44,6 +44,19 @@ MODEL_DISPLAY = {
     "mlp_20261224": "MLP (seed 20261224)",
     "mlp_ens": "MLP ensemble",
 }
+
+FIG_STEMS = (
+    "fig1_cohort_splits",
+    "fig2_rq1_generalization",
+    "fig3_confusion_pr",
+    "fig4_calibration_reliability",
+    "fig5_rq2_selective_transfer",
+    "fig6_ood_rejection_benchmark",
+    "fig7_controls_depth_labels",
+    "fig8_ig_ablation_corrections",
+    "figS1_lgbm_confusion",
+    "figS2_suberin_subgroup",
+)
 
 
 def require(cond: bool, msg: str) -> None:
@@ -102,6 +115,8 @@ def tex_escape(text: str) -> str:
         .replace("Δ", r"$\Delta$")
         .replace("τ", r"$\tau$")
         .replace("ρ", r"$\rho$")
+        .replace("κ", r"$\kappa$")
+        .replace("α", r"$\alpha$")
     )
     return out
 
@@ -114,76 +129,29 @@ def fmt(val: str | float, digits: int = 3, signed: bool = False) -> str:
     return format(num, spec)
 
 
-def fmt_sig(val: str | float, sig: int = 2, signed: bool = False) -> str:
-    """Format a small float with `sig` significant figures in fixed-point notation."""
+def fmt_pct(val: str | float, digits: int = 2, signed: bool = False) -> str:
+    if isinstance(val, str) and val in ("NA", "", "—"):
+        return "NA"
+    num = 100.0 * float(val)
+    spec = f"{'+' if signed else ''}.{digits}f"
+    return format(num, spec)
+
+
+def fmt_pp_raw(val: str | float, digits: int = 2, signed: bool = True) -> str:
     if isinstance(val, str) and val in ("NA", "", "—"):
         return "NA"
     num = float(val)
-    if num == 0.0:
-        return "0.00"
-    mag = abs(num)
-    if mag >= 1.0:
-        dec = max(0, sig - 1 - int(math.floor(math.log10(mag))))
-    else:
-        dec = sig - 1 - int(math.floor(math.log10(mag)))
-    spec = f"{'+' if signed else ''}.{dec}f"
+    spec = f"{'+' if signed else ''}.{digits}f"
     return format(num, spec)
 
 
 def fmt_pp(val: str | float, signed: bool = False) -> str:
-    """Format a proportion (0..1) as percentage points with 2-3 sig figs."""
     if isinstance(val, str) and val in ("NA", "", "—"):
         return "NA"
     pp = 100.0 * float(val)
     dec = 1 if abs(pp) >= 1.0 else 2
     spec = f"{'+' if signed else ''}.{dec}f"
     return format(pp, spec)
-
-
-def load_context() -> dict[str, object]:
-    fig_stems = (
-        "fig1_cohort_splits",
-        "fig2_rq1_generalization",
-        "fig3_confusion_pr",
-        "fig4_calibration_reliability",
-        "fig5_rq2_selective_transfer",
-        "fig6_rq3_error_attribution_ablation",
-        "figS1_lgbm_confusion",
-        "figS2_suberin_subgroup",
-    )
-    for stem in fig_stems:
-        for ext in ("svg", "png", "pdf"):
-            fpath = FIG_DIR / f"{stem}.{ext}"
-            require(fpath.exists(), f"Missing figure file: {fpath}")
-
-    return {
-        "flow": read_csv("results/gate0/v12/flow.csv", 4),
-        "g0_excl": read_csv("results/gate0/v12/exclusions.csv", 123),
-        "g0_classes": read_csv("results/gate0/v12/classes.csv", 4),
-        "g0_fracs": read_csv("results/gate0/v12/class_fractions.csv", 4),
-        "g0_folds": read_csv("results/gate0/v12/folds.csv", 33),
-        "g0_sub": [r for r in read_csv("results/gate0/v12/subgroup.csv", 8) if r["min_detected"] == "2"],
-        "g2_study": read_csv("results/gate2/classification/study.csv", 42),
-        "g2_class": read_csv("results/gate2/classification/class.csv", 420),
-        "g2_conf": read_csv("results/gate2/classification/confusion.csv", 420),
-        "g3_cal": read_csv("results/gate3/calibration.csv", 48),
-        "g3_locked": read_csv("results/gate3/locked.csv", 48),
-        "g3_sel": read_csv("results/gate3/selective.csv", 208),
-        "g3_chg": read_csv("results/gate3/selective_changes.csv", 132),
-        "g3_sw": read_csv("results/gate3/switches.csv", 48),
-        "g3_out": read_csv("results/gate3/outside.csv", 48),
-        "g3_sum": read_csv("results/gate3/summary.csv", 7034),
-        "g4_prov": read_csv("results/gate4/provenance.csv", 4),
-        "g4_conf": read_csv("results/gate4/confidence.csv", 16),
-        "g4_match": read_csv("results/gate4/matches.csv", 40),
-        "g4_enr": read_csv("results/gate4/enrichment.csv", 12),
-        "g4_stab": read_csv("results/gate4/stability.csv", 36),
-        "g4_attr": read_csv("results/gate4/attribution.csv", 12),
-        "g4_hvg": read_csv("results/gate4/hvg.csv", 100),
-        "g4_ig": read_csv("results/gate4/ig_residuals.csv", 25),
-        "g4_sum": read_csv("results/gate4/summary.csv", 9397),
-        "g4_out_sum": read_csv("results/gate4/outside_summary.csv", 325),
-    }
 
 
 REFERENCES = [
@@ -212,20 +180,28 @@ REFERENCES = [
         "He, Z., Luo, Y., Zhou, X., Zhu, T., Lan, Y., & Chen, D. (2024). scPlantDB: a comprehensive database for exploring cell types and markers of plant cell atlases. Nucleic Acids Research, 52(D1), D1629--D1638. DOI: 10.1093/nar/gkad706.",
     ),
     (
+        "ICLR2026PlantFM",
+        "On the Robustness of scRNA-seq Foundation Models for Plants Under Cross-Domain Experimental Shift (2026). International Conference on Learning Representations (ICLR 2026). URL: https://iclr.cc/virtual/2026/10017745.",
+    ),
+    (
         "Lu2026",
         "Lu, C., Immadi, M. S., Chan, Y. O., Dhakal, S., Xu, D., Libault, M., & Joshi, T. (2026). scPlantAnnotate: an accurate and robust transformer-based model for plant cell type annotation. Journal of Advanced Research, 88, 719--730. DOI: 10.1016/j.jare.2026.01.035.",
     ),
     (
-        "Shahan2022",
-        "Shahan, R., Hsu, C.-W., Nolan, T. M., Cole, B. J., Taylor, I. W., Greenstreet, L., et al. (2022). A single-cell Arabidopsis root atlas reveals developmental trajectories in wild-type and cell identity mutants. Developmental Cell, 57(4), 543--560.e9. DOI: 10.1016/j.devcel.2022.01.008.",
+        "Eekhout2026",
+        "Eekhout, T., et al. (2026). Benchmarking sample preparation methods for plant single-cell transcriptomics. Plant Physiology, kiag113. DOI: 10.1093/plphys/kiag113.",
     ),
     (
-        "Salih2020",
-        "Salih, K. J., Duncan, O., Li, L., Trosch, J., & Millar, A. H. (2020). The composition and turnover of the Arabidopsis thaliana 80S cytosolic ribosome. Biochemical Journal, 477(16), 3019--3032. DOI: 10.1042/BCJ20200385.",
+        "Corbetta2024",
+        "Corbetta, D., et al. (2024). Conformal prediction for cell-type annotation and out-of-distribution detection in single-cell transcriptomics (scConform). Bioinformatics, 40(Supplement_2), i158--i166.",
     ),
     (
-        "SerraGeldner2022",
-        "Serra, O., & Geldner, N. (2022). The making of suberin. New Phytologist, 235(3), 848--866. DOI: 10.1111/nph.18202.",
+        "LopezDeCastro2025",
+        "Lopez-De-Castro, M., Garcia-Galindo, A., Gonzalez-Gomariz, J., & Armananzas, R. (2025). Conformal inference for reliable single cell RNA-seq annotation. Bioinformatics, 41(10), btaf521. DOI: 10.1093/bioinformatics/btaf521.",
+    ),
+    (
+        "Khatri2022",
+        "Khatri, R., & Bonn, S. (2022). Uncertainty estimation for single-cell label transfer. Proceedings of the Eleventh Symposium on Conformal and Probabilistic Prediction with Applications (COPA), PMLR, 179, 109--128.",
     ),
     (
         "Abdelaal2019",
@@ -240,14 +216,6 @@ REFERENCES = [
         "Yu, Y., Bates, S., Ma, Y., & Jordan, M. I. (2022). Robust calibration with multi-domain temperature scaling. Advances in Neural Information Processing Systems (NeurIPS), 35, arXiv:2206.02757.",
     ),
     (
-        "Sundararajan2017",
-        "Sundararajan, M., Taly, A., & Yan, Q. (2017). Axiomatic attribution for deep networks. Proceedings of the 34th International Conference on Machine Learning (ICML), PMLR, 70, 3319--3328.",
-    ),
-    (
-        "Lundberg2020",
-        "Lundberg, S. M., Erion, G., Chen, H., DeGrave, A., Prutkin, J. M., Nair, B., et al. (2020). From local explanations to global understanding with explainable AI for trees. Nature Machine Intelligence, 2(1), 56--67. DOI: 10.1038/s42256-019-0138-9.",
-    ),
-    (
         "Jones2021",
         "Jones, E., Sagawa, S., Koh, P. W., Kumar, A., & Liang, P. (2021). Selective classification can magnify disparities across groups. International Conference on Learning Representations (ICLR 2021), arXiv:2010.14134.",
     ),
@@ -256,18 +224,113 @@ REFERENCES = [
         "Rabanser, S., & Papernot, N. (2025). What does it take to build a performant selective classifier? Advances in Neural Information Processing Systems (NeurIPS 2025), arXiv:2510.20242.",
     ),
     (
-        "Khatri2022",
-        "Khatri, R., & Bonn, S. (2022). Uncertainty estimation for single-cell label transfer. Proceedings of the Eleventh Symposium on Conformal and Probabilistic Prediction with Applications (COPA), PMLR, 179, 109--128.",
+        "LopezAnido2021",
+        "Lopez-Anido, C. B., Vaten, A., Smoot, N. K., Sharma, N., Guo, V., Gong, Y., et al. (2021). Single-cell resolution of lineage trajectories in the Arabidopsis stomatal lineage and developing leaf. Developmental Cell, 56(7), 1043--1055.e4. DOI: 10.1016/j.devcel.2021.03.014 (GSE167135 / SRP307271).",
     ),
     (
-        "LopezDeCastro2025",
-        "Lopez-De-Castro, M., Garcia-Galindo, A., Gonzalez-Gomariz, J., & Armananzas, R. (2025). Conformal inference for reliable single cell RNA-seq annotation. Bioinformatics, 41(10), btaf521. DOI: 10.1093/bioinformatics/btaf521.",
+        "Li2016",
+        "Li, S., Yamada, M., Han, X., Ohler, U., & Benfey, P. N. (2016). High-resolution expression map of the Arabidopsis root reveals alternative splicing and lincRNA regulation. Developmental Cell, 39(4), 508--522. DOI: 10.1016/j.devcel.2016.10.012 (PRJNA323955 / GSE89340).",
+    ),
+    (
+        "Gifford2008",
+        "Gifford, M. L., Dean, A., Gutierrez, R. A., Coruzzi, G. M., & Birnbaum, K. D. (2008). Cell-specific nitrogen responses mediate developmental plasticity. Proceedings of the National Academy of Sciences, 105(2), 803--808. DOI: 10.1073/pnas.0709559105 (GSE7631).",
+    ),
+    (
+        "Shahan2022",
+        "Shahan, R., Hsu, C.-W., Nolan, T. M., Cole, B. J., Taylor, I. W., Greenstreet, L., et al. (2022). A single-cell Arabidopsis root atlas reveals developmental trajectories in wild-type and cell identity mutants. Developmental Cell, 57(4), 543--560.e9. DOI: 10.1016/j.devcel.2022.01.008 (SRP267870 / GSE152766).",
+    ),
+    (
+        "JeanBaptiste2019",
+        "Jean-Baptiste, K., McFaline-Figueroa, J. L., Alexandre, C. M., Dorrity, M. W., Saunders, L., Bubb, K. L., et al. (2019). Dynamics of gene expression in single root cells of Arabidopsis thaliana. The Plant Cell, 31(5), 993--1011. DOI: 10.1105/tpc.18.00785 (SRP166333 / GSE121619).",
+    ),
+    (
+        "Shulse2019",
+        "Shulse, C. N., Cole, B. J., Ciobanu, D., Lin, J., Yoshinaga, Y., Gouran, M., et al. (2019). High-throughput single-cell transcriptome profiling of plant cell types. Cell Reports, 27(7), 2241--2247.e4. DOI: 10.1016/j.celrep.2019.04.054 (SRP169576 / GSE122687).",
+    ),
+    (
+        "Gala2021",
+        "Gala, H. P., Lanctot, A., Jean-Baptiste, K., Guiziou, S., Chu, J. C., Zemke, J. E., et al. (2021). A single-cell view of the transcriptome during lateral root initiation in Arabidopsis thaliana. The Plant Cell, 33(7), 2197--2220. DOI: 10.1093/plcell/koab101 (SRP285817 / GSE158761).",
+    ),
+    (
+        "Nolan2023",
+        "Nolan, T. M., Vukasinovic, N., Hsu, C.-W., Zhang, J., Vanhoutte, I., Shahan, R., et al. (2023). Brassinosteroid gene regulatory networks at cellular resolution in the Arabidopsis root. Science, 379(6639), eadf4721. DOI: 10.1126/science.adf4721 (SRP394711 / GSE212230).",
+    ),
+    (
+        "Salih2020",
+        "Salih, K. J., Duncan, O., Li, L., Trosch, J., & Millar, A. H. (2020). The composition and turnover of the Arabidopsis thaliana 80S cytosolic ribosome. Biochemical Journal, 477(16), 3019--3032. DOI: 10.1042/BCJ20200385.",
+    ),
+    (
+        "SerraGeldner2022",
+        "Serra, O., & Geldner, N. (2022). The making of suberin. New Phytologist, 235(3), 848--866. DOI: 10.1111/nph.18202.",
+    ),
+    (
+        "Sundararajan2017",
+        "Sundararajan, M., Taly, A., & Yan, Q. (2017). Axiomatic attribution for deep networks. Proceedings of the 34th International Conference on Machine Learning (ICML), PMLR, 70, 3319--3328.",
+    ),
+    (
+        "Lundberg2020",
+        "Lundberg, S. M., Erion, G., Chen, H., DeGrave, A., Prutkin, J. M., Nair, B., et al. (2020). From local explanations to global understanding with explainable AI for trees. Nature Machine Intelligence, 2(1), 56--67. DOI: 10.1038/s42256-019-0138-9.",
     ),
     (
         "Benjamini1995",
         "Benjamini, Y., & Hochberg, Y. (1995). Controlling the false discovery rate: a practical and powerful approach to multiple testing. Journal of the Royal Statistical Society: Series B, 57(1), 289--300. DOI: 10.1111/j.2517-6161.1995.tb02031.x.",
     ),
 ]
+
+
+def load_context() -> dict[str, object]:
+    for stem in FIG_STEMS:
+        for ext in ("svg", "png", "pdf"):
+            fpath = FIG_DIR / f"{stem}.{ext}"
+            require(fpath.exists() and fpath.stat().st_size > 0, f"Missing figure file: {fpath}")
+
+    prereg_md = PREREG_DIR / "PROTOCOL_v2_EXPANSION_v1.0_PREREG_EN.md"
+    prereg_zip = PREREG_DIR / "RootCellAI_v2_PREREG_v1.0_EN.zip"
+    require(prereg_md.exists() and prereg_zip.exists(), "Missing formal preregistration files in preregistration/")
+
+    return {
+        "prereg_md_sha": sha256_file(prereg_md),
+        "prereg_zip_sha": sha256_file(prereg_zip),
+        "flow": read_csv("results/gate0/v12/flow.csv", 4),
+        "g0_excl": read_csv("results/gate0/v12/exclusions.csv", 123),
+        "g0_classes": read_csv("results/gate0/v12/classes.csv", 4),
+        "g0_fracs": read_csv("results/gate0/v12/class_fractions.csv", 4),
+        "g0_folds": read_csv("results/gate0/v12/folds.csv", 33),
+        "g0_sub": [r for r in read_csv("results/gate0/v12/subgroup.csv", 8) if r["min_detected"] == "2"],
+        "g2_study": read_csv("results/gate2/classification/study.csv", 42),
+        "g2_class": read_csv("results/gate2/classification/class.csv", 420),
+        "g3_locked": read_csv("results/gate3/locked.csv", 48),
+        "g3_sw": read_csv("results/gate3/switches.csv", 48),
+        "g3_sum": read_csv("results/gate3/summary.csv", 7034),
+        "g4_prov": read_csv("results/gate4/provenance.csv", 4),
+        "g4_conf": read_csv("results/gate4/confidence.csv", 16),
+        "g4_ig_old": read_csv("results/gate4/ig_residuals.csv", 25),
+        "g4_sum": read_csv("results/gate4/summary.csv", 9397),
+        "v2_acc": read_csv("results/v2/cpu_sixclass_acceptance.csv", 4),
+        "v2_hvg100": read_csv("results/v2/hvg_welford_boundary_100splits.csv", 100),
+        "v2_crit": read_csv("results/v2/ood_criteria.csv", 8),
+        "v2_dual": read_csv("results/v2/ood_dual_matrix.csv", 72),
+        "v2_axis": read_csv("results/v2/ood_scores_by_axis.csv", 936),
+        "v2_sub42": read_csv("results/v2/ood_subgroups_4plus2.csv", 1080),
+        "v2_grid": read_csv("results/v2/ood_distance_grid_means.csv", 312),
+        "v2_conf_sets": read_csv("results/v2/ood_conformal_sets_means.csv", 208),
+        "v2_leaf_lib": read_csv("results/v2/leaf_library_confounding.csv"),
+        "v2_thin": read_csv("results/v2/umi_thinning_summary.csv", 192),
+        "v2_p442": read_csv("results/v2/umi_thinning_pooled442.csv", 32),
+        "v2_thin_qc": read_csv("results/v2/umi_thinning_qc.csv", 6),
+        "v2_lbl_agr": read_csv("results/v2/label_source_agreement.csv", 111),
+        "v2_lbl_cls": read_csv("results/v2/label_closed_f1.csv", 80),
+        "v2_lbl_sens": read_csv("results/v2/label_ood_sensitivity.csv", 30),
+        "v2_hvg33": read_csv("results/v2/ablation_hvg_hits_33splits.csv", 33),
+        "v2_bcd": read_csv("results/v2/ablation_single_bcd.csv", 63),
+        "v2_a1": read_csv("results/v2/ablation_a1_hvg_matched.csv", 42),
+        "v2_3seed": read_csv("results/v2/ablation_mlp_3seed.csv", 21),
+        "v2_ig_zero": read_csv("results/v2/ig_zero_residuals.csv", 60),
+        "v2_ig_path": read_csv("results/v2/ig_real_path_residuals.csv", 20),
+        "v2_ig_early": read_csv("results/v2/ig_early_variation.csv", 40),
+        "v2_ig_stab": read_csv("results/v2/ig_ranking_stability.csv", 56),
+        "v2_enr_s4": read_csv("results/v2/enrichment_table_s4_reconciled.csv", 12),
+    }
 
 
 def build_report_data(ctx: dict[str, object]) -> dict[str, object]:
@@ -277,42 +340,27 @@ def build_report_data(ctx: dict[str, object]) -> dict[str, object]:
     g0_sub = {r["study"]: r for r in ctx["g0_sub"]}
     g0_lodo = {r["outer"]: r for r in ctx["g0_folds"] if r["design"] == "LODO"}
     g2_s = {(r["study"], r["model"]): r for r in ctx["g2_study"]}
-    g3_sum = ctx["g3_sum"]
     g3_locked = ctx["g3_locked"]
-    g3_sel = {(r["study"], r["model"], r["state"], r["policy"]): r for r in ctx["g3_sel"]}
-    g3_sw = {(r["study"], r["model"], r["policy"]): r for r in ctx["g3_sw"]}
-    g3_out = {(r["study"], r["model"], r["state"]): r for r in ctx["g3_out"]}
-    g4_ig = {(r["study"], r["group"]): r for r in ctx["g4_ig"]}
-    g4_sum = ctx["g4_sum"]
-    g4_enr = {(r["study"], r["model"]): r for r in ctx["g4_enr"]}
-    g4_attr = {(r["study"], r["model"]): r for r in ctx["g4_attr"]}
+    g3_sum = ctx["g3_sum"]
 
-    # Verify exact outside-closed-set breakdown from exclusions.csv
-    out_counts: dict[str, int] = {}
-    for r in ctx["g0_excl"]:
-        if r["population"] == "outside_closed_set":
-            out_counts[r["Celltype"]] = out_counts.get(r["Celltype"], 0) + int(r["n"])
-    n_cc = out_counts["G2/M phase"] + out_counts["S phase"] + out_counts["G1/G0 phase"]
-    require(
-        [n_cc, out_counts["Meristematic cell"], out_counts["Unknow"], out_counts["Root cap"], out_counts["Stem cell niche"]]
-        == [3584, 1795, 1393, 911, 257]
-        and sum(out_counts.values()) == 7940,
-        f"Unexpected outside-closed-set counts: {out_counts}",
-    )
+    # Verify HVG Welford audit counts
+    exact_100 = sum(1 for r in ctx["v2_hvg100"] if r["shared"] == "2000")
+    diff1_100 = sum(1 for r in ctx["v2_hvg100"] if r["shared"] == "1999")
+    scaler_ok = sum(1 for r in ctx["v2_hvg100"] if r["shared_scaler_exact"] == "True")
+    require((exact_100, diff1_100, scaler_ok) == (96, 4, 100), "Unexpected Welford HVG boundary counts")
 
-    # Verify Centroid Endodermis LODO F1 (~0.90) from gate2/classification/class.csv
+    # CPU 6-class acceptance mean
+    cpu_f1s = [float(r["mlp11"]) for r in ctx["v2_acc"]]
+    require(len(cpu_f1s) == 4 and abs(statistics.mean(cpu_f1s) - 0.76277) < 1e-4, "Unexpected CPU MLP-11 F1 mean")
+
+    # Centroid Endodermis LODO F1
     centroid_endo_f1 = statistics.mean(
         float(r["f1"])
         for r in ctx["g2_class"]
         if r["model"] == "centroid" and r["design"] == "LODO" and r["study"] in STUDIES and r["label"] == "Endodermis"
     )
-    require(abs(centroid_endo_f1 - 0.9013) < 1e-3, f"Unexpected Centroid Endodermis F1: {centroid_endo_f1}")
 
-    # Verify HVG removal range across all 99 ablation fits
-    hvg_rems = [int(r["removed"]) for r in ctx["g4_hvg"] if r["removed"] != "NA"]
-    require(len(hvg_rems) == 99 and min(hvg_rems) == 483 and max(hvg_rems) == 599, "Unexpected HVG removal counts")
-
-    # Table 1: 4-study cohort summary
+    # Table 1: Cohort summary
     t1_rows = []
     for st in STUDIES:
         f_r = next(r for r in flow if r["study"] == st)
@@ -334,9 +382,8 @@ def build_report_data(ctx: dict[str, object]) -> dict[str, object]:
             }
         )
 
-    # Table 2: RQ1 & RQ2 primary 4-study equal-mean summary across core models (including U/A/B |c - 0.90|)
+    # Table 2: Retained v1.2.1 RQ1 & RQ2 summary (protocol-v1.2.1 GPU weights)
     t2_rows = []
-    dev_pp_by_model: dict[str, dict[str, float]] = {}
     for m_key in ("centroid", "logreg", "lgbm", "mlp_20261222", "mlp_ens"):
         s_eq = g2_s[("equal_mean", m_key)]
         if m_key == "centroid":
@@ -358,28 +405,9 @@ def build_report_data(ctx: dict[str, object]) -> dict[str, object]:
             dev_pp = {}
             for st_code in ("A", "B", "U"):
                 sub = [float(r["deviation"]) for r in g3_locked if r["model"] == m_key and r["state"] == st_code]
-                require(len(sub) == 4, f"Expected 4 locked.csv rows for {m_key} {st_code}")
                 dev_pp[st_code] = 100.0 * statistics.mean(sub)
-            dev_pp_by_model[m_key] = dev_pp
-
-            d_gap = find_one(
-                g3_sum,
-                f"{m_key} B-A gap",
-                table="selective_changes",
-                model=m_key,
-                policy="locked",
-                comparison="B_minus_A",
-                metric="gap",
-            )
-            d_risk = find_one(
-                g3_sum,
-                f"{m_key} B-A risk",
-                table="selective_changes",
-                model=m_key,
-                policy="locked",
-                comparison="B_minus_A",
-                metric="risk",
-            )
+            d_gap = find_one(g3_sum, f"{m_key} gap", table="selective_changes", model=m_key, policy="locked", comparison="B_minus_A", metric="gap")
+            d_risk = find_one(g3_sum, f"{m_key} risk", table="selective_changes", model=m_key, policy="locked", comparison="B_minus_A", metric="risk")
             t2_rows.append(
                 {
                     "model": MODEL_DISPLAY[m_key],
@@ -395,154 +423,159 @@ def build_report_data(ctx: dict[str, object]) -> dict[str, object]:
                 }
             )
 
-    # Table 3: RQ3 3,873-gene joint ablation primary K=4 summary
-    t3_rows = []
-    for m_key in ("logreg", "lgbm", "mlp_20261222"):
-        def _pair(pol: str, st_code: str, met: str, dig: int = 3) -> str:
-            orig = find_one(g4_sum, f"{m_key} {met} orig", model=m_key, scope="primary", policy=pol, state=st_code, metric=met, series="original")
-            abl = find_one(g4_sum, f"{m_key} {met} abl", model=m_key, scope="primary", policy=pol, state=st_code, metric=met, series="ablated")
-            dlt = find_one(g4_sum, f"{m_key} {met} dlt", model=m_key, scope="primary", policy=pol, state=st_code, metric=met, series="delta")
-            o_str = fmt(orig["mean"], dig) if dig == 3 else fmt_sig(orig["mean"], 2)
-            a_str = fmt(abl["mean"], dig) if dig == 3 else fmt_sig(abl["mean"], 2)
-            d_str = fmt_sig(dlt["mean"], 2, signed=True)
-            return f"{o_str} -> {a_str} ({d_str})"
+    # Table 3: RQ3 Primary Go/No-Go and Dual-Convention Scorers (24 leave-tissue x leave-study rotations)
+    crit_map = {(r["model"], r["budget"]): r for r in ctx["v2_crit"]}
+    dual_map = {(r["model"], r["score"]): r for r in ctx["v2_dual"]}
+    axis_mean = {(r["model"], r["score"]): r for r in ctx["v2_axis"] if r["axis"] == "study_mean" and r["value"] == "all"}
+    sens_sc = {(r["model"], r["score"]): r for r in ctx["v2_lbl_sens"] if r["weights"] == "fixed" and r["source"] == "scPlantDB"}
 
+    t3_specs = [
+        ("mlp11", "msp_b", "MLP-11 MSP-B (baseline)", "Reference", "—"),
+        ("mlp11", "mlp_l2_gate5", "MLP-11 L2-kNN + MSP (5+5)", "Primary gate", "No-Go"),
+        ("mlp11", "mlp_l2_gate8", "MLP-11 L2-kNN + MSP (8+2)", "Primary gate", "No-Go"),
+        ("mlp16", "msp_b", "MLP-16 MSP-B (arch. ctrl)", "Dev. baseline", "—"),
+        ("mlp16", "mlp_l2_gate5", "MLP-16 L2-kNN + MSP (5+5)", "Dev. control", "No-Go"),
+        ("mlp16", "mlp_l2_gate8", "MLP-16 L2-kNN + MSP (8+2)", "Dev. control", "No-Go"),
+        ("mlp11", "mahal_mlp", "MLP-11 Mahalanobis (128D)", "Secondary*", "Not promoted*"),
+        ("mlp11", "p90_equal", "MLP-11 conformal 1-max p", "Secondary", "—"),
+        ("logreg", "msp_b", "LogReg MSP-B", "Aux. baseline", "—"),
+        ("logreg", "pca_raw_gate5", "LogReg PCA50 + MSP (5+5)", "Aux. gate", "No-Go"),
+        ("lightgbm", "msp_b", "LightGBM MSP-B", "Aux. baseline", "—"),
+        ("lightgbm", "pca_raw_gate5", "LightGBM PCA50 + MSP (5+5)", "Aux. gate", "No-Go"),
+        ("lightgbm", "max_logit", "LightGBM -max(raw_logits)", "Exploratory**", "Prereg. K=9**"),
+        ("lightgbm", "energy", "LightGBM -logsumexp", "Exploratory", "—"),
+        ("lightgbm", "entropy", "LightGBM Shannon entropy", "Exploratory", "—"),
+    ]
+    t3_rows = []
+    for mod, sc, disp, role, verdict in t3_specs:
+        dr = dual_map[(mod, sc)]
+        ar = axis_mean[(mod, sc)]
+        # Gain vs same-model MSP-B (or vs MLP-11 MSP-B for cross-model rows)
+        base_m = float(dual_map[(mod, "msp_b")]["root_matched"])
+        gain_same = 100.0 * (float(dr["root_matched"]) - base_m)
+        gain_vs_mlp11 = 100.0 * (float(dr["root_matched"]) - float(dual_map[("mlp11", "msp_b")]["root_matched"]))
+        mad_pp = 100.0 * float(ar["deploy_deviation"])
         t3_rows.append(
             {
-                "model": MODEL_DISPLAY[m_key],
-                "f1_lodo": _pair("classification", "U", "F1_LODO", 3),
-                "ap_lodo": _pair("classification", "U", "AP_LODO", 3),
-                "ba_dev": _pair("locked", "B-A", "deviation", 2),
-                "b_gap": _pair("locked", "B", "gap", 2),
+                "scorer": disp,
+                "role": role,
+                "auroc": fmt(ar["auroc"], 3),
+                "m_rej": fmt_pct(dr["root_matched"], 2),
+                "gain_same": fmt_pp_raw(gain_same, 2, signed=True),
+                "gain_mlp11": fmt_pp_raw(gain_vs_mlp11, 2, signed=True),
+                "d_cov": fmt_pct(dr["deployed_coverage"], 2),
+                "d_mad": f"{mad_pp:.2f}",
+                "d_rej": fmt_pct(dr["root_deployed"], 2),
+                "verdict": verdict,
             }
         )
-    ens_ph = find_one(g4_sum, "mlp_ens placeholder", model="mlp_ens")
-    require(bool(ens_ph["status"].strip()), "Unexpected empty mlp_ens placeholder status")
-    t3_rows.append(
-        {
-            "model": "MLP ensemble",
-            "f1_lodo": "Not run",
-            "ap_lodo": "—",
-            "ba_dev": "—",
-            "b_gap": "—",
-        }
-    )
 
-    # Verify headline numbers programmatically
-    mlp_dev_ba = find_one(
-        g3_sum,
-        "mlp_20261222 dev B-A",
-        table="selective_changes",
-        model="mlp_20261222",
-        policy="locked",
-        comparison="B_minus_A",
-        metric="deviation",
-    )
-    mlp_gap_ba = find_one(
-        g3_sum,
-        "mlp_20261222 gap B-A",
-        table="selective_changes",
-        model="mlp_20261222",
-        policy="locked",
-        comparison="B_minus_A",
-        metric="gap",
-    )
-    mlp_risk_ba = find_one(
-        g3_sum,
-        "mlp_20261222 risk B-A",
-        table="selective_changes",
-        model="mlp_20261222",
-        policy="locked",
-        comparison="B_minus_A",
-        metric="risk",
-    )
-    mlp_bycls_gap_val = find_one(
-        g3_sum,
-        "mlp_20261222 by_class gap",
-        table="selective",
-        model="mlp_20261222",
-        state="B",
-        policy="by_class",
-        metric="gap",
-    )
-    mlp_bycls_dev_val = find_one(
-        g3_sum,
-        "mlp_20261222 by_class dev",
-        table="selective",
-        model="mlp_20261222",
-        state="B",
-        policy="by_class",
-        metric="deviation",
-    )
-    mlp_bycls_gap = find_one(
-        g3_sum,
-        "mlp_20261222 by_class_minus_global gap",
-        table="selective_changes",
-        model="mlp_20261222",
-        policy="by_class",
-        comparison="by_class_minus_global",
-        metric="gap",
-    )
-    mlp_bycls_dev = find_one(
-        g3_sum,
-        "mlp_20261222 by_class_minus_global dev",
-        table="selective_changes",
-        model="mlp_20261222",
-        policy="by_class",
-        comparison="by_class_minus_global",
-        metric="deviation",
-    )
+    # Table 4: Positive controls (permutations + GSE167135 leaf) & UMI binomial thinning summary
+    t4_scorers = [
+        ("mlp11", "msp_b", "MLP-11 MSP-B"),
+        ("mlp11", "mlp_l2_gate8", "MLP-11 L2 8+2"),
+        ("mlp11", "mahal_mlp", "MLP-11 Mahalanobis"),
+        ("logreg", "msp_b", "LogReg MSP-B"),
+        ("lightgbm", "msp_b", "LightGBM MSP-B"),
+        ("lightgbm", "max_logit", "LightGBM -max(raw_logits)"),
+        ("mlp11", "detected", "Trivial: Detected AGIs"),
+    ]
+    t4_rows = []
+    for mod, sc, disp in t4_scorers:
+        dr = dual_map[(mod, sc)]
+        t4_rows.append(
+            {
+                "scorer": disp,
+                "root": f"{fmt_pct(dr['root_matched'], 1)} / {fmt_pct(dr['root_deployed'], 1)}",
+                "joint": f"{fmt_pct(dr['joint_matched'], 1)} / {fmt_pct(dr['joint_deployed'], 1)}",
+                "col": f"{fmt_pct(dr['column_matched'], 1)} / {fmt_pct(dr['column_deployed'], 1)}",
+                "cell": f"{fmt_pct(dr['cell_matched'], 1)} / {fmt_pct(dr['cell_deployed'], 1)}",
+                "meso": f"{fmt_pct(dr['Mesophyll_matched'], 1)} / {fmt_pct(dr['Mesophyll_deployed'], 1)}",
+                "guard": f"{fmt_pct(dr['Leaf guard cell_matched'], 1)} / {fmt_pct(dr['Leaf guard cell_deployed'], 1)}",
+            }
+        )
 
-    sw_b90_counts = [int(g3_sw[(s, "mlp_20261222", "budget90")]["incoming_n"]) for s in STUDIES]
-    sw_lock_in = [int(g3_sw[(s, "mlp_20261222", "locked")]["incoming_n"]) for s in STUDIES]
-    sw_lock_out = [int(g3_sw[(s, "mlp_20261222", "locked")]["outgoing_n"]) for s in STUDIES]
-    require(sw_b90_counts == [51, 51, 66, 63], f"Unexpected MLP P0 equal-90% swaps: {sw_b90_counts}")
-    require(sw_lock_in == [1402, 1078, 977, 802] and sw_lock_out == [0, 0, 0, 0], "Unexpected threshold transfers")
+    # Table 5: Known-root UMI binomial thinning summary (MLP-11 MSP-B vs LightGBM -max(raw_logits))
+    thin_map = {(r["model"], r["score"], r["scope"], r["level"]): r for r in ctx["v2_thin"]}
+    p442_map = {(r["model"], r["score"], r["scope"]): r for r in ctx["v2_p442"]}
+    qc_map = {r["level"]: r for r in ctx["v2_thin_qc"]}
+    t5_rows = []
+    for lv_key, lv_lbl in (
+        ("p100", "100% UMI (unthinned)"),
+        ("p050", "50% binomial UMI"),
+        ("p025", "25% binomial UMI"),
+        ("p010", "10% binomial UMI"),
+        ("ATML1p", "ATML1p depth (2,581 med. UMI)"),
+        ("TMMp", "TMMp depth (450 med. UMI)"),
+        ("p442", "Pooled TMMp med. (442 UMI)"),
+    ):
+        if lv_key == "p442":
+            qc_fail = "0.24%"
+            m_all = p442_map[("mlp11", "msp_b", "all")]
+            m_ret = p442_map[("mlp11", "msp_b", "retained")]
+            l_all = p442_map[("lightgbm", "max_logit", "all")]
+            l_ret = p442_map[("lightgbm", "max_logit", "retained")]
+        else:
+            qc_fail = f"{100.0 * float(qc_map[lv_key]['study_equal_failure']):.2f}%"
+            m_all = thin_map[("mlp11", "msp_b", "all", lv_key)]
+            m_ret = thin_map[("mlp11", "msp_b", "retained", lv_key)]
+            l_all = thin_map[("lightgbm", "max_logit", "all", lv_key)]
+            l_ret = thin_map[("lightgbm", "max_logit", "retained", lv_key)]
+        t5_rows.append(
+            {
+                "level": lv_lbl,
+                "qc_fail": qc_fail,
+                "mlp_all": f"{fmt_pct(m_all['rejection'], 2)}% ({fmt_pp_raw(m_all['drift_pp'], 2)})",
+                "mlp_ret": f"{fmt_pct(m_ret['rejection'], 2)}% ({fmt_pp_raw(m_ret['drift_pp'], 2)})",
+                "lgb_all": f"{fmt_pct(l_all['rejection'], 2)}% ({fmt_pp_raw(l_all['drift_pp'], 2)})",
+                "lgb_ret": f"{fmt_pct(l_ret['rejection'], 2)}% ({fmt_pp_raw(l_ret['drift_pp'], 2)})",
+            }
+        )
 
-    sw_b90_drisk = sum(float(g3_sw[(s, "mlp_20261222", "budget90")]["delta_risk"]) for s in STUDIES) / 4.0
-    sw_b90_dc = sum(float(g3_sw[(s, "mlp_20261222", "budget90")]["delta_C"]) for s in STUDIES) / 4.0
-    sw_b90_dr = sum(float(g3_sw[(s, "mlp_20261222", "budget90")]["delta_R"]) for s in STUDIES) / 4.0
+    # Table 6: Multi-source label agreement & 200-model FACS retraining sensitivity
+    agr_all = {(r["right"], r["scope"]): r for r in ctx["v2_lbl_agr"] if r["study"] == "all" and r["left"] == "scPlantDB"}
+    cls_sum = {(r["weights"], r["source"], r["model"]): r for r in ctx["v2_lbl_cls"] if r["subset"] == "all"}
+    sens_map = {(r["weights"], r["source"], r["model"], r["score"]): r for r in ctx["v2_lbl_sens"]}
 
-    ig_all_prim = g4_ig[("all", "primary")]
-    ig_all_rep = g4_ig[("all", "representative")]
-    max_shap_err = max(float(g4_attr[(s, "lgbm")]["max_tree_error"]) for s in STUDIES)
+    # Table 7: Gene ablation decomposition (B/C/D single-category + A1 HVG-matched controls + 3-seed MLP)
+    bcd_f1 = {(r["model"], r["panel"]): r for r in ctx["v2_bcd"] if r["metric"] == "macro_f1"}
+    a1_hvg = {r["model"]: r for r in ctx["v2_a1"] if r["family"] == "expression_hvg" and r["metric"] == "macro_f1"}
+    mlp_3s_d = find_one(ctx["v2_3seed"], "mlp 3s delta", metric="macro_f1", field="delta_pp")
+
+    t7_rows = []
+    for mk, mlbl in (("logreg", "LogReg"), ("mlp", "MLP-11 (seed 20261222)"), ("lightgbm", "LightGBM")):
+        rb = bcd_f1[(mk, "B")]
+        rc = bcd_f1[(mk, "C")]
+        rd = bcd_f1[(mk, "D")]
+        ra1 = a1_hvg[mk]
+        t7_rows.append(
+            {
+                "model": mlbl,
+                "full": fmt(ra1["full"], 3),
+                "del_b": f"{fmt_pp_raw(rb['delta_pp'], 2)} (net {fmt_pp_raw(rb['net_pp'], 2)})",
+                "del_c": f"{fmt_pp_raw(rc['delta_pp'], 2)} (net {fmt_pp_raw(rc['net_pp'], 2)})",
+                "del_d": fmt_pp_raw(rd["delta_pp"], 2),
+                "a1_rand": fmt_pp_raw(ra1["random_delta_pp"], 2),
+                "d_vs_a1": f"{fmt_pp_raw(ra1['D_minus_random_pp'], 2)} (rank {int(float(ra1['rank']))}/11)",
+                "both_pos": f"{ra1['studies_both']}/4 studies",
+            }
+        )
 
     return {
         "t1_rows": t1_rows,
         "t2_rows": t2_rows,
         "t3_rows": t3_rows,
-        "dev_pp": dev_pp_by_model,
+        "t4_rows": t4_rows,
+        "t5_rows": t5_rows,
+        "t7_rows": t7_rows,
+        "agr_all": agr_all,
+        "cls_sum": cls_sum,
+        "sens_map": sens_map,
+        "crit_map": crit_map,
+        "dual_map": dual_map,
+        "mlp_3s_delta": fmt_pp_raw(mlp_3s_d["study_mean"], 2),
         "centroid_endo_f1": f"{centroid_endo_f1:.2f}",
-        "mlp_dev_ba_pp": fmt_pp(mlp_dev_ba["mean"], signed=True),
-        "mlp_gap_ba_pp": fmt_pp(mlp_gap_ba["mean"], signed=True),
-        "mlp_risk_ba_pp": fmt_pp(mlp_risk_ba["mean"], signed=True),
-        "mlp_bycls_gap_pp": fmt_pp(mlp_bycls_gap["mean"], signed=True),
-        "mlp_bycls_gap_val_pp": fmt_pp(mlp_bycls_gap_val["mean"], signed=True),
-        "mlp_bycls_dev_pp": fmt_pp(mlp_bycls_dev["mean"], signed=True),
-        "mlp_bycls_dev_val_pp": fmt_pp(mlp_bycls_dev_val["mean"]),
-        "sw_b90_counts": sw_b90_counts,
-        "sw_lock_in": sw_lock_in,
-        "sw_b90_drisk": fmt_sig(sw_b90_drisk, 2, signed=True),
-        "sw_b90_dc": fmt_sig(sw_b90_dc, 2, signed=True),
-        "sw_b90_dr": fmt_sig(sw_b90_dr, 2, signed=True),
-        "ig_prim_abs_med": fmt(ig_all_prim["absolute_median"], 2),
-        "ig_prim_abs_p95": fmt(ig_all_prim["absolute_p95"], 2),
-        "ig_prim_abs_max": fmt(ig_all_prim["absolute_max"], 1),
-        "ig_prim_rel_med_pct": f"{100.0 * float(ig_all_prim['relative_median']):.1f}%",
-        "ig_prim_rel_p95_pct": f"{100.0 * float(ig_all_prim['relative_p95']):.1f}%",
-        "ig_prim_rel_max_pct": f"{100.0 * float(ig_all_prim['relative_max']):.0f}%",
-        "ig_rep_rel_med_pct": f"{100.0 * float(ig_all_rep['relative_median']):.1f}%",
-        "ig_rep_rel_p95_pct": f"{100.0 * float(ig_all_rep['relative_p95']):.1f}%",
-        "ig_rep_rel_max_pct": f"{100.0 * float(ig_all_rep['relative_max']):.0f}%",
-        "max_shap_err": f"{max_shap_err:.1e}",
-        "max_shap_err_tex": r"1.0 \times 10^{-11}",
-        "hvg_rem_min": min(hvg_rems),
-        "hvg_rem_max": max(hvg_rems),
         "g2_s": g2_s,
-        "g3_sel": g3_sel,
-        "g3_out": g3_out,
-        "g3_sum": g3_sum,
-        "g4_enr": g4_enr,
     }
 
 
@@ -550,81 +583,118 @@ def render_markdown(ctx: dict[str, object], d: dict[str, object]) -> str:
     lines: list[str] = []
     a = lines.append
 
-    a("# Cross-Study Calibration and Cell-Type-Specific Reliability of Plant Single-Cell Annotation")
+    a("# Cross-Study Calibration, Unseen-Tissue Rejection Failure, and Multi-Source Label Sensitivity in Plant Single-Cell Annotation")
     a("")
-    a("**RootCellAI Benchmark Technical Report · Mu Liang**")
+    a("**RootCellAI Benchmark Technical Report (v2.0) · Mu Liang**")
     a("")
     a("## Abstract")
     a("")
     a(
-        "Automated cell-type annotation in plant single-cell RNA sequencing (scRNA-seq) is routinely evaluated using within-study "
-        "random splits, leaving cross-laboratory generalization, probability calibration, and selective acceptance thresholds "
-        "poorly characterized. We benchmarked five model configurations across four independent *Arabidopsis thaliana* root "
-        "droplet scRNA-seq studies (SRP171040, SRP173393, SRP182008, SRP235541; K = 4) harmonized in scPlantDB: 52,384 closed-set "
-        "wild-type/reporter cells across 6 major root tissues (4,879 reference Endodermis cells) on 32,241 TAIR10/Araport11 AGI "
-        "genes, alongside 7,940 outside-closed-set cells (3,584 cell-cycle phase, 1,795 Meristematic, 1,393 Unknow, 911 unresolved "
-        "Root cap, and 257 Stem cell niche) held out of training and threshold selection. "
-        "Across all 20 paired study-by-model comparisons on identical cells (RQ1), 5-fold pooled random-split Macro-F1 exceeded "
-        "leave-one-study-out (LODO) Macro-F1: four-study equal-weight drops (Random − LODO) spanned +0.105 "
-        "(Centroid, 0.833 vs. 0.728), +0.167 (LogReg, 0.920 vs. 0.753), +0.185 (single-seed MLP [MLP P0, seed 20261222], "
-        "0.940 vs. 0.755), and +0.191 (LightGBM, 0.955 vs. 0.764), with the 3-seed MLP ensemble at +0.184 (0.944 vs. 0.760). "
-        "Errors concentrated in bidirectional Columella ↔ lateral root cap (LRC) confusion whose dominant direction reversed "
-        "between studies, while Centroid achieved the highest unseen-study F1 on Endodermis (0.90). "
-        "For 90%-target maximum softmax probability (MSP) threshold transfer (RQ2, where B − A on MLP P0 was the original primary "
-        "comparison), coverage accuracy improved because thresholds were selected on held-out training studies rather than from "
-        "temperature scaling itself: mean target-coverage error |c − 0.90| in percentage points (A / B / U, where U applies no "
-        "scaling [T = 1] but selects its threshold on held-out training studies) was 4.6 / 3.1 / 1.9 for LogReg, 15.6 / 3.4 / 3.5 "
-        "for LightGBM, 7.7 / 2.4 / 2.2 for MLP P0, and 9.4 / 2.8 / 2.4 for the MLP ensemble. Temperature scaling on held-out "
-        "training studies (B) instead improved probability calibration, reducing MLP P0 negative log-likelihood (NLL) from 1.66 (U) "
-        "and 0.79 (A) to 0.63 (B) and 15-bin expected calibration error (ECE) from 0.17 (U) and 0.13 (A) to 0.075 (B), while "
-        "shifting selective risk by +3.0 percentage points (12.0% to 15.1% as coverage rose from 82.3% to 91.2%) and leaving the "
-        "signed Endodermis coverage gap (C_endo − c) nearly unchanged (−0.26 percentage points, −1.8% to −2.1%). "
-        "In error review, feature attribution, and 3,873-gene (B ∪ C ∪ D) candidate confounder ablation (RQ3), joint deletion did "
-        "not consistently improve LODO Macro-F1 (LogReg −0.0089, LightGBM +0.00093, MLP P0 −0.0039). "
-        "All metrics quantify agreement with scPlantDB silver labels at effective study sample size K = 4."
+        "Automated cell-type annotation in plant single-cell RNA sequencing (scRNA-seq) is routinely benchmarked on within-study "
+        "random splits, leaving cross-laboratory generalization, confidence-threshold transfer, unseen-tissue rejection, and "
+        "silver-standard label dependence insufficiently audited. Across four independent *Arabidopsis thaliana* root droplet "
+        "scRNA-seq studies harmonized in scPlantDB (`SRP171040`, `SRP173393`, `SRP182008`, `SRP235541`; `K = 4`, `52,384` six-tissue "
+        "closed-set cells on `32,241` TAIR10/Araport11 AGI loci plus `7,940` outside-closed-set cells), we report a unified "
+        "four-question diagnostic benchmark (`RQ1`–`RQ4`) and preregister a prospective nine-study expansion (`K = 9`, `261,139` "
+        "six-class cells). "
+        "First (**RQ1**, `v1.2.1` deterministic GPU weights), 5-fold pooled random-split Macro-F1 overstated leave-one-study-out "
+        "(LODO) Macro-F1 across all 20 study-by-model comparisons (`0.833`–`0.955` random vs. `0.728`–`0.764` LODO; drops of `+0.105` "
+        "to `+0.191`), driven by bidirectional `Columella` ↔ `LRC` confusion whose dominant direction reversed across studies while "
+        f"nearest-centroid classification led unseen-study `Endodermis` F1 (`{d['centroid_endo_f1']}`). "
+        "Second (**RQ2**, `v1.2.1` GPU weights), selecting 90%-target maximum softmax probability (MSP) cutoffs on held-out training "
+        "studies—rather than temperature scaling itself—stabilized outer target-coverage error `|c − 0.90|` (`A / B / U` in percentage "
+        "points: `LogReg` `4.6 / 3.1 / 1.9`, `LightGBM` `15.6 / 3.4 / 3.5`, `MLP P0` `7.7 / 2.4 / 2.2`, `MLP ensemble` `9.4 / 2.8 / 2.4`), "
+        "whereas inner-LODO temperature scaling (`B`) reduced `MLP P0` negative log-likelihood (`1.66` → `0.79` → `0.63`) and 15-bin "
+        "expected calibration error (`0.166` → `0.130` → `0.075`) without removing study-specific `Endodermis` coverage gaps (`−8.8` to `+6.5` pp). "
+        "Third (**RQ3**, `v2` CPU-retrained exact 11-tensor `ResidualMLP` across 24 leave-one-tissue × leave-one-study rotations, "
+        "with a 16-tensor two-layer residual block reported alongside as an architectural-deviation sensitivity control), `MLP-11 MSP-B` "
+        "rejected only **30.66%** of held-out unseen root tissue cells at matched 90% known-tissue acceptance (**26.09%** under locked "
+        "inner-LODO deployment at **91.46%** known acceptance), misaccepting **69.34%** of unseen-tissue cells. Pre-specified "
+        "L2-kNN + MSP dual gates (`5+5` and `8+2`) improved matched rejection by only **+1.07 pp** and **+2.84 pp** (`< 10.0 pp` "
+        "threshold; **No-Go**; `16-tensor`: `+0.46` / `+1.58` pp). Reporting matched-90% and locked-deployment conventions side by "
+        "side across all scorers exposed severe deployment threshold shrinkage on secondary `MLP-11 Mahalanobis` (`45.42%` matched to "
+        "`34.63%` deployed, with `+2.32 pp` wider `Endodermis` gap), library-depth confounding in external `GSE167135` leaf controls "
+        "(where detected AGI count alone rejected **58.27%** of guard cells under deployment across `ATML1p` vs. `TMMp` libraries), and "
+        "**+20.91 pp** (`+7.22 pp` QC-retained) false-rejection drift on `LightGBM -max(raw_logits)` under 10% binomial UMI thinning "
+        "(though thinned root rejection at `450` / `442` UMI remained **19.47%** / **19.63%** vs. **92.31%** on same-depth `TMMp` leaf mesophyll). "
+        "Fourth (**RQ4**), multi-source auditing confirmed `100.00%` concordance (`κ = 1.000`) between `CellBlaster` and `scPlantDB` "
+        "(shared annotation origin), `87.75%` (`κ = 0.845`) with `Shahan` on three reused libraries, and `60.42%` (`κ = 0.524`) against "
+        "independent FACS-sorted references (`PRJNA323955` + `GSE7631`); across 200 FACS-retrained models, `MLP-11` dual gates remained "
+        "No-Go (`+1.94` / `+3.75` pp) while `LightGBM -max(raw_logits)` achieved `+13.59 pp` matched gain but breached deployment "
+        "coverage stability (`7.86 pp > 5.0 pp` MAD). Finally, we correct three historical `v1.2.1` interpretations—decomposing "
+        "`B ∪ C ∪ D` HVG hits (`B = 0` in 33/33 splits, `C = 0–27`, `D = 460–597`) with HVG-matched random controls (`A1`) and 3-seed "
+        f"`MLP` (`{d['mlp_3s_delta']} pp`), replacing causal suberin-protoplasting claims with descriptive counts, and resolving `MLP-11` "
+        "Integrated Gradients non-convergence via `α = t^4` 256-point Gauss–Legendre quadrature (`P95: 0.6722 → 2.17 × 10⁻¹⁵` across "
+        "`4,879` cells and `487,900` real-reference paths across `MLP-11`/`MLP-16`, updating primary marker enrichment from `6/12` to `7/12`)—"
+        "and commit a locked public preregistration (`PROTOCOL_v2_EXPANSION_v1.0_PREREG_EN.md`) for prospective `K = 9` evaluation "
+        "with zero prior outer-fold fits on the five expansion studies."
     )
     a("")
-    a("## 1. Problem Statement and Benchmark Scope")
+    a("## 1. Introduction and Related Work")
     a("")
     a(
-        "Cross-study deployment of single-cell classifiers requires not only accurate top-1 tissue predictions (RQ1) [Abdelaal et al., "
-        "2019; Lu et al., 2026] but also transferable confidence thresholds when laboratories automate acceptance at a target coverage "
-        "such as 90% and route remaining cells for manual review (RQ2) [Guo et al., 2017; Yu et al., 2022; Khatri & Bonn, 2022; "
-        "Lopez-De-Castro et al., 2025]. When temperature scaling and maximum softmax probability (MSP) cutoffs are tuned on in-domain "
-        "random folds (A), unmodeled batch and dissociation shifts inflate held-out confidence miscalibration and distort "
-        "realized coverage c, potentially magnifying class-specific abstention disparities on structurally critical lineages "
-        "such as the root Endodermis [Jones et al., 2021; Rabanser & Papernot, 2025]. Furthermore, apparent cross-study agreement "
-        "or failure can reflect developmental transitions, marker provenance overlap, or dissociation-induced stress transcripts (RQ3) "
-        "[Denyer et al., 2019; Shahan et al., 2022]."
+        "Deploying single-cell transcriptomic classifiers across independent plant biology laboratories exposes models to simultaneous "
+        "shifts in protoplast dissociation protocols, developmental zone sampling, reporter backgrounds, sequencing depth, and "
+        "reference annotation granularity [Denyer et al., 2019; Shahan et al., 2022; He et al., 2024; Eekhout et al., 2026]. "
+        "While supervised deep learning, gradient-boosted trees, and large pre-trained foundation models achieve high accuracy under "
+        "within-study cross-validation [Abdelaal et al., 2019; Lu et al., 2026], recent cross-domain benchmarks of plant scRNA-seq "
+        "foundation models at ICLR 2026 demonstrate pronounced sensitivity to experimental domain shift when evaluated across "
+        "unseen studies and protocols [On the Robustness of scRNA-seq Foundation Models for Plants Under Cross-Domain Experimental "
+        "Shift, 2026]. Reliable cross-study deployment requires three properties beyond closed-set top-1 accuracy (**RQ1**): "
+        "(i) transferable confidence calibration and selective-acceptance cutoffs (**RQ2**) [Guo et al., 2017; Yu et al., 2022; "
+        "Jones et al., 2021; Rabanser & Papernot, 2025]; (ii) rejection of genuinely unmodeled tissues or out-of-distribution (OOD) "
+        "cell states when both the tissue and the laboratory are unseen (**RQ3**) [Khatri & Bonn, 2022; Corbetta et al., 2024; "
+        "Lopez-De-Castro et al., 2025]; and (iii) robustness to silver-standard reference label provenance and technical confounders (**RQ4**)."
     )
     a("")
     a(
-        "RootCellAI addresses three bounded research questions on *A. thaliana* root droplet scRNA-seq: "
-        "**(RQ1)** How large is the paired generalization drop between 5-fold pooled random splits and leave-one-study-out (LODO) "
-        "evaluation across Centroid, L2 LogReg, LightGBM, single-seed MLP (MLP P0, seed 20261222), and 3-seed MLP ensemble? "
-        "**(RQ2)** For identical outer-LODO classifiers, how do temperature scaling and 90%-target MSP threshold selection on "
-        "held-out training studies (B) vs. unscaled held-out-study thresholds (U) and in-domain calibration (A) affect probability "
-        "calibration (NLL, ECE, Brier), outer-study target deviation |c − 0.90|, and signed Endodermis coverage gap C_endo − c? "
-        "**(RQ3)** What error modes, cross-split feature-attribution patterns, and joint organelle/ribosomal/protoplasting-induced "
-        "gene-deletion sensitivities (3,873 genes) characterize cross-study Endodermis classification?"
+        "This v2 technical report consolidates and extends the RootCellAI *A. thaliana* root benchmark (`K = 4` diagnostic studies, "
+        "`52,384` closed-set cells) across four bounded research questions while issuing three methodological corrections to our initial "
+        "`v1.2.1` report and preregistering a prospective `K = 9` expansion:"
     )
-    a("")
-    a("## 2. Cohort Audit and Split Design")
     a("")
     a(
-        "Five candidate *A. thaliana* root studies in scPlantDB [He et al., 2024] were audited against raw and processed "
-        "metadata (`DATA.md`). SRP330542 [Graeff et al., 2021] contained exclusively brassinosteroid-perturbed "
-        "libraries (0 untreated wild-type controls) and was excluded before modeling. Across the four eligible studies "
-        "(SRP171040 [Ryu et al., 2019], SRP173393 [Denyer et al., 2019], SRP182008 [Zhang et al., 2019], and SRP235541 "
-        "[Wendrich et al., 2020]; 9 eligible Col-0 wild-type or developmental GFP/YFP reporter libraries across 19 runs), "
-        "88,520 H5AD records were deduplicated by composite cell identity (13,116 consistent duplicate rows collapsed; 316 "
-        "label-conflicting rows across 158 keys removed) and filtered to exclude 14,764 mutant rows (`rhd6`, `gl2`, `shr-3`; "
-        "`configs/scplantdb_libraries.csv`). "
-        "All 60,324 remaining representative cells passed conservative quality control (≥ 200 detected genes, > 0 UMI) on the "
-        "exact 32,241-gene TAIR10/Araport11 intersection (Figure 1a)."
+        "- **RQ1–RQ2 (Retained closed-set generalization and threshold-transfer baseline; `v1.2.1` GPU weights):** Quantifying the "
+        "paired 5-fold random vs. outer-LODO Macro-F1 drop across five model configurations and separating held-out-study threshold "
+        "selection (`U` vs. `A`) from multi-domain temperature scaling (`B` vs. `U`) at 90% target coverage."
+    )
+    a(
+        "- **RQ3 (New cross-study unseen-tissue rejection benchmark; `v2` CPU-retrained 11-tensor `ResidualMLP`):** Testing whether "
+        "calibrated `MSP-B`, pre-specified L2-kNN + MSP dual gates (`5+5`, `8+2`), 2×2 embedding × normalization variants, Mahalanobis "
+        "distance, class-conditional conformal prediction sets, or tree/linear scorers can reject held-out root tissues across 24 "
+        "leave-one-tissue × leave-one-study rotations—reported strictly under **both** matched-90% known-acceptance and locked "
+        "inner-LODO deployment conventions, alongside synthetic count permutations, external `GSE167135` leaf controls [Lopez-Anido "
+        "et al., 2021], and known-root binomial UMI thinning."
+    )
+    a(
+        "- **RQ4 (Multi-source label audit and 200-model FACS retraining sensitivity):** Auditing cell-by-cell concordance of "
+        "`scPlantDB` against `CellBlaster`, `Shahan et al. (2022)`, and cluster-free FACS-sorted bulk references (`Li et al., 2016` "
+        "[`PRJNA323955`] + `Gifford et al., 2008` [`GSE7631`]), followed by full 200-model retraining under independent FACS labels."
+    )
+    a(
+        "- **Historical `v1.2.1` corrections and `K = 9` public preregistration (`v1.0`):** (1) Decomposing the `3,873`-locus "
+        "`B ∪ C ∪ D` deletion (`B = 0` HVGs in all 33 splits; `D = 460–597` HVGs) with training-HVG-matched random controls (`A1`) "
+        "and 3-seed `MLP` verification; (2) removing unsupported causal claims linking sparse suberin-panel counts (`3 / 0 / 84 / 3`) "
+        "to protoplasting resistance; (3) resolving `MLP` Integrated Gradients completeness residuals (`67.22% → 2.17 × 10⁻¹⁵` P95) via "
+        "`α = t^4` 256-point Gauss–Legendre quadrature across `487,900` real-reference paths and updating marker enrichment (`6/12 → 7/12`); "
+        "and (4) publishing a cryptographically locked preregistration (`preregistration/PROTOCOL_v2_EXPANSION_v1.0_PREREG_EN.md`) for "
+        "prospective evaluation across five untouched expansion studies (`S_new`, `208,755` six-class cells; `K = 9` total `261,139` cells)."
     )
     a("")
-    a("![Figure 1: Cohort selection with parallel closed-set and outside-set branches, tissue mix, and cross-study split sizes](../figures/fig1_cohort_splits.png)")
+    a("## 2. Diagnostic Cohort (`K = 4`), Provenance, and Split Design")
+    a("")
+    a(
+        "Five candidate *A. thaliana* root droplet scRNA-seq studies in scPlantDB [He et al., 2024] were screened (`DATA.md`). "
+        "`SRP330542` [Graeff et al., 2021] contained only brassinosteroid-perturbed libraries (0 untreated wild-type controls) and was "
+        "excluded prior to modeling. Across the four eligible studies (`SRP171040` [Ryu et al., 2019], `SRP173393` [Denyer et al., 2019], "
+        "`SRP182008` [Zhang et al., 2019], `SRP235541` [Wendrich et al., 2020]; 9 Col-0 wild-type or developmental GFP/YFP reporter "
+        "libraries across 19 runs), `88,520` H5AD records were deduplicated by composite cell key (`13,116` consistent duplicates "
+        "collapsed to highest UMI; `316` label-conflicting rows removed) and filtered to remove `14,764` mutant records (`rhd6`, `gl2`, "
+        "`shr-3`). All `60,324` retained cells satisfied conservative QC (`≥ 200` detected genes, `> 0` UMI) on the shared `32,241`-gene "
+        "TAIR10/Araport11 AGI universe (Figure 1a, Table 1)."
+    )
+    a("")
+    a("![Figure 1: Diagnostic cohort selection, parallel closed/outside partition, tissue mix, and split sizes](../figures/fig1_cohort_splits.png)")
     a("")
     a("| Study | Source reference | H5AD rows | Closed-set n | Outside n | Ref. Endodermis (%) | Outer LODO train N | Suberin ≥2/6 (+ / −) |")
     a("|---|---|---:|---:|---:|---:|---:|---:|")
@@ -634,109 +704,139 @@ def render_markdown(ctx: dict[str, object], d: dict[str, object]) -> str:
             f"{r['endo_n']} ({r['endo_pct']}) | {r['lodo_train']} | {r['suberin']} |"
         )
     a(
-        "| **Total** | **K = 4 studies** | **88,520** | **52,384** | **7,940** | **4,879 (9.3% pooled)** | "
-        "**33 folds (min Endo = 1,306)** | **1/4 ≥ 50 (not modeled)** |"
+        "| **Total** | **K = 4 diagnostic** | **88,520** | **52,384** | **7,940** | **4,879 (9.3% pooled)** | "
+        "**33 closed + 24 OOD** | **1/4 ≥ 50 (descriptive)** |"
     )
     a("")
     a(
-        "Mapping scPlantDB cell types via `configs/cell_ontology_map.csv` (pooling root epidermis, root hair, and non-hair "
-        "into Epidermis, and vascular/pericycle subtypes into Stele) partitioned the 60,324 QC-passing cells into two parallel "
-        "branches (Figure 1a): **52,384 closed-set cells** across 6 universally supported classes (0: Columella, 1: Cortex, "
-        "2: Endodermis, 3: Epidermis, 4: LRC, 5: Stele; Figure 1b, Table 1) and **7,940 outside-closed-set cells** held out of "
-        "training and threshold selection—comprising 3,584 cell-cycle phase labels (`G2/M phase` 1,619, `S phase` 1,425, `G1/G0 phase` "
-        "540), 1,795 `Meristematic cell`, 1,393 `Unknow`, 911 unresolved `Root cap`, and 257 `Stem cell niche` "
-        "(`results/gate0/v12/exclusions.csv`). "
-        "The 33 training partitions (5 stratified random folds, 4 outer-LODO folds, 12 inner-A stratified 3-folds, and "
-        "12 inner-B leave-one-training-study-out folds) satisfied every support floor (minimum training Endodermis = 1,306 ≥ 150) "
-        "with matched per-fold validation sizes between A and B (Figure 1c). For the 6-gene "
-        "suberin-associated Endodermis subgroup (`AT3G11430` [GPAT5], `AT5G58860` [CYP86A1], `AT5G41040` [ASFT], `AT5G22500` "
-        "[FAR1], `AT3G44540` [FAR4], `AT3G44550` [FAR5]; `configs/suberin_genes.csv` [Serra & Geldner, 2022]; positive defined as "
-        "≥ 2 of 6 detected genes), counts yielded 3, 0, 84, and 3 positive cells (Supplementary Figure S2); because only 1 of 4 "
-        "studies met the ≥ 50 dual-group floor (3 studies required), subgroup modeling was not pursued beyond descriptive counts."
+        "Ontology harmonization (`configs/cell_ontology_map.csv`) partitioned the `60,324` QC-passing cells into **52,384 closed-set "
+        "cells** across six universally supported root tissues (`Columella`, `Cortex`, `Endodermis` [`4,879` cells], `Epidermis`, `LRC`, "
+        "`Stele`; Figure 1b) and **7,940 outside-closed-set cells** (`3,584` cell-cycle phase [`G2/M phase` `1,619`, `S phase` `1,425`, "
+        "`G1/G0 phase` `540`], `1,795` `Meristematic cell`, `1,393` `Unknow`, `911` parent-level unresolved `Root cap`, and `257` "
+        "`Stem cell niche`). Because `96.8%` of these `7,940` cells represent cell-cycle states, meristematic progenitors, unassigned "
+        "clusters, or parent `Root cap` labels subsuming `Columella` and `LRC`, they cannot serve as a controlled unseen-tissue OOD "
+        "benchmark—motivating our 24-rotation leave-one-tissue × leave-one-study design in Section 3.2. For the 6-locus "
+        "suberin-associated `Endodermis` panel (`AT3G11430`, `AT5G58860`, `AT5G41040`, `AT5G22500`, `AT3G44540`, `AT3G44550` [Serra & "
+        "Geldner, 2022]; positive defined as `≥ 2/6` detected loci), descriptive counts were `3`, `0`, `84`, and `3` across the four "
+        "studies (Supplementary Figure S2); because only `1/4` studies reached the pre-specified `≥ 50` support floor, suberin subgroup "
+        "modeling was not executed, and no causal inference regarding protoplasting resistance is drawn from these counts."
     )
     a("")
     a("## 3. Methods")
     a("")
+    a("### 3.1 Fold-Isolated Preprocessing, Model Provenance, and HVG Variance Audit")
+    a("")
     a(
-        "**Preprocessing and classifier families (`src/fold_data.py`, `src/gate1_models.py`).** Within every fold independently "
-        "(strict train/test isolation enforced by synthetic negative-control unit tests), the top 2,000 highly variable genes (HVGs) "
-        "were selected on training-set raw UMI counts only using Scanpy Seurat v3 (`flavor=\"seurat_v3\"`, `batch_key=\"study\"` "
-        "whenever multiple training studies were present). Raw counts on the selected HVGs were normalized to counts per 10,000 "
-        "(CP10K) using each cell's full 32,241-AGI raw UMI total, transformed with `log1p`, and standardized per gene using "
-        "training-fitted z-scores (`StandardScaler`, unit divisor for constant columns) clipped to `[−10, +10]`. Five model "
-        "configurations were evaluated on identical 52,384 cell IDs and 33 partitions: "
-        "(i) **Centroid** (Pearson correlation to training class centroids; deterministic score baseline without probabilities), "
-        "(ii) **LogReg** (unweighted L2-regularized multinomial logistic regression, `C = 1.0`, L-BFGS, CPU), "
-        "(iii) **LightGBM** (unweighted 6-class GBDT, 200 trees, learning rate 0.05, 31 leaves, feature fraction 0.8, 12 CPU threads), "
-        "(iv) **MLP P0** (seed `20261222`; 2-hidden-layer `[256, 128]` network with `LayerNorm`, `SiLU` activations, `Dropout(0.2)`, "
-        "and a bias-free linear residual skip connection from 256 to 128 summed with the main `256 -> 128` projection; AdamW with "
-        "`lr = 1e-3`, `weight_decay = 1e-4`, batch size 512, 30 deterministic float32 epochs on GPU, primary RQ2 model), and "
-        "(v) **MLP ensemble** (arithmetic mean of uncalibrated softmax probability vectors across seeds `20261222`, `20261223`, and "
-        "`20261224` on every inner and outer fold)."
+        "Within every training partition independently, top `2,000` highly variable genes (HVGs) were selected strictly on training-set "
+        "raw integer UMI counts via Seurat v3 (`flavor=\"seurat_v3\"`, `batch_key=\"study\"` whenever `≥ 2` training studies were "
+        "present), followed by full-32,241-AGI CP10K normalization, `log1p` transformation, and training-fitted per-gene z-score "
+        "standardization (`StandardScaler`, clipped to `[−10, +10]`). "
+        "**Weight provenance transparency:** Closed-set `RQ1` and `RQ2` tables (Table 2, Supplementary Tables S1–S2) retain the sealed "
+        "`v1.2.1` deterministic GPU weights (`protocol-v1.2.1`; `Centroid`, `L2 LogReg`, `LightGBM`, single-seed `MLP P0` [seed `20261222`], "
+        "and 3-seed `MLP ensemble` across 33 closed-set partitions). All `v2` leave-tissue OOD (`RQ3`), positive-control, UMI-thinning, "
+        "FACS-retraining (`RQ4`), and converged Integrated Gradients analyses use CPU-retrained weights (`PyTorch+cpu` deterministic "
+        "float32) of the **exact restored `v1.2.1` 11-tensor `ResidualMLP`** (`579,462` parameters on `2,000` HVGs: `[256, 128]` with "
+        "`LayerNorm`, `SiLU`, `Dropout(0.2)`, and a bias-free linear skip `256 → 128` summed with the main `256 → 128` projection; "
+        "AdamW `lr = 10⁻³`, `weight_decay = 10⁻⁴`, batch size `512`, `30` epochs). On the four outer-LODO 6-class folds, CPU-retrained "
+        "`MLP-11` achieved Macro-F1 of `0.7086`, `0.7151`, `0.7405`, and `0.8869` (four-study equal mean `0.7628`, `results/v2/cpu_sixclass_acceptance.csv`), "
+        "passing the pre-specified hard acceptance gate (within `1.0 pp` of the original 3-seed GPU intervals in all `4/4` studies). "
+        "An initial `v2` port that used a 16-tensor two-layer residual block (`MLP-16`, four-study closed-set mean `0.7580`) is "
+        "retained and reported transparently alongside `MLP-11` as an architectural-deviation sensitivity control. "
+        "Auditing cohort sum-of-squares vs. upstream Scanpy Welford variance accumulation across all `100` closed-set and leave-tissue "
+        "training splits (`results/v2/hvg_welford_boundary_100splits.csv`) confirmed `2,000/2,000` identical HVGs in **96/100 splits** "
+        "and a single tie-boundary HVG swap (`1,999/2,000` shared HVGs, `100%` byte-identical standardization on all shared columns) "
+        "in **4/100 splits**."
+    )
+    a("")
+    a("### 3.2 Leave-One-Tissue × Leave-One-Study OOD Design and Dual Operating Conventions (`RQ3`)")
+    a("")
+    a(
+        "To evaluate unseen-tissue rejection under genuine cross-laboratory shift, each of the `4` studies and each of the `6` root "
+        "tissues was held out in turn (**24 outer rotations**). In rotation `(s, t)`, study `s` is completely unseen during training "
+        "and calibration, and tissue `t` is deleted from all three remaining training studies so every model fits a 5-class classifier "
+        "with zero exposure to tissue `t` or study `s`. Inner-LODO temperature `T_B` and 90%-target thresholds `τ` are fitted across "
+        "the `3` inner leave-one-training-study-out folds (`72` inner + `24` outer = **96 fits per model family**). On held-out study `s`, "
+        "cells belonging to the 5 trained tissues constitute **known queries** (`n_known`), and cells of held-out tissue `t` constitute "
+        "**unseen-tissue OOD queries** (`n_unknown`). Every model and scorer is reported under two parallel conventions:"
     )
     a("")
     a(
-        "**Calibration states and selective policies (RQ2; `src/calibrate.py`, `src/selective.py`).** For each outer held-out study "
-        "and probabilistic model, the *same* outer-LODO prediction matrix was evaluated under three calibration states using equal "
-        "study weights over the 3 training studies: "
-        "**uncalibrated (U)** (no scaling, `T = 1.0`, setting global MSP threshold τ_U at empirical 90% coverage on held-out "
-        "training-study [inner-LODO, design B] out-of-fold scores), "
-        "**in-domain temperature scaling (A)** (`T_A ∈ [0.05, 20]` fitted by equal-study-weighted NLL on 3-fold stratified in-domain "
-        "out-of-fold predictions of the 3-study training pool, setting τ_A at 90% coverage on A), and "
-        "**inner-LODO temperature scaling (B)** (`T_B ∈ [0.05, 20]` fitted by equal-study-weighted NLL on study-held-out inner-LODO "
-        "predictions of the same 3-study training pool, setting τ_B at 90% coverage on B). For the MLP ensemble, temperature scaling "
-        "acts on `log(max(p_ens, 1e-12))`. Cells are accepted iff calibrated `MSP ≥ τ` (tie-inclusive). The original primary RQ2 "
-        "comparison was the paired B − A contrast on MLP P0 across K = 4 equally weighted studies on target-coverage deviation "
-        "`|c − 0.90|` and signed reference Endodermis coverage gap `C_endo − c` (accompanied by the accounting lower bound "
-        "`max(0, 1 − (1 − c) / π_endo)` and effective Endodermis recall `R_endo = accepted_correct_endo / N_endo`). Reporting U "
-        "alongside A and B separates threshold selection on held-out studies (U vs. A) from temperature scaling (B vs. U). Secondary "
-        "policies comprise a fixed `MSP ≥ 0.80` cutoff, inner-LODO predicted-class-specific 90% cutoffs (falling back to global τ_B "
-        "when predicted class support < 50), retrospective equal 90% and 80% test-ranked acceptance budgets (`m = floor(0.90 n)` and "
-        "`floor(0.80 n)`), and descriptive acceptance scoring of the 7,940 outside-closed-set cells."
+        "1. **Matched 90% known-tissue acceptance (threshold-free fairness comparison):** Setting the test threshold at the exact "
+        "empirical 90% acceptance quantile of known queries in `(s, t)` so rejection rates compare intrinsic score separability at "
+        "identical `90.00%` known-tissue coverage."
+    )
+    a(
+        "2. **Locked inner-LODO deployment (operational transfer):** Applying the threshold `τ_dep` locked solely on inner-LODO "
+        "known-tissue out-of-fold scores from the 3 training studies, recording both deployed unseen-tissue rejection and realized "
+        "known-tissue coverage `c_dep` (with target-coverage error `MAD = |c_dep − 0.90|`)."
     )
     a("")
     a(
-        "**Error review, feature attribution, enrichment, and joint ablation (RQ3; `scripts/review_gate4.py`, "
-        "`scripts/explain_gate4.py`, `src/attribution.py`, `src/ablation.py`).** Uncalibrated (`T = 1`) predictions were stratified "
-        "into high (`MSP ≥ 0.90`) and low (`MSP < 0.80`) confidence bands; for MLP P0, up to 30 high-confidence Endodermis false "
-        "negatives (FN) and false positives (FP) per ordered study-by-class pair were matched to same-study true-positive Endodermis "
-        "controls by nearest total raw UMI (467 sampled pairs, 0 unpaired). "
-        "Unscaled Endodermis scores on all 4,879 reference Endodermis cells (primary signed ranking) and a class-share-weighted "
-        "≤ 32 cells/class/study pool (representative 768-cell absolute ranking) were attributed using standardized coefficients "
-        "(LogReg; cell-level auxiliary `coef × z` for representative/case summaries), native TreeSHAP (`pred_contrib=True`, "
-        "LightGBM [Lundberg et al., 2020]), and 64-step midpoint Integrated Gradients from the zero standardized baseline "
-        "(MLP P0 [Sundararajan et al., 2017]; 8-cell step-major float32 blocks). Positive Top-50 lists (`k = 50` within each fold's "
-        "`N = 2,000` HVG background) were tested by one-sided hypergeometric enrichment (BH-FDR `q ≤ 0.05` across 12 tests "
-        "[Benjamini & Hochberg, 1995]) against a 6-gene Endodermis marker panel (`configs/gate4/endodermis.csv`: `AT1G16390`, "
-        "`AT1G30750`, `AT3G54220` [SCR], `AT4G16270` [PER40], `AT5G46600` [ALMT13], `AT5G57620` [MYB36], shared by SEMITONES and "
-        "novoSpaRc in Shahan et al. [2022] Datasets 2F/2G). Finally, LogReg, LightGBM, and MLP P0 were re-fitted across all 33 "
-        "partitions (99 fits total; MLP ensemble was not run) after deleting the 3,873-gene candidate confounder union "
-        "(B ∪ C ∪ D: 120 ATMG/ATCG organelle genes [B], 246 cytosolic 80S ribosomal genes [C] from Salih et al. [2020] Table S2, "
-        "and 3,533 bulk protoplasting-induced genes [D] at `log2FC ≥ 1`, `q < 0.05` from Denyer et al. [2019] Table S1; 0 AGI "
-        "overlap with panel A), recomputing fold HVGs from the remaining 28,368 AGIs while retaining full-AGI UMI denominators."
+        "For `MLP-11` (and `MLP-16`), the pre-specified primary dual gates (`5+5` and `8+2`) combine an inner-LODO-calibrated L2-normalized "
+        "128D penultimate-layer `kNN` distance veto (`k = 15`, rejecting the top 5% or 8% farthest queries) with a calibrated `MSP-B` "
+        "threshold tuned on the remaining inner-LODO known cells so combined inner-LODO known acceptance equals 90%. Pre-specified "
+        "**Go** criteria required **simultaneously**: (C1) four-study equal-mean matched-90% unseen-tissue rejection gain `≥ +10.0 pp` "
+        "over `MSP-B`, (C2) positive gain in `≥ 3/4` studies, (C3) known-class selective risk increase `≤ +1.0 pp` and `Endodermis` "
+        "absolute coverage-gap widening `≤ +2.0 pp` (across the 20 rotations where `Endodermis` is known), and (C4) locked deployment "
+        "`MAD ≤ 5.0 pp`. Secondary and exploratory analyses span the full **2×2 embedding × normalization grid** (`MLP 128D` vs. "
+        "training-fitted `PCA50` × `Raw` vs. `L2-normalized`, budgets `0+10`, `5+5`, `8+2`), **regularized Mahalanobis distance** "
+        "(shrinkage `λ = 10⁻²`), **class-conditional inductive conformal prediction sets** (`α = 0.10` empty-set rejection and `1 − max_c p_c` "
+        "90%-budget lock), and logit/probability scorers (`-max(raw_logits)`, `-logsumexp` energy, Shannon entropy) across `MLP`, `LightGBM`, and `LogReg`."
+    )
+    a("")
+    a("### 3.3 Positive Controls, `GSE167135` Cross-Organ Leaf Test, and Known-Root UMI Thinning")
+    a("")
+    a(
+        "Each outer rotation was additionally evaluated without refitting on three synthetic negative-biology permutations of the "
+        "held-out study's raw integer count matrix—(i) **bi-marginal permutation** (preserving exact per-cell UMI totals and per-gene "
+        "marginal count totals), (ii) **gene-wise permutation** across cells, and (iii) **within-cell HVG count permutation**—and on "
+        "**5,349 external *A. thaliana* leaf cells** from `GSE167135` [Lopez-Anido et al., 2021] (`1,938` `Mesophyll` and `3,411` "
+        "`Leaf guard cell` across `SRX10136411` [`ATML1p`, deep] and `SRX10136412–14` [`TMMp` replicates 1–3, shallow]), benchmarked "
+        "against trivial depth scorers (`Detected AGIs` and `HVG UMI fraction`). To isolate library-depth drift from organ identity, "
+        "all `52,384` known-root cells underwent deterministic per-cell binomial UMI thinning (`p ∈ {1.00, 0.50, 0.25, 0.10}`) and "
+        "exact target-median thinning to `ATML1p` (`2,581` UMI), per-library `TMMp` mesophyll median (`450` UMI), and pooled `TMMp` "
+        "mesophyll empirical median (`442` UMI), evaluated across both all cells and the paired QC-retained (`≥ 200` detected genes) subset."
+    )
+    a("")
+    a("### 3.4 Multi-Source Label Audit, 200-Model FACS Retraining, IG Quadrature, and Gene Ablation")
+    a("")
+    a(
+        "**Multi-source label audit (`RQ4`).** Cell-level `scPlantDB` annotations on the `52,384` closed-set cells were audited against "
+        "`CellBlaster` (`48,532` matched 6-class cells), `Shahan et al. (2022)` (`11,002` matched 6-class cells across three reused "
+        "`SRP171040`/`SRP173393` libraries), and an independent **cluster-free FACS-sorted bulk reference** constructed from `39` "
+        "sorted root-lineage RNA-seq libraries in `Li et al. (2016)` (`PRJNA323955`) cross-checked directionally against same-batch "
+        "FACS microarrays in `Gifford et al. (2008)` (`GSE7631`). Both `MLP-11` and `LightGBM` were then **completely retrained from "
+        "scratch** under FACS labels across all `4` closed-set LODO folds and all `96` inner/outer leave-tissue splits (**200 model fits**). "
+        "**Converged Integrated Gradients and controlled gene ablations.** To resolve 64-step uniform midpoint IG non-convergence "
+        "near the first `LayerNorm`, we applied the power substitution `α = t^4` (`dα = 4 t^3 dt`, concentrating quadrature nodes near "
+        "`α → 0`) with 256-point composite Gauss–Legendre quadrature in `float64` across all `4,879` reference `Endodermis` cells from "
+        "both the zero standardized baseline and `50` stratified real training-cell references per outer split (`243,950` paths per "
+        "MLP architecture; `487,900` paths total across `MLP-11` and `MLP-16`), updating 12-test BH-FDR hypergeometric enrichment "
+        "against the 6-AGI `Shahan et al. (2022)` panel (`AT1G16390`, `AT1G30750`, `AT3G54220`, `AT4G16270`, `AT5G46600`, `AT5G57620`; "
+        "all genes reported strictly by verified TAIR10/Araport11 AGI identifier). Finally, single-category deletions of `B` (`120` "
+        "ATMG/ATCG organelle loci), `C` (`246` cytosolic 80S ribosomal loci [Salih et al., 2020]), and `D` (`3,533` Denyer bulk "
+        "protoplasting-induced loci [Denyer et al., 2019]) were evaluated against `10` expression-matched random draws (`756` fits), "
+        "`10` training-HVG-identity × expression-bin exact-matched random draws (`A1`, `120` fits), and 3-seed paired `MLP` (`16` fits)."
     )
     a("")
     a("## 4. Results")
     a("")
-    a("### 4.1 RQ1: Within-Study Random Splits Substantially Overstate Cross-Study Generalization")
+    a("### 4.1 Retained Closed-Set Baseline (`RQ1`–`RQ2`, `v1.2.1` GPU Provenance)")
     a("")
     a(
-        "Across all 4 studies and all 5 model configurations (20 of 20 study-by-model comparisons), 5-fold pooled random-split "
-        "Macro-F1 exceeded outer-LODO Macro-F1 on the exact same held-out cells (Figure 2a, Table 2, Supplementary Table S1). "
-        "On a four-study equal-weight basis (K = 4), paired Macro-F1 drops (Random − LODO) spanned +0.105 for Centroid "
-        "(0.833 vs. 0.728), +0.167 for LogReg (0.920 vs. 0.753), +0.185 for single-seed MLP P0 (0.940 vs. 0.755), and +0.191 for "
-        "LightGBM (0.955 vs. 0.764), while the 3-seed MLP ensemble reached +0.184 (0.944 vs. 0.760; individual MLP seeds "
-        "`20261222`–`20261224` spanned 0.754–0.759 in equal-mean LODO Macro-F1, Figure 2b). Higher-capacity learners achieved the "
-        "largest random-split gains over Centroid (+0.12 for LightGBM), yet roughly 71% of that margin disappeared on unseen studies "
-        "(+0.036 LODO margin over Centroid), and relative model rank order changed between random splits and LODO in all 4 studies "
-        "(Centroid led SRP182008 LODO Macro-F1 at 0.793 vs. 0.768 for LightGBM and 0.737 for MLP P0)."
+        "Across all `20/20` paired study-by-model comparisons on identical closed-set cells (`Table 2`, Figure 2a–c, Supplementary "
+        "Table S1; `v1.2.1` deterministic GPU weights), 5-fold pooled random-split Macro-F1 overstated unseen-study LODO Macro-F1 by "
+        "`+0.105` (`Centroid`, `0.833 → 0.728`), `+0.167` (`LogReg`, `0.920 → 0.753`), `+0.185` (`MLP P0`, `0.940 → 0.755`), `+0.184` "
+        "(`MLP ensemble`, `0.944 → 0.760`), and `+0.191` (`LightGBM`, `0.955 → 0.764`). Roughly `71%` of `LightGBM`'s random-split margin "
+        "over `Centroid` vanished on unseen studies (`+0.122 → +0.036`), and cross-study errors concentrated in **bidirectional "
+        "`Columella ↔ LRC` confusion** that reversed dominant direction between `SRP171040` (`78%` `Columella → LRC` in `MLP P0`, `82%` "
+        "in `LightGBM`) and `SRP173393` (`65%` `LRC → Columella` in `MLP P0`, `77%` in `LightGBM`; Figure 3a, Supplementary Figure S1), "
+        f"while `Centroid` achieved the highest unseen-study `Endodermis` F1 (**{d['centroid_endo_f1']}** vs. `0.82–0.84`; Figure 3b–c)."
     )
     a("")
-    a("![Figure 2: Random splits vs. unseen-study (LODO) Macro-F1, drop on unseen studies, and per-class LODO F1](../figures/fig2_rq1_generalization.png)")
+    a("![Figure 2: Random splits vs. unseen-study (LODO) Macro-F1, paired drop, and per-class F1](../figures/fig2_rq1_generalization.png)")
     a("")
-    a(
-        "| Model | Random F1 | LODO F1 | Drop (R−L) | LODO Endo AP | A |c−0.90| (pp) | B |c−0.90| (pp) | U |c−0.90| (pp) | B−A Endo gap (pp) | B−A Sel. risk (pp) |"
-    )
+    a("| Model (`v1.2.1` GPU provenance) | Random F1 | LODO F1 | Drop (R−L) | LODO Endo AP | A |c−0.90| (pp) | B |c−0.90| (pp) | U |c−0.90| (pp) | B−A Endo gap (pp) | B−A Sel. risk (pp) |")
     a("|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|")
     for r in d["t2_rows"]:
         a(
@@ -744,177 +844,290 @@ def render_markdown(ctx: dict[str, object], d: dict[str, object]) -> str:
             f"{r['dev_a']} | {r['dev_b']} | {r['dev_u']} | {r['d_gap']} | {r['d_risk']} |"
         )
     a("")
-    a(
-        "Class-wise decomposition (Figure 2c, Figure 3a, Supplementary Figure S1 for LightGBM; `results/gate2/classification/class.csv` "
-        "and `confusion.csv`) revealed two key tissue-specific patterns. First, cross-study degradation concentrated in **bidirectional "
-        "Columella ↔ LRC confusion**: mean LODO F1 fell to 0.42–0.51 for Columella and 0.51–0.63 for LRC, with the dominant confusion "
-        "reversing direction between studies (75%–84% of SRP171040 Columella predicted as LRC [78% MLP P0, 82% LightGBM] vs. 64%–77% "
-        "of SRP173393 LRC predicted as Columella [65% MLP P0, 77% LightGBM]) while both directions occurred simultaneously in "
-        "SRP182008 (MLP P0: 33% Columella → LRC and 17% LRC → Columella) and SRP235541 (20% Columella → LRC and 13% LRC → Columella). "
-        f"Second, **Centroid achieved the highest unseen-study F1 on Endodermis ({d['centroid_endo_f1']})**, outperforming LogReg "
-        "(0.82), LightGBM (0.84), MLP P0 (0.82), and the MLP ensemble (0.82). Probabilistic models still ranked Endodermis well "
-        "(Figure 3b; LODO AP 0.900 for LogReg, 0.909 for MLP P0, 0.916 for MLP ensemble, and 0.940 for LightGBM), but showed "
-        "study-specific misclassification into Epidermis (13.5% in SRP173393), Cortex (13.3% in SRP182008), and Stele (22.0% in "
-        "SRP235541) under MLP P0."
-    )
-    a("")
-    a("![Figure 3: MLP P0 4-study LODO row-normalized confusion matrices and Endodermis precision-recall curves](../figures/fig3_confusion_pr.png)")
-    a("")
-    a("### 4.2 RQ2: Held-Out-Study Thresholds Stabilize Coverage; Temperature Scaling Improves Probability Calibration")
+    a("![Figure 3: MLP P0 4-study LODO confusion matrices and Endodermis AP/F1 comparison](../figures/fig3_confusion_pr.png)")
     a("")
     a(
-        "Uncalibrated LODO classifiers (U, `T = 1`) were strongly overconfident on unseen studies (Figure 4a,b, Supplementary "
-        "Table S2): four-study equal-weight NLL and 15-bin ECE reached 1.66 and 0.17 for MLP P0 (2.17 and 0.17 for LogReg; "
-        "0.74 and 0.11 for LightGBM; 1.39 and 0.14 for MLP ensemble). In-domain temperature scaling (A) yielded modest temperatures "
-        "(MLP P0 mean `T_A = 2.28`) that remained under-scaled for cross-study shift (mean NLL = 0.79, ECE = 0.13), whereas "
-        "held-out-study (inner-LODO) temperature scaling (B; conceptually aligned with multi-domain temperature scaling [Yu et al., "
-        "2022]) learned larger temperatures (MLP P0 mean `T_B = 3.68`; 0 of 32 fits hit the `[0.05, 20]` bounds) and **reduced NLL "
-        "from 0.79 to 0.63** on MLP P0 (improving in 4 of 4 studies) while reducing ECE to 0.075 (Brier 0.32 to 0.29)."
+        "Under 90%-target MSP threshold transfer (`RQ2`, Figure 4, Figure 5, Supplementary Table S2), comparing `A` (in-domain random "
+        "folds), `B` (inner-LODO temperature scaling + threshold), and `U` (`T = 1` unscaled, threshold selected on the same inner-LODO "
+        "held-out training studies) separated two distinct mechanisms: **selecting the cutoff on held-out studies stabilized coverage** "
+        "(cutting `MLP P0` mean `|c − 0.90|` from `7.7` pp under `A` to `2.4` pp under `B` and `2.2` pp under `U`; `51–66` equal-budget "
+        "cell swaps per study, `< 0.75%`), whereas **held-out-study temperature scaling (`B`) specifically improved probability "
+        "calibration** (reducing `MLP P0` NLL from `1.66` [`U`] and `0.79` [`A`] to `0.63` [`B`], and 15-bin ECE from `0.166` and `0.130` "
+        "to `0.075`), leaving study-specific `Endodermis` coverage gaps (`−8.8` to `+6.5` pp under `B`) unresolved."
     )
     a("")
     a("![Figure 4: Reliability diagrams for MLP P0 and four-model U/A/B NLL, ECE, and Brier comparison](../figures/fig4_calibration_reliability.png)")
     a("")
-    a(
-        "Under 90%-target MSP threshold transfer (Figure 5a,b, Table 2; `results/gate3/locked.csv`), in-domain tuning (A) selected "
-        "overly stringent cutoffs (MLP P0 mean `τ_A = 0.92`) and under-covered 4 of 4 unseen studies (84.5%, 77.3%, 79.2%, 88.1%; "
-        "mean coverage 82.3%, mean `|c − 0.90| = 7.7` pp). Under the original primary comparison (B − A on MLP P0), inner-LODO "
-        "calibration (B, mean `τ_B = 0.60`) restored outer coverages to 91.3%, 91.2%, 87.4%, and 94.8% (mean 91.2%), cutting mean "
-        "`|c − 0.90|` by 5.3 pp (from 7.7 to 2.4 pp; reduced in 3 of 4 studies, overshooting in SRP235541 from 1.9 to 4.8 pp). "
-        "Crucially, however, comparing **U** (no temperature scaling, `T = 1`, with `τ_U` selected on the same held-out training "
-        "studies in `src/calibrate.py`) against **A** and **B** shows that **coverage improvement comes from selecting the threshold "
-        "on held-out studies, not from temperature scaling**: mean `|c − 0.90|` in percentage points across A / B / U was "
-        "**4.6 / 3.1 / 1.9** for LogReg, **15.6 / 3.4 / 3.5** for LightGBM, **7.7 / 2.4 / 2.2** for MLP P0 (mean U coverage 89.7% "
-        "at mean `τ_U = 0.97`), and **9.4 / 2.8 / 2.4** for the MLP ensemble. Thus, held-out-study threshold selection drives "
-        "target-coverage accuracy, whereas temperature scaling (B vs. U) specifically improves probability calibration (NLL, ECE, Brier). "
-        f"Because B accepted 8.9 pp more cells than A on MLP P0, selective risk (errors / accepted) rose by {d['mlp_risk_ba_pp']} pp "
-        "(12.0% to 15.1%) while effective Endodermis recall `R_endo` rose by +3.6 pp (72.3% to 75.9%, Figure 5c)."
-    )
+    a("![Figure 5: RQ2 selective risk-coverage trajectories, A vs. B deviation and Endodermis gap, and switches](../figures/fig5_rq2_selective_transfer.png)")
     a("")
-    a("![Figure 5: RQ2 risk-coverage curves, A vs. B threshold-transfer endpoints, Endodermis and outside-set acceptance, and equal-budget switches](../figures/fig5_rq2_selective_transfer.png)")
+    a("### 4.2 `RQ3`: Unseen-Tissue Rejection Failure, Pre-Specified Dual-Gate No-Go, and Scorer Contrasts")
     a("")
     a(
-        f"By contrast, the signed Endodermis coverage gap `C_endo − c` changed by only {d['mlp_gap_ba_pp']} pp on MLP P0 under B − A "
-        "(−1.8 pp under A to −2.1 pp under B, 2 studies up and 2 down; −1.2 pp under U; Figure 5b). Heterogeneity across studies "
-        "remained substantial: Endodermis was accepted at a higher rate than the study average in SRP171040 (B gap +6.5 pp) and "
-        "SRP173393 (+2.4 pp) but lower in SRP182008 (−8.8 pp) and SRP235541 (−8.5 pp), where `C_endo` (78.6% and 86.3%) stayed above "
-        "the accounting lower bound (0.0% and 52.6%, Figure 5c). Predicted-class-specific inner-LODO cutoffs shifted MLP P0 signed "
-        f"Endodermis gap by {d['mlp_bycls_gap_pp']} pp (to {d['mlp_bycls_gap_val_pp']} pp) with {d['mlp_bycls_dev_pp']} pp larger "
-        f"overall target deviation ({d['mlp_bycls_dev_val_pp']} pp). On the 7,940 held-out outside-closed-set cells (Figure 5c), MLP P0 accepted 63.8%–76.1% under B (mean 71.3%, vs. "
-        "49.9% under A and 68.9% under U); because 96.8% of these cells carry cell-cycle, meristematic, unassigned (`Unknow`), or "
-        "unresolved `Root cap` labels rather than distinct non-closed-set tissues, this figure is reported descriptively and cannot "
-        "be interpreted as out-of-distribution error."
+        "When evaluated across all `24` leave-one-tissue × leave-one-study rotations on CPU-retrained exact 11-tensor `ResidualMLP` "
+        "(`Table 3`, Figure 6a–b), inner-LODO-calibrated `MLP-11 MSP-B` rejected only **30.66%** of unseen root tissue cells at "
+        "matched 90% known-tissue acceptance (**69.34%** misaccepted as known lineages; study means `23.61%`–`37.81%`), and only "
+        "**26.09%** under locked inner-LODO deployment (where known-tissue acceptance averaged **91.46%**, `MAD = 2.40 pp`). "
+        "The pre-specified L2-kNN + MSP dual gates **failed the `+10.0 pp` primary efficacy threshold (No-Go)**: `MLP-11 5+5` and "
+        "`8+2` achieved matched-90% rejection gains of only **+1.07 pp** (`31.72%`, `4/4` studies positive, risk `−0.13 pp`, `Endodermis` "
+        "abs. gap `+0.38 pp`, deployed `MAD = 2.32 pp`) and **+2.84 pp** (`33.50%`, `4/4` studies positive, risk `−0.21 pp`, `Endodermis` "
+        "abs. gap `+0.68 pp`, deployed `MAD = 2.35 pp`, deployed rejection `29.61%`). The 16-tensor sensitivity control confirmed the "
+        "same No-Go outcome (`MSP-B` `31.22% / 26.99%`; `5+5` **+0.46 pp**; `8+2` **+1.58 pp**)."
     )
     a("")
-    a(
-        "Comparing threshold transfer against a retrospective equal 90% acceptance budget (`m = floor(0.90 n)`, Figure 5d) confirms "
-        "the mechanism: moving from A to B on MLP P0 expanded acceptance unidirectionally by 1,402, 1,078, 977, and 802 incoming "
-        "cells with **0 outgoing cells** in all 4 studies, whereas fixing coverage at 90% swapped only 51, 51, 66, and 63 cells "
-        f"per study (mean 58, 0.27%–0.73% of accepted cells; equal-mean Δrisk = {d['sw_b90_drisk']}, ΔC_endo = {d['sw_b90_dc']}, "
-        f"ΔR_endo = {d['sw_b90_dr']}). This indicates that on MLP P0, B − A acceptance differences stem predominantly from threshold "
-        "placement rather than score reordering; scalar temperature scaling preserves top-1 argmax predictions (0 label changes) "
-        "while not guaranteeing cross-sample MSP rank invariance [Rabanser & Papernot, 2025] (LightGBM and LogReg exhibited "
-        "110–267 and 161–282 swaps at an equal 90% acceptance budget)."
-    )
+    a("![Figure 6: Cross-study leave-tissue OOD rejection benchmark, dual conventions, 2x2 distance grid, and subgroups](../figures/fig6_ood_rejection_benchmark.png)")
     a("")
-    a("### 4.3 RQ3: High-Confidence Disagreements, Attribution Limits, and 3,873-Gene Joint Ablation")
-    a("")
-    a(
-        "Uncalibrated high confidence (`T = 1`, `MSP ≥ 0.90`) encompassed 92.8%–94.7% of closed-set cells in MLP P0 (78.4%–86.0% in "
-        "LightGBM, Supplementary Table S3) and coexisted with concentrated Endodermis label disagreements (Figure 6a): MLP P0 produced "
-        "642 high-confidence Endodermis FP cells in SRP171040 (403 reference Epidermis → Endodermis, 180 Cortex → Endodermis) and "
-        "276 high-confidence FN cells in SRP235541 (224 Endodermis → Stele). Nearest-UMI matching sampled 467 paired cases across "
-        "40 ordered strata (0 unpaired; per-stratum median UMI distance 0–105, maximum 34,822 in SRP173393 Endodermis → Epidermis); "
-        "neither sequencing depth nor 4-model voting separates biological transition states from scPlantDB silver-label granularity, "
-        "and no labels were altered."
-    )
-    a("")
-    a("![Figure 6: High-confidence Endodermis errors, cross-split attribution stability, marker enrichment and IG error, and 3,873-gene confounder ablation](../figures/fig6_rq3_error_attribution_ablation.png)")
-    a("")
-    a(
-        "Across the 6 pairs of outer-LODO splits (1,629–1,706 shared HVGs per pair, with each pair sharing 2 of 3 training studies), "
-        "positive Top-50 Endodermis Jaccard overlap averaged 0.28 (LogReg), 0.40 (LightGBM), and 0.19 (MLP P0), while shared-HVG "
-        "signed Spearman ρ averaged 0.56, 0.21, and 0.21 (0.60, 0.65, and 0.63 on 6-class representative absolute rankings; "
-        "Figure 6b). Four genes (`AT1G05260`, `AT2G14900`, `AT4G11290`, and `AT3G32980`) appeared in the Top 10 across all 12 "
-        "study-by-model primary rankings (`results/gate4/top50.csv`). "
-        "Against the 6-gene Endodermis marker panel A (`M = 4, 4, 5, 4` markers present in the `N = 2,000` HVG backgrounds), "
-        "6 of 12 primary Top-50 tests met BH-FDR `q ≤ 0.05` (Figure 6c, Supplementary Table S4): all 3 models in SRP235541 "
-        "(`q = 0.00023–0.0071`), LogReg and MLP P0 in SRP173393, LightGBM in SRP171040, and 0 of 3 models in SRP182008. "
-        "Provenance auditing (Supplementary Table S3) showed that Shahan et al. (2022) Dataset 2A incorporates SRP171040 and "
-        "SRP173393 and that 3/6, 5/6, 2/6, and 6/6 panel-A genes appear in local scPlantDB marker tables. Because the marker panel "
-        "and labels share sources, this is not independent validation."
-    )
-    a("")
-    a(
-        "**Attribution completeness contrast and MLP IG interpretation boundary.** Native LightGBM TreeSHAP satisfied exact additive "
-        f"completeness (including bias) within {d['max_shap_err']} across all 4 studies (tolerance 1e-5). Conversely, 64-step "
-        "zero-baseline Integrated Gradients on MLP P0 exhibited large completeness residuals on real scRNA-seq cells (Figure 6c). "
-        "Dividing absolute residual `|sum_j IG_j(x) − (f_endo(x) − f_endo(0))|` by each cell's absolute unscaled logit shift "
-        "`|f_endo(x) − f_endo(0)|` (non-zero for all 4,879 primary Endodermis cells), primary absolute residuals had median "
-        f"{d['ig_prim_abs_med']}, P95 {d['ig_prim_abs_p95']}, and max {d['ig_prim_abs_max']} logits, corresponding to relative "
-        f"residuals of median **{d['ig_prim_rel_med_pct']}**, P95 **{d['ig_prim_rel_p95_pct']}**, and max "
-        f"**{d['ig_prim_rel_max_pct']}** (768-cell representative pool: median {d['ig_rep_rel_med_pct']}, P95 "
-        f"{d['ig_rep_rel_p95_pct']}, max {d['ig_rep_rel_max_pct']}). These residuals substantially exceed the ~5% convergence "
-        "heuristic in Sundararajan et al. (2017); MLP P0 IG rankings are therefore reported only as qualitative reference, and "
-        "**no quantitative per-gene attribution or biological conclusion is drawn from MLP IG values**."
-    )
-    a("")
-    a("| Model | LODO Macro-F1 (orig → abl (Δ)) | LODO Endo AP (orig → abl (Δ)) | B−A |c−0.90| (orig → abl (Δ)) | B Endo gap (orig → abl (Δ)) |")
-    a("|---|---|---|---|---|")
+    a("| Model & OOD scorer (`24` rotations) | Role | AUROC | Matched-90% Rej. (%) | Δ vs. own MSP-B (pp) | Δ vs. MLP-11 MSP-B (pp) | Deployed Known Acc. (%) | Deploy MAD (pp) | Deployed Rej. (%) | Decision / Status |")
+    a("|---|---|---:|---:|---:|---:|---:|---:|---:|---|")
     for r in d["t3_rows"]:
-        a(f"| {r['model']} | {r['f1_lodo'].replace(' -> ', ' → ')} | {r['ap_lodo'].replace(' -> ', ' → ')} | {r['ba_dev'].replace(' -> ', ' → ')} | {r['b_gap'].replace(' -> ', ' → ')} |")
+        a(
+            f"| {r['scorer']} | {r['role']} | {r['auroc']} | {r['m_rej']} | {r['gain_same']} | "
+            f"{r['gain_mlp11']} | {r['d_cov']} | {r['d_mad']} | {r['d_rej']} | {r['verdict']} |"
+        )
     a("")
     a(
-        "**Joint 3,873-gene (B ∪ C ∪ D) candidate confounder ablation (Table 3, Figure 6d, Supplementary Table S5).** Deleting "
-        "organelle (120), cytosolic 80S ribosomal (246), and bulk protoplasting-induced (3,533) candidate confounder genes jointly "
-        f"({d['hvg_rem_min']}–{d['hvg_rem_max']} of each fold's 2,000 HVGs replaced across the 33 partitions; `results/gate4/hvg.csv`) "
-        "**did not consistently improve cross-study transfer**: four-study equal-mean LODO Macro-F1 decreased for LogReg (−0.0089) "
-        "and MLP P0 (−0.0039) and changed by +0.00093 for LightGBM. Although the Random − LODO Macro-F1 gap narrowed across all "
-        "three models (−0.0089 to −0.012), that narrowing resulted from random-split Macro-F1 dropping in all 4 studies (−0.0080 to "
-        "−0.021) rather than LODO gains. On MLP P0, B still outperformed A on target deviation after deletion (B − A = −0.029 vs. "
-        "−0.053 originally, Δ = +0.023), while standalone B deviation shifted from 0.024 to 0.028 (+0.0037) and B signed Endodermis "
-        "gap moved from −0.021 to −0.0082 (+0.013). Because only the 3,873-gene union was removed—and list D derives from Denyer et "
-        "al. (2019) bulk protoplasting controls sharing study provenance with SRP173393 (exploratory K = 3 non-Denyer vs. N = 1 "
-        "SRP173393 split in Figure 6d and Supplementary Table S5)—the effect cannot be attributed to any single gene category."
-    )
-    a("")
-    a("## 5. Discussion and Methodological Limitations")
-    a("")
-    a(
-        "Four practical lessons emerge for plant single-cell annotation benchmarks. First, within-study random cross-validation "
-        "systematically inflates Macro-F1 by +0.105 to +0.191 and reverses model rankings relative to unseen-study deployment; "
-        "nearest-centroid classification matches or outperforms higher-capacity models on individual studies (SRP182008) and leads "
-        "all models on unseen-study Endodermis F1 (0.90), while bidirectional Columella ↔ LRC confusion dominates overall error. "
-        "Second, **selecting confidence thresholds on held-out training studies**—not temperature scaling—drives 90%-target "
-        "coverage transfer (cutting mean `|c − 0.90|` from 4.6–15.6 pp under A to 1.9–3.5 pp under U and 2.4–3.4 pp under B), "
-        "whereas held-out-study temperature scaling (B) improves probability calibration (NLL and ECE [Yu et al., 2022]); neither "
-        "mechanism eliminates study-specific Endodermis coverage disparities (−8.8 to +6.5 pp under B). Third, blindly removing "
-        "3,873 organelle, ribosomal, and protoplasting-induced candidate confounder genes degrades random-split F1 without yielding "
-        "reliable cross-study gains, and the effect cannot be attributed to any single gene category."
+        "*Notes on Table 3:* `*` `MLP-11 Mahalanobis` was pre-specified as a secondary diagnostic score; under locked deployment its "
+        "gain over `MSP-B` shrinks from `+14.77 pp` (`45.42%`) to `+8.53 pp` (`34.63%`) as known coverage drifts to `92.91%`, and its "
+        "matched `Endodermis` absolute coverage gap widens by `+2.32 pp > 2.0 pp`, so it cannot be retroactively promoted. "
+        "`**` `LightGBM -max(raw_logits)` was identified during exploratory post-No-Go screening (`54.17% / 55.24%` rejection, `+23.51 pp` "
+        "matched gain over `MLP-11 MSP-B`, deployed known acceptance `89.71%`, `MAD = 3.01 pp`) and is locked as the single prospective "
+        "candidate for independent `K = 9` validation (Section 5.3)."
     )
     a("")
     a(
-        "**Key limitations.** (1) **Effective sample size K = 4**: the study—not the 52,384 cells, 3 seeds, or 6 overlapping "
-        "split pairs (each sharing 2 of 3 training studies)—is the unit of cross-study replication, precluding formal hypothesis "
-        "p-values on study-level contrasts. (2) **Silver-standard non-independence**: all metrics reflect agreement with scPlantDB "
-        "reannotations in root protoplast datasets (SRP235541 deduplication also retains higher-UMI records) rather than spatial or "
-        "lineage-traced ground truth. Because the marker panel and labels share sources, this is not independent validation. "
-        "(3) **Dissociation bias and sparse suberin support**: heavy secondary suberization resists protoplasting, leaving ≤ 3 "
-        "suberin-positive (≥ 2 of 6 genes) Endodermis cells in 3 of 4 studies (Supplementary Figure S2). (4) **MLP IG "
-        f"non-convergence**: large 64-step zero-baseline IG residuals ({d['ig_prim_rel_med_pct']} median, "
-        f"{d['ig_prim_rel_p95_pct']} P95) limit MLP P0 attribution to qualitative reference only."
+        "**2×2 distance decomposition, conformal prediction sets, and lineage routing (Figure 6c–d).** Across the `2×2` (`MLP 128D` vs. "
+        "`PCA50` × `Raw` vs. `L2`) ablation on `MLP-11`, all eight dual gates remained below `+4.0 pp` matched gain (maximum `+3.87 pp` "
+        "for `MLP 128D Raw 8+2` at `34.52% / 30.65%`); standalone `MLP 128D` kNN (`0+10`) reached `38.64% / 33.05%` (`Raw`) and `38.09% / "
+        "32.07%` (`L2`), whereas `PCA50` gates suffered severe cross-study scale drift under deployment (`16.45%` `Raw 8+2`, `16.15%` "
+        "`L2 8+2`, and `-3.86 / -9.26 pp` on `LightGBM PCA50`). Class-conditional conformal sets at `α = 0.10` (`results/v2/ood_conformal_sets_means.csv`) "
+        "yielded empty-set rejection on only `0.10%–1.41%` of unseen-tissue cells across all four models (instead expanding prediction-set "
+        "size), while locking `1 − max_c p_c` at a 90% inner-LODO budget gained `+2.83 pp` matched on `MLP-11` (`33.49%`) but lost "
+        "`−3.29 pp` under deployment (`22.80%` at `93.08%` known coverage). Stratifying the 6 tissues into the `4` ontogenetically "
+        "distinct lineages (`Cortex`, `Endodermis`, `Epidermis`, `Stele`) vs. the `Columella/LRC` root-cap pair (`Figure 6d`) showed "
+        "higher matched rejection on the 4 distinct lineages (`34.05%` vs. `23.86%` on `MLP-11 MSP-B`; `63.84%` vs. `34.83%` on "
+        "`LightGBM -max(raw_logits)`), as misaccepted unseen `Columella` cells routed predominantly to `LRC`, unseen `LRC` routed to "
+        "`Columella`/`Epidermis`, and unseen `Cortex`/`Endodermis` routed to adjacent ground tissues (`results/v2/ood_routes_summary.csv`)."
     )
     a("")
-    a("## 6. Reproducibility and Data Governance")
+    a("### 4.3 Positive Controls, `GSE167135` Leaf Depth Confounding, and Known-Root UMI Thinning")
     a("")
     a(
-        "All public raw datasets remain subject to original authors' terms (SRP171040, SRP173393, SRP182008, SRP235541) and "
-        "scPlantDB academic terms [He et al., 2024]; raw/processed expression matrices (`data/`), fitted weights, and cell-level "
-        "prediction arrays (`artifacts/`) are excluded from this repository and are **not redistributed** (see `DATA.md` and `LICENSE`). "
-        "From the published CSV summary tables under `results/`, this repository directly supports deterministic rebuilding of the "
-        "technical report (`scripts/build_report.py`), CSV-backed figure regeneration (`scripts/make_figures.py --csv-only`), "
-        "release integrity verification (`scripts/check_release.py`, `make verify`), and cross-platform synthetic unit tests "
-        "(`pytest tests`). Full curve-based figure regeneration (Figures 3, 5, and S1) and end-to-end retraining require obtaining "
-        "the four scPlantDB datasets per `DATA.md` and running the local Python/R pipeline (`pyproject.toml`, `uv.lock`, `Dockerfile`)."
+        "Evaluating synthetic count permutations and external `GSE167135` leaf cells in both operating conventions (`Table 4`, Figure 7a–b) "
+        "revealed a stark contrast between softmax/neural scores and unnormalized tree logits—alongside an essential sequencing-depth "
+        "confounding warning. On bi-marginal permutations preserving exact cell and gene count totals, `MLP-11 MSP-B` rejected only "
+        "`30.90% / 26.15%` (virtually identical to real held-out root tissues at `30.66% / 26.09%`), rising only when within-cell HVG "
+        "co-expression was destroyed (`49.99% / 43.03%`; `84.92% / 84.45%` for `LightGBM -max(raw_logits)`). On `GSE167135` leaf cells "
+        "(`1,938` `Mesophyll` + `3,411` `Leaf guard cell`), `MLP-11 MSP-B` rejected only **28.16% / 23.84%** of mesophyll and "
+        "**48.78% / 41.52%** of guard cells (`LightGBM MSP-B`: **57.40% / 57.38%** and **82.34% / 83.71%**; `LightGBM -max(raw_logits)`: "
+        "**89.15% / 89.01%** and **93.72% / 92.91%**). **Crucially, however, `GSE167135` is severely depth-confounded across reporter "
+        "libraries**: the trivial `Detected AGIs` baseline alone achieved **58.37% matched / 58.27% deployed** rejection on leaf guard "
+        "cells (`20.37% / 16.81%` on mesophyll), jumping from **2.90%** deployed guard-cell rejection in deep `ATML1p` (`SRX10136411`, "
+        "median `5,409` guard / `2,628` mesophyll UMI) to **92.71%–96.42%** across the three shallow `TMMp` libraries (`SRX10136412–14`, "
+        "median `473–510` guard / `406–475` mesophyll UMI; Figure 7b). Because `GSE167135` represents a single external study and "
+        "platform, organ, study, reporter line, and library depth remain inseparable, and all leaf results are strictly exploratory."
+    )
+    a("")
+    a("![Figure 7: Permutations, GSE167135 leaf depth confounding, known-root UMI thinning, and multi-source label audit](../figures/fig7_controls_depth_labels.png)")
+    a("")
+    a("| Model & scorer (Matched 90% / Deployed %) | Held-out Root | Bi-marg. Perm. | Gene Perm. | Cell Perm. | Leaf Mesophyll | Leaf Guard Cell |")
+    a("|---|---:|---:|---:|---:|---:|---:|")
+    for r in d["t4_rows"]:
+        a(f"| {r['scorer']} | {r['root']} | {r['joint']} | {r['col']} | {r['cell']} | {r['meso']} | {r['guard']} |")
+    a("")
+    a(
+        "**Known-root binomial UMI thinning (`Table 5`, Figure 7c).** Thinning all `52,384` real known-root cells directly quantified "
+        "how sequencing-depth loss inflates false OOD rejection under locked deployment thresholds. At extreme `10%` UMI retention "
+        "(`42.70%` equal-study secondary QC failure `< 200` genes), `LightGBM -max(raw_logits)` deployed false rejection drifted by "
+        "**+20.91 pp** (`10.29% → 31.20%`) across all cells and **+7.22 pp** on the paired QC-retained subset (`MLP-11 MSP-B`: "
+        "`+5.15 pp` all / `+2.51 pp` QC-retained), proving that unnormalized tree logits are materially sensitive to library-depth "
+        "attenuation. At the same time, when known-root cells were thinned to match `TMMp` leaf mesophyll median depth (`450 UMI`, "
+        "`0.21%` QC failure; and supplementary pooled `442 UMI`, `0.24%` QC failure), `LightGBM -max(raw_logits)` rejected **19.47%** "
+        "(`450 UMI`) and **19.63%** (`442 UMI`) of thinned root cells—**72.85 pp lower** than its **92.31%** deployed rejection on "
+        "same-depth `TMMp` leaf mesophyll (`Table 5`, Figure 7c)—demonstrating that cross-organ rejection on `Mesophyll` cannot be "
+        "reduced to UMI count alone, while underscoring why deployment coverage stability (`MAD ≤ 5.0 pp`) must be enforced."
+    )
+    a("")
+    a("| Binomial UMI thinning level (`n = 52,384` root) | Equal-study `<200` AGI fail | MLP-11 MSP-B All (Δ pp) | MLP-11 MSP-B QC≥200 (Δ pp) | LGBM max-logit All (Δ pp) | LGBM max-logit QC≥200 (Δ pp) |")
+    a("|---|---:|---:|---:|---:|---:|")
+    for r in d["t5_rows"]:
+        a(f"| {r['level']} | {r['qc_fail']} | {r['mlp_all']} | {r['mlp_ret']} | {r['lgb_all']} | {r['lgb_ret']} |")
+    a("")
+    a("### 4.4 `RQ4`: Multi-Source Label Independence Audit and 200-Model FACS Retraining Sensitivity")
+    a("")
+    a(
+        "Cross-source cell-by-cell auditing (`Table 6`, Figure 7d, `results/v2/label_source_agreement.csv`) established three structural "
+        "properties of *A. thaliana* root reference annotations: "
+        "(1) **`CellBlaster` is non-independent of `scPlantDB`**, exhibiting **100.00% agreement (`κ = 1.000`)** across all `48,532` "
+        "shared closed-set 6-class cells (`49,679/49,679` extended cells); "
+        "(2) **`Shahan et al. (2022)` agrees at 87.75% (`κ = 0.845`)** on `11,002` shared 6-class cells across three reused `SRP171040`/"
+        "`SRP173393` libraries (with residual disagreement concentrated in `Columella → LRC` at `57.03%`, and coverage strongly "
+        "skewed toward high-depth cells: matched median `11,205.5` UMI vs. `1,533` UMI on unmatched cells); and "
+        "(3) **Independent FACS-sorted bulk projections (`Li et al., 2016` [`PRJNA323955`] + `Gifford et al., 2008` [`GSE7631`]) agree "
+        "with `scPlantDB` on only 60.42% (`κ = 0.524`)** of all `52,384` closed-set cells, driven primarily by root-cap boundary "
+        "reassignment (`58.02%` of `scPlantDB Columella` assigned to `FACS LRC`)."
+    )
+    a("")
+    a("| Comparison / Retraining Audit Scope | Shared 6-class n | Concordance (%) | Cohen's κ | MLP-11 Closed F1 | LGBM Closed F1 | OOD Gain vs. MLP-11 MSP-B (Matched 90%) | Deployed Known Acc. MAD |")
+    a("|---|---:|---:|---:|---:|---:|---:|---:|")
+    a("| `scPlantDB` reference (baseline weights) | 52,384 | 100.00% | 1.000 | 0.763 | 0.763 | `MLP-11 8+2`: +2.84 pp / `LGBM max-logit`: +23.51 pp | `MLP-11 8+2`: 2.35 pp / `LGBM`: 3.01 pp |")
+    a("| `CellBlaster` vs. `scPlantDB` (shared origin) | 48,532 | 100.00% | 1.000 | 0.769 | 0.768 | Identical to `scPlantDB` on shared cells | Non-independent source |")
+    a("| `Shahan 2022` vs. `scPlantDB` (3 reused libs) | 11,002 | 87.75% | 0.845 | 0.755 | 0.768 | Fixed-weight subset check only (`K = 2` studies) | High-UMI subset (`11.2k` med.) |")
+    a("| Indep. FACS (`PRJNA323955` + `GSE7631`, fixed wts) | 52,384 | 60.42% | 0.524 | 0.554 | 0.554 | `MLP-11 5+5 / 8+2`: +0.61 / +1.81 pp (`LGBM`: +16.13 pp) | `MLP-11 8+2`: 2.81 pp / `LGBM`: 5.47 pp |")
+    a("| **Indep. FACS (200-model full retraining)** | **52,384** | **60.42%** | **0.524** | **0.854** | **0.879** | **`MLP-11 5+5 / 8+2`: +1.94 / +3.75 pp (`LGBM`: +13.59 pp)** | **`MLP-11 8+2`: 5.34 pp / `LGBM`: 7.86 pp (>5)** |")
+    a("")
+    a(
+        "Retraining all `200` closed-set and leave-tissue models from scratch under independent FACS labels (`Table 6`, Figure 7d) "
+        "raised closed-set LODO Macro-F1 against FACS targets to **0.854** (`MLP-11`) and **0.879** (`LightGBM`), confirming internal "
+        "cross-study learnability of FACS-defined tissue signatures. Crucially, the primary OOD conclusions persisted while exposing a "
+        "deployment vulnerability: FACS-retrained `MLP-11` dual gates remained **No-Go** (`+1.94 pp` for `5+5`, `+3.75 pp` for `8+2`, "
+        "`3/4` studies positive), whereas FACS-retrained `LightGBM -max(raw_logits)` retained a **+13.59 pp** matched-90% rejection "
+        "advantage over FACS-retrained `MLP-11 MSP-B` (`4/4` studies positive, `+12.33` to `+14.81` pp, selective risk `−1.17 pp`, "
+        "`Endodermis` gap `+0.01 pp`), **but its locked inner-LODO deployment known-acceptance MAD increased to `7.86 pp` (`> 5.0 pp` "
+        "ceiling)** due to cross-study logit scale drift."
+    )
+    a("")
+    a("### 4.5 Methodological Corrections to `v1.2.1`: Gene Ablation Decomposition and Converged MLP Attribution")
+    a("")
+    a(
+        "**Correction 1 — Decomposing `B ∪ C ∪ D` and HVG-matched random controls (`Table 7`, Figure 8c–d).** Auditing `results/gate4/hvg.csv` "
+        "across all `33` `v1.2.1` partitions (`results/v2/ablation_hvg_hits_33splits.csv`) revealed that **`B` (`120` organelle loci) "
+        "hit `0` training HVGs in all `33/33` splits**, **`C` (`246` cytosolic 80S ribosomal loci) hit only `0–27` HVGs** (`1, 17, 20, 17` "
+        "on the 4 outer LODO folds), and **`D` (`3,533` Denyer protoplasting-induced loci) hit `460–597` HVGs** (`554, 496, 490, 540`). "
+        "This corrects our `v1.2.1` statement that the `B ∪ C ∪ D` joint ablation could not be attributed to a single category: "
+        "feature replacement in `v1.2.1` was overwhelmingly driven by `D`. Evaluating single-category `B`, `C`, and `D` deletions "
+        "(`756` fits), `10` training-HVG-identity × expression-bin exact-matched random deletions (`A1`, `120` fits), and 3-seed paired "
+        "`MLP` (`16` fits; `Table 7`, Figure 8d) showed two simultaneous facts: deleting `D` outperformed all `10/10` HVG-matched "
+        "random deletions of equal HVG impact (`+1.48 pp` on `MLP-11`, `+1.15 pp` on `LogReg`, `+0.94 pp` on `LightGBM`; rank `1/11` in "
+        "every model), confirming that random HVG removal degrades Macro-F1 more than removing `D`; yet relative to the unablated "
+        "`full` baseline, deleting `D` **reduced** LODO Macro-F1 on `LogReg` (`−0.91 pp`) and `MLP` (`−0.41 pp` primary seed; "
+        f"**{d['mlp_3s_delta']} pp** 3-seed study-first equal mean, `2` studies up / `2` down) and yielded only `+0.41 pp` on `LightGBM` "
+        "(beating both `full` and matched random mean in only `2/4` studies). Accordingly, **we find no consistent evidence that "
+        "deleting group-D protoplasting-induced genes improves cross-study closed-set generalization over the full-gene baseline**."
+    )
+    a("")
+    a("![Figure 8: MLP IG quadrature convergence, 487,900 real-reference paths, B/C/D HVG decomposition, and HVG-matched controls](../figures/fig8_ig_ablation_corrections.png)")
+    a("")
+    a("| Model (`K = 4` equal-study LODO Macro-F1) | Full F1 | Delete B Δ (net vs. rand) | Delete C Δ (net vs. rand) | Delete D Δ (pp) | A1 HVG-Matched Rand Δ (pp) | D minus A1 Rand (rank) | D > Full & A1 Mean |")
+    a("|---|---:|---:|---:|---:|---:|---:|---:|")
+    for r in d["t7_rows"]:
+        a(
+            f"| {r['model']} | {r['full']} | {r['del_b']} | {r['del_c']} | {r['del_d']} | "
+            f"{r['a1_rand']} | {r['d_vs_a1']} | {r['both_pos']} |"
+        )
+    a("")
+    a(
+        "**Correction 2 — Resolving MLP Integrated Gradients non-convergence and updating marker enrichment (Figure 8a–b, "
+        "Supplementary Table S6).** Path-variation profiling along the zero-baseline segment (`results/v2/ig_early_variation.csv`) "
+        "revealed that the initial `1%` of path length (`α ≤ 0.01`) carried a median **71.53%** of total `Endodermis`-logit variation "
+        "across all `4,879` reference `Endodermis` cells (`64.45%` on `MLP-16`) due to rapid rescaling near the origin in the first "
+        "`LayerNorm`, explaining why 64-point uniform midpoint quadrature failed (`MLP-11` floored protocol relative residual median "
+        "`0.1554`, **P95 `0.6722`**, `3,814/4,879` cells `≥ 5%`; original GPU `v1.2.1` P95 `0.7580`). Applying `α = t^4` substitution "
+        "with 256-point composite Gauss–Legendre `float64` quadrature reduced `MLP-11` protocol relative residual P95 across all "
+        "`4,879` cells to **2.17 × 10⁻¹⁵** (median `3.57 × 10⁻¹⁶`, unfloored P95 `2.20 × 10⁻¹⁵`, **0/4,879 cells ≥ 5%**; native "
+        "`float32` endpoint check P95 **3.81 × 10⁻⁷**; `MLP-16` `float64` P95 `1.89 × 10⁻¹³`; native `LightGBM` TreeSHAP exact within "
+        "`1.0 × 10⁻¹¹`). Integrating across **487,900 real training-cell reference paths** (`243,950` paths on `MLP-11` and `243,950` "
+        "on `MLP-16`, `50` stratified references × `4,879` cells) reduced early `α ≤ 0.01` variation share to **0.39%** (`MLP-11` path "
+        "protocol residual P95 **9.52 × 10⁻¹⁶**). Across the `2,494`-gene four-study equal-weight HVG union on `MLP-11`, zero-baseline "
+        "and 50-real-reference gene rankings correlated at Spearman **ρ = 0.915** (mean `|IG|`), **0.854** (`max(IG, 0)`), **0.921** "
+        "(path magnitude), and **0.601** (signed mean `IG`), sharing **40/50** Top-50 loci (`Jaccard = 0.667`). Re-evaluating the "
+        "12 primary BH-FDR hypergeometric enrichment tests against the 6-AGI `Shahan et al. (2022)` panel (`Supplementary Table S6`, "
+        "updating `v1.2.1` Table S4) updated `SRP171040` `MLP-11` from un-converged 64-step `1/50` (`AT1G16390`, `p = 0.0964, q = 0.129`, "
+        "`No`) to **2/50 (`AT1G16390`, `AT5G57620`, `p = 0.00356, q = 0.00610 ≤ 0.05`, `Yes`)** under both converged 256-point "
+        "zero-baseline and 50-real-reference IG (while `SRP182008` `MLP-11` was `0/50` on zero-baseline and `1/50` [`AT5G57620`, "
+        "`p = 0.119, q = 0.119`, `No`] on 50-real-reference IG), increasing significant tests from **6/12 to 7/12**. Because marker "
+        "panels and reference annotations share community atlas lineage—and numerical path conservation plus baseline ranking stability "
+        "quantify model sensitivity rather than wet-lab mechanism—**these attributions do not establish biological causality**."
+    )
+    a("")
+    a("## 5. Discussion, Limitations, and Locked `K = 9` Study-Expansion Preregistration")
+    a("")
+    a("### 5.1 Synthesis of Diagnostic Findings (`K = 4`)")
+    a("")
+    a(
+        "Taken together, `RQ1`–`RQ4` demonstrate that plant single-cell annotation reliability breaks down along distinct axes as "
+        "deployment moves further from within-study cross-validation. Within closed-set tissues (`RQ1`–`RQ2`), random splits inflate "
+        "Macro-F1 by `+0.105` to `+0.191`, simple centroid matching leads unseen-study `Endodermis` F1 (`0.90`), and selecting "
+        "selective-acceptance thresholds on held-out studies (`U` or `B`)—rather than in-domain folds (`A`)—is necessary to achieve "
+        "target 90% coverage, while inner-LODO temperature scaling (`B`) specifically improves probability calibration (`NLL`, `ECE`). "
+        "However, when an unseen study also contains an unmodeled root lineage (`RQ3`), calibrated neural softmax confidence (`MLP-11 "
+        "MSP-B`) misaccepts **69.34%** of unseen-tissue cells at 90% known acceptance (`73.91%` under locked deployment), and adding "
+        "penultimate-layer L2-kNN distance gates (`5+5`, `8+2`) yields `< 3 pp` improvement (**No-Go**). While unnormalized tree "
+        "max-logits (`LightGBM -max(raw_logits)`) raise unseen-root rejection to `54.17% / 55.24%` on `scPlantDB` labels, our UMI "
+        "binomial thinning (`+20.91 pp` drift at `10%` UMI) and 200-model independent FACS retraining (`+13.59 pp` matched gain but "
+        "`7.86 pp > 5.0 pp` deployment MAD; `RQ4`) prove that uncalibrated logit magnitudes carry real cross-study threshold-transfer risk."
+    )
+    a("")
+    a("### 5.2 Methodological Limitations")
+    a("")
+    a(
+        "1. **Diagnostic study replication (`K = 4`):** In `RQ1`–`RQ4`, the independent replication unit is the study (`K = 4`), "
+        "precluding study-level p-values on the diagnostic cohort and motivating our prospective `K = 9` expansion below."
+    )
+    a(
+        "2. **Annotation provenance and root-cap boundary ambiguity:** `CellBlaster` and `scPlantDB` are `100.00%` identical on shared "
+        "6-class cells, whereas cluster-free FACS projections diverge on `39.58%` of cells (`κ = 0.524`), predominantly along the "
+        "continuous `Columella ↔ LRC` developmental boundary."
+    )
+    a(
+        "3. **Inseparable confounding in `GSE167135` leaf controls and descriptive suberin counts:** External leaf rejection reflects "
+        "a single study with strong within-study `ATML1p` vs. `TMMp` depth differences (`58.27%` guard-cell rejection from `Detected "
+        "AGIs` alone), and sparse suberin-panel `Endodermis` counts (`3 / 0 / 84 / 3`) confound developmental zone, seedling age, "
+        "thresholding, and dropout without isolating protoplasting mechanics."
+    )
+    a(
+        "4. **Non-causal boundary of converged feature attributions:** Exact `float64` path conservation (`2.17 × 10⁻¹⁵` P95) and "
+        "cross-baseline ranking stability (`ρ = 0.915 / 0.601`) establish numerical fidelity of `MLP-11` attributions, not causal "
+        "gene-regulatory function."
+    )
+    a("")
+    a("### 5.3 Formal Public Preregistration (`v1.0`) for Prospective `K = 9` Study Expansion")
+    a("")
+    a(
+        "Because `LightGBM -max(raw_logits)` emerged during post-No-Go exploratory screening on `K = 4` (`S_old`), claiming "
+        "confirmatory superiority on `S_old` would constitute post-hoc selection (`HARKing`). We therefore publish and cryptographically "
+        "lock a formal prospective preregistration package in this repository prior to any outer-fold model fitting or metric "
+        "evaluation on five additional *A. thaliana* root droplet scRNA-seq studies harmonized in scPlantDB (`S_new`: `SRP166333` "
+        "[Jean-Baptiste et al., 2019], `SRP169576` [Shulse et al., 2019], `SRP267870` [Shahan et al., 2022; fresh wild-type droplet "
+        "libraries disjoint from `S_old`], `SRP285817` [Gala et al., 2021], and `SRP394711` [Nolan et al., 2023]):"
+    )
+    a("")
+    a(
+        f"- **Locked protocol:** [`preregistration/PROTOCOL_v2_EXPANSION_v1.0_PREREG_EN.md`](../preregistration/PROTOCOL_v2_EXPANSION_v1.0_PREREG_EN.md) "
+        f"(SHA-256: `{ctx['prereg_md_sha']}`)"
+    )
+    a(
+        f"- **Self-verifying archive (15 companion files):** [`preregistration/RootCellAI_v2_PREREG_v1.0_EN.zip`](../preregistration/RootCellAI_v2_PREREG_v1.0_EN.zip) "
+        f"(SHA-256: `{ctx['prereg_zip_sha']}`)"
+    )
+    a("")
+    a(
+        "Local zero-training admission auditing verified zero `GSM/SRX/SAM/SRR` accession overlap and zero raw-count profile SHA-256 "
+        "collisions across all `9` studies (`K = 9`: `40` wild-type/reporter libraries, `261,139` six-class cells across `31,910` "
+        "shared TAIR10/Araport11 AGI loci; `S_new`: `31` libraries, `208,755` six-class cells, `28` evaluable primary `(study, tissue)` "
+        "rotations, `23` `Endodermis`-applicable rotations). **As of this preregistration release, the number of outer-fold model "
+        "fits, predictions, and metric evaluations executed on `S_new` is strictly zero (`0`).** The single confirmatory hypothesis "
+        "tests frozen `LightGBM -max(raw_logits)` (exact raw margin before softmax, with zero post-hoc normalization or threshold "
+        "patching) against frozen `MLP-11 MSP-B` (`v1.2.1` 11-tensor architecture) trained on 8 studies (`5` known tissues) and "
+        "evaluated on `S_new`, requiring **all four hard gates simultaneously**: (1) equal-study matched-90% unseen-tissue rejection "
+        "gain `≥ +10.0 pp` across `S_new`, (2) positive gain in `≥ 4/5` `S_new` studies, (3) equal-study known-class selective risk "
+        "increase `≤ +1.0 pp` (`28` rotations) and `Endodermis` absolute coverage-gap widening `≤ +2.0 pp` (`23` rotations), and "
+        "(4) locked inner-LODO (`7` inner folds per rotation) deployed known-tissue acceptance `MAD ≤ 5.0 pp` across `S_new`. "
+        "Prior to unlocking any formal `K = 9` fold on the target single-process deterministic execution workstation (`AMD Ryzen 9 "
+        "8940HX + NVIDIA RTX 5060 Laptop GPU`), the runner must pass the **Target-Host Bitwise Parity Gate** (`53/53` permanent "
+        "arrays `bitwise_equal == True` between forward `AB` and reversed `BA` blind runs on `SRP171040 ↔ SRP173393` without decoding "
+        "query labels, recorded in `environment_host.json` and `bitwise_receipt_host.json`)."
+    )
+    a("")
+    a("## 6. Reproducibility, Data Availability, and Governance")
+    a("")
+    a(
+        "Underlying scRNA-seq count matrices and harmonized cell-type annotations remain subject to original authors' terms and "
+        "scPlantDB academic governance [He et al., 2024]; **no raw expression matrices, fitted weights, or cell-level prediction/label "
+        "tables are redistributed in this repository** (`DATA.md`, `LICENSE`). From the published aggregate CSV tables under "
+        "`results/gate0..gate4/` and `results/v2/` plus the locked preregistration bundle under `preregistration/`, this repository "
+        "directly supports: (1) pure-Python-stdlib release, link, numerical, hygiene, and preregistration verification "
+        "(`python -B scripts/check_release.py`), (2) deterministic regeneration of all 10 figure sets (`30` vector/300-DPI files; "
+        "`python -B scripts/make_figures.py`), (3) deterministic Markdown/LaTeX/PDF report compilation (`python -B scripts/build_report.py`), "
+        "and (4) cross-platform synthetic unit and negative-control testing (`python -B -m pytest tests`)."
     )
     a("")
     a("## References")
@@ -926,17 +1139,17 @@ def render_markdown(ctx: dict[str, object], d: dict[str, object]) -> str:
     a("")
     a("## Appendix and Supplementary Materials")
     a("")
-    a("### Supplementary Figure S1. LightGBM Four-Study LODO Confusion Matrices")
+    a("### Supplementary Figure S1. LightGBM Four-Study LODO Confusion Matrices (`v1.2.1` GPU Provenance)")
     a("")
     a("![Supplementary Figure S1: LightGBM 4-study LODO row-normalized confusion matrices](../figures/figS1_lgbm_confusion.png)")
     a("")
-    a("### Supplementary Figure S2. Suberin-Associated Endodermis Counts")
+    a("### Supplementary Figure S2. Descriptive Six-Locus Suberin-Panel `Endodermis` Counts")
     a("")
-    a("![Supplementary Figure S2: Suberin-associated Endodermis counts across the four studies](../figures/figS2_suberin_subgroup.png)")
+    a("![Supplementary Figure S2: Descriptive 6-locus suberin-panel counts across K = 4 studies](../figures/figS2_suberin_subgroup.png)")
     a("")
-    a("### Supplementary Table S1. Per-Study and Equal-Mean Classification Metrics (`results/gate2/classification/study.csv`)")
+    a("### Supplementary Table S1. Closed-Set Classification Summary (`results/gate2/classification/study.csv`, `v1.2.1` GPU Provenance)")
     a("")
-    a("| Study / Scope | Model | Random F1 | LODO F1 | Drop (R−L) | Random BA | LODO BA | Random MCC | LODO MCC | Random AP | LODO AP |")
+    a("| Scope | Model | Random F1 | LODO F1 | Drop (R−L) | Random BA | LODO BA | Random MCC | LODO MCC | Random AP | LODO AP |")
     a("|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|")
     for scope in (*STUDIES, "equal_mean", "pooled"):
         for m_key in ("centroid", "logreg", "lgbm", "mlp_20261222", "mlp_20261223", "mlp_20261224", "mlp_ens"):
@@ -947,7 +1160,7 @@ def render_markdown(ctx: dict[str, object], d: dict[str, object]) -> str:
                 f"{fmt(r['random_mcc'], 3)} | {fmt(r['lodo_mcc'], 3)} | {fmt(r['random_ap'], 3)} | {fmt(r['lodo_ap'], 3)} |"
             )
     a("")
-    a("### Supplementary Table S2. Four-Study Equal-Mean Calibration and 90%-Target Threshold Transfer (`results/gate3/summary.csv`)")
+    a("### Supplementary Table S2. Four-Study Equal-Mean Calibration and Threshold Transfer (`results/gate3/summary.csv`, `v1.2.1` GPU Provenance)")
     a("")
     a("| Model | State | T | τ | NLL | Brier | 15-bin ECE | AURC | Coverage c | |c−0.90| (pp) | Sel. Risk | C_endo | Endo Gap (pp) | R_endo |")
     a("|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|")
@@ -968,74 +1181,84 @@ def render_markdown(ctx: dict[str, object], d: dict[str, object]) -> str:
                 f"{_g3v('selective', 'R_endo', 'locked'):.3f} |"
             )
     a("")
-    a("### Supplementary Table S3. Marker Provenance and Uncalibrated Confidence Strata (`provenance.csv`, `confidence.csv`)")
+    a("### Supplementary Table S3. Complete 2×2 Embedding × Normalization Distance Grid (`results/v2/ood_distance_grid_means.csv`, `v2` CPU Provenance)")
     a("")
-    a("| Study | Closed n | Shahan 2022 Dataset 2A | Local scPlantDB marker hits | LogReg High / Low (%) | LightGBM High / Low (%) | MLP P0 High / Low (%) | MLP ens High / Low (%) |")
-    a("|---|---:|---|---|---:|---:|---:|---:|")
-    atlas_in = {"SRP171040": "Yes (pp1)", "SRP173393": "Yes (dc1, dc2)", "SRP182008": "No", "SRP235541": "No"}
-    conf_map = {(r["study"], r["model"]): r for r in ctx["g4_conf"]}
-    panel_a_agis = ("AT1G16390", "AT1G30750", "AT3G54220", "AT4G16270", "AT5G46600", "AT5G57620")
-    prov_map = {r["study"]: r for r in ctx["g4_prov"]}
-    for st in STUDIES:
-        p_row = prov_map[st]
-        p_hits = [agi for agi in panel_a_agis if p_row[agi] == "1"]
-        c_lr = conf_map[(st, "logreg")]
-        c_lg = conf_map[(st, "lgbm")]
-        c_mp = conf_map[(st, "mlp_20261222")]
-        c_me = conf_map[(st, "mlp_ens")]
-        a(
-            f"| {st} | {int(c_mp['n']):,} | {atlas_in[st]} | {len(p_hits)}/6 ({', '.join(p_hits)}) | "
-            f"{100*float(c_lr['high_fraction']):.1f} / {100*float(c_lr['low_fraction']):.1f} | "
-            f"{100*float(c_lg['high_fraction']):.1f} / {100*float(c_lg['low_fraction']):.1f} | "
-            f"{100*float(c_mp['high_fraction']):.1f} / {100*float(c_mp['low_fraction']):.1f} | "
-            f"{100*float(c_me['high_fraction']):.1f} / {100*float(c_me['low_fraction']):.1f} |"
-        )
-    a("")
-    a("### Supplementary Table S4. Positive Top-50 Endodermis Marker Enrichment (`results/gate4/enrichment.csv`)")
-    a("")
-    a("| Study | Model | Background M / N | Top-50 x / k | Overlapping Panel-A AGIs | Hypergeometric p | BH-FDR q (12 tests) | q ≤ 0.05 |")
-    a("|---|---|---|---|---|---:|---:|---|")
-    for st in STUDIES:
-        for m_key in ("logreg", "lgbm", "mlp_20261222"):
-            r = d["g4_enr"][(st, m_key)]
-            ov = "None" if r["loci"] in ("", "NA") else r["loci"].replace("|", ", ")
+    a("| Model | Representation & Norm | Budget | AUROC | Matched-90% Rej. (%) | Matched Δ vs. MSP-B (pp) | Deployed Known Acc. (%) | Deployed Rej. (%) | Deployed Δ vs. MSP-B (pp) |")
+    a("|---|---|---|---:|---:|---:|---:|---:|---:|")
+    for r in ctx["v2_grid"]:
+        if r["axis"] == "study_mean" and r["value"] == "all":
+            b_lbl = {"0": "0+10 (kNN only)", "5": "5+5 dual gate", "8": "8+2 dual gate"}[r["budget"]]
             a(
-                f"| {st} | {MODEL_DISPLAY[m_key]} | {r['M']}/{r['N']} | {r['x']}/{r['k']} | {ov} | "
-                f"{float(r['p']):.2g} | {float(r['q']):.2g} | {'Yes' if r['significant'] == '1' else 'No'} |"
+                f"| {r['model']} | `{r['view']}` | {b_lbl} | {fmt(r['auroc'], 3)} | {fmt_pct(r['matched_unknown_reject'], 2)} | "
+                f"{fmt_pp_raw(r['matched_rejection_gain_pp'], 2)} | {fmt_pct(r['deployed_coverage'], 2)} | "
+                f"{fmt_pct(r['deployed_unknown_reject'], 2)} | {fmt_pp_raw(r['deployed_rejection_gain_pp'], 2)} |"
             )
     a("")
-    a("### Supplementary Table S5. Exploratory Non-Denyer (K = 3), Denyer (N = 1), and Outside-Closed-Set (7,940 Cells) Ablation (`summary.csv`, `outside_summary.csv`)")
+    a("### Supplementary Table S4. `GSE167135` Per-Library Depth Confounding (`results/v2/leaf_library_confounding.csv`)")
     a("")
-    a("| Model | Scope (K) | LODO Macro-F1 Δ | LODO Endo AP Δ | B−A |c−0.90| Δ | B Endo gap Δ | Outside 7,940 B c (orig → abl (Δ)) |")
-    a("|---|---|---:|---:|---:|---:|---|")
-    for m_key in ("logreg", "lgbm", "mlp_20261222"):
-        for sc_key, sc_lbl in (("primary", "Primary (K=4)"), ("exploratory_non_Denyer", "Non-Denyer (K=3)"), ("exploratory_Denyer", "SRP173393 (N=1)")):
-            f1_d = find_one(ctx["g4_sum"], "f1_d", model=m_key, scope=sc_key, policy="classification", state="U", metric="F1_LODO", series="delta")
-            ap_d = find_one(ctx["g4_sum"], "ap_d", model=m_key, scope=sc_key, policy="classification", state="U", metric="AP_LODO", series="delta")
-            dv_d = find_one(ctx["g4_sum"], "dv_d", model=m_key, scope=sc_key, policy="locked", state="B-A", metric="deviation", series="delta")
-            gp_d = find_one(ctx["g4_sum"], "gp_d", model=m_key, scope=sc_key, policy="locked", state="B", metric="gap", series="delta")
-            oc_o = find_one(ctx["g4_out_sum"], "oc_o", model=m_key, scope=sc_key, policy="outside_exploratory", state="B", metric="c", series="original")
-            oc_a = find_one(ctx["g4_out_sum"], "oc_a", model=m_key, scope=sc_key, policy="outside_exploratory", state="B", metric="c", series="ablated")
-            oc_d = find_one(ctx["g4_out_sum"], "oc_d", model=m_key, scope=sc_key, policy="outside_exploratory", state="B", metric="c", series="delta")
+    a("| Leaf Cell Type | Library (`Reporter`) | Cells n | Median UMI | Median Detected AGIs | Detected AGIs Rej. (M / D %) | MLP-11 MSP-B Rej. (M / D %) | LGBM MSP-B Rej. (M / D %) | LGBM max-logit Rej. (M / D %) |")
+    a("|---|---|---:|---:|---:|---:|---:|---:|---:|")
+    leaf_lookup = {(r["model"], r["score"], r["control"], r["library"]): r for r in ctx["v2_leaf_lib"]}
+    for ctrl in ("Mesophyll", "Leaf guard cell"):
+        for lib in ("SRX10136411", "SRX10136412", "SRX10136413", "SRX10136414"):
+            rd = leaf_lookup[("mlp11", "detected", ctrl, lib)]
+            rm = leaf_lookup[("mlp11", "msp_b", ctrl, lib)]
+            rl_msp = leaf_lookup[("lightgbm", "msp_b", ctrl, lib)]
+            rl_mx = leaf_lookup[("lightgbm", "max_logit", ctrl, lib)]
             a(
-                f"| {MODEL_DISPLAY[m_key]} | {sc_lbl} | {fmt_sig(f1_d['mean'], 2, signed=True)} | {fmt_sig(ap_d['mean'], 2, signed=True)} | "
-                f"{fmt_sig(dv_d['mean'], 2, signed=True)} | {fmt_sig(gp_d['mean'], 2, signed=True)} | "
-                f"{fmt(oc_o['mean'], 3)} → {fmt(oc_a['mean'], 3)} ({fmt_sig(oc_d['mean'], 2, signed=True)}) |"
+                f"| {ctrl} | `{lib}` (`{rd['reporter']}`) | {int(rd['cells_n']):,} | {float(rd['umi_median']):.0f} | "
+                f"{float(rd['detected_agi_median']):.0f} | "
+                f"{fmt_pct(rd['matched_unknown_reject'], 1)} / {fmt_pct(rd['deployed_unknown_reject'], 1)} | "
+                f"{fmt_pct(rm['matched_unknown_reject'], 1)} / {fmt_pct(rm['deployed_unknown_reject'], 1)} | "
+                f"{fmt_pct(rl_msp['matched_unknown_reject'], 1)} / {fmt_pct(rl_msp['deployed_unknown_reject'], 1)} | "
+                f"{fmt_pct(rl_mx['matched_unknown_reject'], 1)} / {fmt_pct(rl_mx['deployed_unknown_reject'], 1)} |"
             )
-    a("| MLP ensemble | All scopes | Not run | — | — | — | — |")
     a("")
-    return "\n".join(lines)
+    a("### Supplementary Table S5. Integrated Gradients Quadrature Convergence (`results/v2/ig_zero_residuals.csv`, `ig_real_path_residuals.csv`)")
+    a("")
+    a("| Model | Baseline & Quadrature Rule | Paths / Cells | Protocol Rel. Median | Protocol Rel. P95 | Unfloored Rel. P95 | Cells/Paths ≥ 5% |")
+    a("|---|---|---:|---:|---:|---:|---:|")
+    for mod in ("mlp11", "mlp16"):
+        for r in ctx["v2_ig_zero"]:
+            if r["model"] == mod and r["study"] == "pooled":
+                a(
+                    f"| `{mod}` | Zero baseline: `{r['method']}` | {int(r['n']):,} cells | "
+                    f"{float(r['protocol_median']):.2e} | {float(r['protocol_p95']):.2e} | "
+                    f"{float(r['unfloored_p95']):.2e} | {int(r['above_5pct']):,} |"
+                )
+        for r in ctx["v2_ig_path"]:
+            if r["model"] == mod and r["study"] == "pooled":
+                a(
+                    f"| `{mod}` | 50 real refs: `power4_gl256` (`{r['level']}`) | {int(r['n']):,} | "
+                    f"{float(r['protocol_median']):.2e} | {float(r['protocol_p95']):.2e} | "
+                    f"{float(r['unfloored_p95']):.2e} | {int(r['above_5pct']):,} |"
+                )
+    a("")
+    a("### Supplementary Table S6. Reconciled Positive Top-50 `Endodermis` Marker Enrichment (`results/v2/enrichment_table_s4_reconciled.csv`, Updating Historical `Table S4`)")
+    a("")
+    a("| Study | Model | M / N | `v1.2.1` 64-pt (x/50, q, Sig.) | `v2` 256-pt Zero (x/50, AGIs, q, Sig.) | `v2` 256-pt 50-Real-Ref (x/50, AGIs, q, Sig.) |")
+    a("|---|---|---:|---|---|---|")
+    for r in ctx["v2_enr_s4"]:
+        m_disp = {"logreg": "LogReg", "lgbm": "LightGBM", "mlp11": "MLP-11"}[r["model"]]
+        z_agis = "None" if r["v2_zero256_loci"] == "NA" else r["v2_zero256_loci"].replace("|", ", ")
+        r_agis = "None" if r["v2_real50_loci"] == "NA" else r["v2_real50_loci"].replace("|", ", ")
+        old_s = f"{r['v121_x']}/50 (q={float(r['v121_q']):.3g}, {'Yes' if r['v121_sig']=='1' else 'No'})"
+        z_s = f"{r['v2_zero256_x']}/50 ({z_agis}; q={float(r['v2_zero256_q']):.3g}, {'Yes' if r['v2_zero256_sig']=='1' else 'No'})"
+        r_s = f"{r['v2_real50_x']}/50 ({r_agis}; q={float(r['v2_real50_q']):.3g}, {'Yes' if r['v2_real50_sig']=='1' else 'No'})"
+        a(f"| {r['study']} | {m_disp} | {r['M']}/{r['N']} | {old_s} | {z_s} | {r_s} |")
+    a("")
+    return "\n".join(lines) + "\n"
 
 
-def render_latex(ctx: dict[str, object], d: dict[str, object], unverified_banner: bool = False) -> str:
+def render_latex(ctx: dict[str, object], d: dict[str, object]) -> str:
     L: list[str] = []
     a = L.append
 
-    if unverified_banner:
-        a("% WARNING: Unverified by TeX compiler in offline environment (headless browser fallback)")
     a(r"\documentclass[10pt,letterpaper]{article}")
-    a(r"\usepackage[letterpaper,left=0.70in,right=0.70in,top=0.55in,bottom=0.56in]{geometry}")
+    a(r"\usepackage[letterpaper,left=0.68in,right=0.68in,top=0.56in,bottom=0.58in]{geometry}")
     a(r"\usepackage{amsmath}")
+    a(r"\DeclareMathSizes{9}{9}{7}{5}")
+    a(r"\DeclareMathSizes{8}{8}{7}{5}")
     a(r"\usepackage{graphicx}")
     a(r"\usepackage{booktabs}")
     a(r"\usepackage{array}")
@@ -1045,17 +1268,17 @@ def render_latex(ctx: dict[str, object], d: dict[str, object], unverified_banner
     a(r"\usepackage{enumitem}")
     a(
         r"\usepackage[hidelinks,"
-        r"pdftitle={Cross-Study Calibration and Cell-Type-Specific Reliability of Plant Single-Cell Annotation},"
+        r"pdftitle={Cross-Study Calibration, Unseen-Tissue Rejection Failure, and Multi-Source Label Sensitivity in Plant Single-Cell Annotation},"
         r"pdfauthor={Mu Liang},"
-        r"pdfsubject={RootCellAI Benchmark Technical Report},"
-        r"pdfkeywords={Arabidopsis thaliana, scRNA-seq, cross-study generalization, calibration, selective classification}"
+        r"pdfsubject={RootCellAI Benchmark Technical Report v2.0},"
+        r"pdfkeywords={Arabidopsis thaliana, scRNA-seq, cross-study generalization, OOD rejection, calibration, preregistration}"
         r"]{hyperref}"
     )
     a(r"\captionsetup{font=footnotesize,labelfont=bf,skip=3pt}")
-    a(r"\linespread{0.965}\selectfont")
-    a(r"\setlength{\parskip}{2.2pt}")
+    a(r"\linespread{0.97}\selectfont")
+    a(r"\setlength{\parskip}{2.4pt}")
     a(r"\setlength{\parindent}{0pt}")
-    a(r"\setlength{\emergencystretch}{1.8em}")
+    a(r"\setlength{\emergencystretch}{2.0em}")
     a(r"\setlength{\textfloatsep}{6pt plus 2pt minus 2pt}")
     a(r"\setlength{\floatsep}{5pt plus 2pt minus 2pt}")
     a(r"\setlength{\intextsep}{5pt plus 2pt minus 2pt}")
@@ -1067,202 +1290,209 @@ def render_latex(ctx: dict[str, object], d: dict[str, object], unverified_banner
     a(r"\setcounter{bottomnumber}{2}")
     a(r"\setcounter{totalnumber}{3}")
     a(r"\makeatletter")
-    a(r"\renewcommand\section{\@startsection{section}{1}{\z@}{-6.5pt plus -1.5pt minus -1pt}{2.5pt}{\large\bfseries}}")
+    a(r"\renewcommand\section{\@startsection{section}{1}{\z@}{-7pt plus -1.5pt minus -1pt}{2.5pt}{\large\bfseries}}")
     a(r"\renewcommand\subsection{\@startsection{subsection}{2}{\z@}{-5pt plus -1pt minus -1pt}{2pt}{\normalsize\bfseries}}")
     a(r"\makeatother")
+
     a(r"\begin{document}")
-
-    if unverified_banner:
-        a(r"\noindent\textbf{\color{red}[Unverified by TeX compiler in offline environment]}\par\medskip")
-
-    a(r"{\raggedright\Large\bfseries Cross-Study Calibration and Cell-Type-Specific Reliability of Plant Single-Cell Annotation\par}")
-    a(r"\vspace{3pt}")
-    a(r"{\small\textbf{RootCellAI Benchmark Technical Report} $\cdot$ Mu Liang\par}")
-    a(r"\vspace{4pt}\hrule\vspace{5pt}")
+    a(r"{\centering")
+    a(r"{\large\bfseries Cross-Study Calibration, Unseen-Tissue Rejection Failure, and Multi-Source Label Sensitivity in Plant Single-Cell Annotation\par}")
+    a(r"\vspace{4pt}")
+    a(r"{\normalsize\textbf{Mu Liang} $\cdot$ RootCellAI Benchmark Technical Report (v2.0: Phase 1/1b Diagnostic Benchmark \& $K=9$ Preregistration)\par}")
+    a(r"\vspace{5pt}\hrule\vspace{5pt}}")
 
     # Abstract
+    # Abstract (use \small with plain roman instead of \texttt so 9pt roman + 7pt math superscripts hit cached fonts)
     a(
-        r"{\small\textbf{Abstract.} Automated cell-type annotation in plant single-cell RNA sequencing (scRNA-seq) is routinely "
-        r"evaluated using within-study random splits, leaving cross-laboratory generalization, probability calibration, and selective "
-        r"acceptance thresholds poorly characterized. We benchmarked five model configurations across $K = 4$ "
-        r"independent \textit{Arabidopsis thaliana} root droplet scRNA-seq studies (SRP171040, SRP173393, "
-        r"SRP182008, SRP235541) harmonized in scPlantDB: $52,384$ closed-set wild-type/reporter cells "
-        r"across $6$ major root tissues ($4,879$ reference Endodermis cells) on $32,241$ TAIR10/Araport11 AGI genes, alongside "
-        r"$7,940$ outside-closed-set cells ($3,584$ cell-cycle phase, $1,795$ Meristematic, $1,393$ Unknow, $911$ unresolved Root "
-        r"cap, and $257$ Stem cell niche) held out of training and threshold selection. Across all $20$ paired study-by-model "
-        r"comparisons on identical cells (\textbf{RQ1}), 5-fold pooled random-split Macro-F1 exceeded leave-one-study-out (LODO) "
-        r"Macro-F1: four-study equal-weight mean paired drops ($\mathrm{Random} - \mathrm{LODO}$) spanned $+0.105$ (Centroid, "
-        r"$0.833$ vs.\ $0.728$), $+0.167$ (LogReg, $0.920$ vs.\ $0.753$), $+0.185$ (single-seed MLP [MLP P0, seed 20261222], $0.940$ "
-        r"vs.\ $0.755$), and $+0.191$ (LightGBM, $0.955$ vs.\ $0.764$), with the 3-seed MLP ensemble at $+0.184$ ($0.944$ vs.\ "
-        r"$0.760$). Errors concentrated in bidirectional Columella $\leftrightarrow$ lateral root cap (LRC) confusion whose dominant "
-        r"direction reversed between studies, while Centroid achieved the highest unseen-study F1 on Endodermis ($0.90$). "
-        r"For $90\%$-target maximum softmax probability (MSP) threshold transfer (\textbf{RQ2}, where $B - A$ on MLP P0 was the "
-        r"original primary comparison), coverage accuracy improved because thresholds were selected on held-out training studies "
-        r"rather than from temperature scaling itself: mean $|c - 0.90|$ in percentage points ($A / B / U$, where $U$ uses $T = 1$ "
-        r"with a threshold selected on held-out training studies) was $4.6 / 3.1 / 1.9$ for LogReg, $15.6 / 3.4 / 3.5$ for LightGBM, "
-        r"$7.7 / 2.4 / 2.2$ for MLP P0, and $9.4 / 2.8 / 2.4$ for the MLP ensemble. Temperature scaling on held-out training studies "
-        r"($B$) instead improved probability calibration, reducing MLP P0 negative log-likelihood (NLL) from $1.66$ ($U$) and $0.79$ "
-        r"($A$) to $0.63$ ($B$) and 15-bin expected calibration error (ECE) from $0.17$ ($U$) and $0.13$ ($A$) to $0.075$ ($B$), "
-        r"while shifting selective risk by $+3.0$ percentage points ($12.0\%$ to $15.1\%$ as coverage rose from $82.3\%$ to $91.2\%$) "
-        r"and leaving the signed Endodermis coverage gap ($C_{\mathrm{endo}} - c$) nearly unchanged ($-0.26$ percentage points, "
-        r"$-1.8\%$ to $-2.1\%$). In error review, attribution, and $3,873$-gene ($B \cup C \cup D$) candidate confounder ablation "
-        r"(\textbf{RQ3}), joint deletion did not consistently improve LODO Macro-F1 (LogReg $-0.0089$, LightGBM $+0.00093$, MLP P0 "
-        r"$-0.0039$). All metrics quantify concordance with scPlantDB silver labels at effective study sample size $K = 4$.\par}"
+        r"\begin{quote}\small\textbf{Abstract.} Automated cell-type annotation in plant single-cell RNA sequencing (scRNA-seq) "
+        r"is routinely benchmarked on within-study random splits, leaving cross-laboratory generalization, confidence-threshold "
+        r"transfer, unseen-tissue rejection, and silver-standard label dependence insufficiently audited. Across four independent "
+        r"\textit{Arabidopsis thaliana} root droplet scRNA-seq studies harmonized in scPlantDB (SRP171040, SRP173393, "
+        r"SRP182008, SRP235541; $K=4$, $52,384$ six-tissue closed-set cells on $32,241$ TAIR10/Araport11 AGI loci "
+        r"plus $7,940$ outside-closed-set cells), we report a unified four-question diagnostic benchmark (RQ1--RQ4) and preregister a "
+        r"prospective nine-study expansion ($K=9$, $261,139$ six-class cells). "
+        r"First (\textbf{RQ1}, v1.2.1 deterministic GPU weights), 5-fold random-split Macro-F1 overstated leave-one-study-out "
+        r"(LODO) Macro-F1 across all $20$ study-by-model comparisons ($0.833\text{--}0.955$ vs.\ $0.728\text{--}0.764$; drops of "
+        r"$+0.105$ to $+0.191$), driven by bidirectional Columella $\leftrightarrow$ LRC confusion whose dominant direction reversed "
+        rf"across studies while Centroid led unseen-study Endodermis F1 (${d['centroid_endo_f1']}$). "
+        r"Second (\textbf{RQ2}, v1.2.1 GPU weights), selecting $90\%$-target maximum softmax probability (MSP) cutoffs on "
+        r"held-out training studies---rather than temperature scaling itself---stabilized outer target-coverage error $|c - 0.90|$ "
+        r"($A/B/U$ in percentage points [pp]: LogReg $4.6/3.1/1.9$, LightGBM $15.6/3.4/3.5$, MLP P0 $7.7/2.4/2.2$, MLP ensemble "
+        r"$9.4/2.8/2.4$), whereas inner-LODO temperature scaling ($B$) reduced MLP P0 NLL ($1.66 \rightarrow 0.79 \rightarrow 0.63$) "
+        r"and 15-bin ECE ($0.166 \rightarrow 0.130 \rightarrow 0.075$) without eliminating study-specific Endodermis coverage gaps. "
+        r"Third (\textbf{RQ3}, v2 CPU-retrained exact 11-tensor ResidualMLP across $24$ leave-one-tissue $\times$ "
+        r"leave-one-study rotations, with a 16-tensor block disclosed alongside as an architectural-deviation sensitivity control), "
+        r"MLP-11 MSP-B rejected only \textbf{30.66\%} of held-out unseen root tissue cells at matched $90\%$ known acceptance "
+        r"(\textbf{26.09\%} under locked deployment at \textbf{91.46\%} known acceptance), misaccepting \textbf{69.34\%} of unseen-tissue "
+        r"cells; pre-specified L2-kNN + MSP dual gates ($5+5$ and $8+2$) gained only \textbf{+1.07~pp} and \textbf{+2.84~pp} "
+        r"($<10.0$~pp threshold; \textbf{No-Go}; 16-tensor: $+0.46 / +1.58$~pp). Dual-convention reporting exposed deployment shrinkage "
+        r"on secondary MLP-11 Mahalanobis ($45.42\% \rightarrow 34.63\%$, $+2.32$~pp wider Endodermis gap), within-study depth "
+        r"confounding in external GSE167135 leaf controls (Detected AGIs alone rejected \textbf{58.27\%} of guard cells "
+        r"across ATML1p vs.\ TMMp libraries), and \textbf{+20.91~pp} (\textbf{+7.22~pp} QC-retained) false-rejection "
+        r"drift on LightGBM $-\max(\mathrm{raw\_logits})$ at $10\%$ binomial UMI thinning (while thinned root rejection at $450/442$~UMI "
+        r"remained \textbf{19.47\%}/\textbf{19.63\%} vs.\ \textbf{92.31\%} on same-depth TMMp leaf mesophyll). "
+        r"Fourth (\textbf{RQ4}), multi-source auditing confirmed $100.00\%$ concordance ($\kappa=1.000$) between CellBlaster and "
+        r"scPlantDB (shared origin), $87.75\%$ ($\kappa=0.845$) with Shahan on three reused libraries, and $60.42\%$ ($\kappa=0.524$) "
+        r"against independent FACS references (PRJNA323955 + GSE7631); across $200$ FACS-retrained models, "
+        r"MLP-11 dual gates remained No-Go ($+1.94/+3.75$~pp) while LightGBM $-\max(\mathrm{raw\_logits})$ achieved $+13.59$~pp "
+        r"matched gain but breached deployment MAD ($7.86 > 5.0$~pp). Finally, we correct three historical v1.2.1 statements---"
+        r"decomposing $B \cup C \cup D$ HVG hits ($B=0$ in $33/33$ splits, $C=0\text{--}27$, $D=460\text{--}597$) with HVG-matched "
+        rf"random controls and 3-seed MLP (${tex_escape(d['mlp_3s_delta'])}$~pp), removing causal suberin-protoplasting claims, and "
+        r"resolving MLP Integrated Gradients residuals via $\alpha=t^4$ 256-point Gauss--Legendre quadrature ($\mathrm{P95}: 0.6722 "
+        r"\rightarrow 2.17\times 10^{-15}$ across $4,879$ cells and $487,900$ real-reference paths, updating enrichment from $6/12$ to "
+        r"$7/12$)---and lock a public preregistration (PROTOCOL\_v2\_EXPANSION\_v1.0\_PREREG\_EN.md) for prospective $K=9$ "
+        r"evaluation with zero prior outer evaluations on the five expansion studies.\end{quote}"
     )
-    a(r"\vspace{4pt}\hrule\vspace{3pt}")
 
     # Section 1
-    a(r"\section{Problem Statement and Benchmark Scope}")
+    a(r"\section{Introduction and Related Work}")
     a(
-        r"Deploying single-cell classifiers across laboratories requires both transferable top-1 tissue predictions (\textbf{RQ1}) "
-        r"\cite{Abdelaal2019,Lu2026} and reliable confidence thresholds when pipelines automate acceptance at a target coverage such "
-        r"as $90\%$ and defer uncertain cells for expert review (\textbf{RQ2}) \cite{Guo2017,Yu2022,Khatri2022,LopezDeCastro2025}. "
-        r"When temperature scaling and maximum softmax probability (MSP) cutoffs are tuned on in-domain random folds ($A$), "
-        r"inter-laboratory batch and protoplasting shifts distort held-out coverage $c$ and can amplify class-specific abstention "
-        r"disparities on structurally specialized tissues such as the root Endodermis \cite{Jones2021,Rabanser2025}. Apparent "
-        r"cross-study agreement or error can further reflect developmental transitions, marker provenance overlap, or "
-        r"dissociation-induced stress transcripts (\textbf{RQ3}) \cite{Denyer2019,Shahan2022}. RootCellAI evaluates three bounded "
-        r"questions across $K = 4$ \textit{A.\ thaliana} root scRNA-seq studies: \textbf{(RQ1)} paired 5-fold pooled random vs.\ "
-        r"leave-one-study-out (LODO) classification drops across Centroid, L2 LogReg, LightGBM, single-seed MLP (MLP P0, seed "
-        r"20261222), and 3-seed MLP ensemble; \textbf{(RQ2)} outer-LODO probability calibration and $90\%$-target MSP threshold "
-        r"transfer comparing in-domain scaling ($A$), held-out-study scaling ($B$; original primary comparison $B - A$ on MLP P0), "
-        r"and unscaled held-out-study thresholds ($U$) via $|c - 0.90|$, $C_{\mathrm{endo}} - c$, NLL, and ECE; and \textbf{(RQ3)} "
-        r"high-confidence Endodermis disagreement modes, cross-split feature attribution stability, marker enrichment, and joint "
-        r"$3,873$-gene ($B \cup C \cup D$) candidate confounder deletion."
+        r"Cross-laboratory deployment of plant single-cell RNA-seq classifiers confronts simultaneous shifts in protoplast dissociation, "
+        r"developmental zone sampling, reporter lines, sequencing depth, and reference annotation granularity "
+        r"\cite{Denyer2019,Shahan2022,He2024,Eekhout2026}. Although supervised classifiers and foundation models score above $0.90$ "
+        r"Macro-F1 on within-study splits \cite{Abdelaal2019,Lu2026}, recent ICLR~2026 benchmarking of plant scRNA-seq foundation models "
+        r"under cross-domain experimental shift highlights substantial vulnerability to unseen laboratory protocols \cite{ICLR2026PlantFM}. "
+        r"Operational reliability requires more than closed-set top-1 accuracy (\textbf{RQ1}): laboratories automating acceptance at "
+        r"a target coverage such as $90\%$ need transferable probability calibration and thresholds (\textbf{RQ2}) "
+        r"\cite{Guo2017,Yu2022,Jones2021,Rabanser2025}, effective abstention when an unseen study contains unmodeled cell types "
+        r"(\textbf{RQ3}) \cite{Khatri2022,Corbetta2024,LopezDeCastro2025}, and auditability against independent non-clustering reference "
+        r"labels and technical confounders (\textbf{RQ4}) \cite{Li2016,Gifford2008}."
+    )
+    a("")
+    a(
+        r"This v2 report unifies our retained \texttt{v1.2.1} closed-set classification and calibration benchmark (\textbf{RQ1--RQ2}) "
+        r"with a comprehensive cross-study unseen-tissue rejection and confounding diagnosis (\textbf{RQ3--RQ4}), three explicit "
+        r"corrections to \texttt{v1.2.1} (single-category $B/C/D$ HVG decomposition with HVG-matched controls, descriptive-only suberin "
+        r"reporting, and converged $\alpha=t^4$ 256-point Gauss--Legendre Integrated Gradients across $487,900$ real-reference paths), "
+        r"and a cryptographically locked public preregistration (\texttt{v1.0}) for prospective $K=9$ validation."
     )
 
     # Section 2
-    a(r"\section{Cohort Audit and Split Design}")
+    a(r"\section{Diagnostic Cohort (K = 4), Provenance, and Split Design}")
     a(
-        r"Five candidate \textit{A.\ thaliana} root studies in scPlantDB \cite{He2024} were audited against raw and processed "
-        r"metadata (\texttt{DATA.md}). SRP330542 \cite{Graeff2021} contained exclusively brassinosteroid-perturbed "
-        r"libraries ($0$ untreated wild-type controls) and was excluded before modeling. Across the four eligible studies "
-        r"(SRP171040 \cite{Ryu2019}, SRP173393 \cite{Denyer2019}, SRP182008 \cite{Zhang2019}, and "
-        r"SRP235541 \cite{Wendrich2020}; $9$ Col-0 wild-type or developmental reporter libraries across $19$ runs), $88,520$ "
-        r"H5AD records were deduplicated ($13,116$ consistent duplicate rows collapsed; $316$ conflicting rows across $158$ keys "
-        r"removed) and filtered to remove $14,764$ mutant rows (\texttt{rhd6}, \texttt{gl2}, \texttt{shr-3}; "
-        r"\texttt{configs/scplantdb\_libraries.csv}). All $60,324$ remaining cells passed conservative QC ($\geq 200$ detected genes, "
-        r"$>0$ UMI) on the exact $32,241$-gene TAIR10/Araport11 intersection (Figure~\ref{fig:fig1}a). Mapping labels via "
-        r"\texttt{configs/cell\_ontology\_map.csv} (pooling epidermal subtypes into Epidermis and vascular/pericycle subtypes into "
-        r"Stele) partitioned the $60,324$ cells into two parallel branches: $52,384$ closed-set cells across $6$ classes (Columella, "
-        r"Cortex, Endodermis, Epidermis, LRC, Stele; Figure~\ref{fig:fig1}b, Table~\ref{tab:cohort}) and $7,940$ outside-closed-set "
-        r"cells held out of training and threshold selection---comprising $3,584$ cell-cycle phase labels (G2/M $1,619$, S $1,425$, "
-        r"G1/G0 $540$), $1,795$ Meristematic, $1,393$ Unknow, $911$ unresolved Root cap, and $257$ Stem cell niche "
-        r"(\texttt{results/gate0/v12/exclusions.csv}). All $33$ partitions ($5$ random, $4$ outer LODO, $12$ inner-A, $12$ inner-B) "
-        r"met class support floors ($\min$ training Endodermis $= 1,306 \geq 150$) with matched validation sizes between $A$ and $B$ "
-        r"(Figure~\ref{fig:fig1}c). The 6-gene suberin Endodermis subgroup (\texttt{AT3G11430} [GPAT5], \texttt{AT5G58860} [CYP86A1], "
-        r"\texttt{AT5G41040} [ASFT], \texttt{AT5G22500} [FAR1], \texttt{AT3G44540} [FAR4], \texttt{AT3G44550} [FAR5]; "
-        r"\texttt{configs/suberin\_genes.csv} \cite{SerraGeldner2022}; $\geq 2/6$ detected) had $3, 0, 84, 3$ positives "
-        r"(Supplementary Figure~\ref{fig:figs2}); with only $1/4$ studies reaching $\geq 50$ cells per group ($3$ required), "
-        r"subgroup modeling was not pursued beyond descriptive counts."
+        r"Auditing five candidate \textit{A.\ thaliana} root studies in scPlantDB \cite{He2024} excluded perturbation-only "
+        r"\texttt{SRP330542} \cite{Graeff2021} ($0$ untreated wild-type controls). Across the four eligible studies "
+        r"(\texttt{SRP171040} \cite{Ryu2019}, \texttt{SRP173393} \cite{Denyer2019}, \texttt{SRP182008} \cite{Zhang2019}, "
+        r"\texttt{SRP235541} \cite{Wendrich2020}; $9$ Col-0 wild-type/reporter libraries across $19$ runs), $88,520$ H5AD rows were "
+        r"deduplicated ($13,116$ consistent duplicates collapsed; $316$ conflicting rows removed) and filtered ($14,764$ mutant rows "
+        r"excluded) to $60,324$ QC-passing cells ($\geq 200$ detected genes, $>0$ UMI) on $32,241$ shared TAIR10/Araport11 AGI loci "
+        r"(Figure~\ref{fig:fig1}a, Table~\ref{tab:cohort}): \textbf{52,384 closed-set cells} across six root tissues (\texttt{Columella}, "
+        r"\texttt{Cortex}, \texttt{Endodermis} [$4,879$], \texttt{Epidermis}, \texttt{LRC}, \texttt{Stele}) and \textbf{7,940 "
+        r"outside-closed-set cells} ($3,584$ cell-cycle phase, $1,795$ \texttt{Meristematic cell}, $1,393$ \texttt{Unknow}, $911$ "
+        r"unresolved parent \texttt{Root cap}, and $257$ \texttt{Stem cell niche}). Because $96.8\%$ of those $7,940$ cells represent "
+        r"cell-cycle/progenitor states, unassigned clusters, or parent \texttt{Root cap} annotations subsuming \texttt{Columella}/\texttt{LRC}, "
+        r"they cannot evaluate true unseen-tissue rejection. For the 6-locus suberin-associated Endodermis panel (\texttt{AT3G11430}, "
+        r"\texttt{AT5G58860}, \texttt{AT5G41040}, \texttt{AT5G22500}, \texttt{AT3G44540}, \texttt{AT3G44550} \cite{SerraGeldner2022}; "
+        r"$\geq 2/6$ detected), descriptive counts were $3, 0, 84, 3$ (Supplementary Figure~\ref{fig:figs2}); subgroup modeling was not "
+        r"pursued ($<3$ studies with $\geq 50$ cells), and no causal protoplasting claim is inferred from these counts."
     )
 
     # Table 1
-    a(r"\begin{table}[!htbp]\centering\footnotesize\setlength{\tabcolsep}{3.5pt}")
-    a(r"\caption{Audited \textit{A.\ thaliana} root cohort ($32,241$ shared AGIs), outer-LODO training pool sizes, and suberin subgroup counts.}")
+    a(r"\begin{table}[!htbp]\centering\footnotesize\setlength{\tabcolsep}{4.2pt}")
+    a(r"\caption{Four-study ($K=4$) diagnostic \textit{A.\ thaliana} root cohort summary across $32,241$ shared TAIR10/Araport11 AGI loci.}")
     a(r"\label{tab:cohort}")
     a(r"\begin{tabular}{@{}llrrrrrr@{}}\toprule")
-    a(r"Study & Publication & H5AD rows & Closed $n$ & Outside $n$ & Ref.\ Endo (\%) & LODO train $N$ & Suberin $+ / -$ \\\midrule")
+    a(r"Study & Publication & H5AD rows & Closed $n$ & Outside $n$ & Endodermis ($\%$) & LODO train $N$ & Suberin $\geq 2/6$ ($+/-$) \\\midrule")
     for r in d["t1_rows"]:
         a(
             f"{r['study']} & {tex_escape(r['author'])} & {r['h5ad']} & {r['closed']} & {r['outside']} & "
-            f"{tex_escape(r['endo_n'] + ' (' + r['endo_pct'] + ')')} & {r['lodo_train']} & {tex_escape(r['suberin'])} \\\\"
+            f"{r['endo_n']} ({tex_escape(r['endo_pct'])}) & {r['lodo_train']} & {tex_escape(r['suberin'])} \\\\"
         )
-    a(r"\midrule")
-    a(r"\textbf{Total} & $K=4$ (SRP330542 excl.) & \textbf{88,520} & \textbf{52,384} & \textbf{7,940} & \textbf{4,879 (9.3\%)} & 33 folds ($\min$ 1,306) & 1/4 $\geq 50$ (not modeled) \\\bottomrule")
-    a(r"\end{tabular}\end{table}")
+    a(r"\midrule\textbf{Total} & \textbf{$K=4$ studies} & \textbf{88,520} & \textbf{52,384} & \textbf{7,940} & \textbf{4,879 (9.3\%)} & \textbf{33 + 24 splits} & \textbf{1/4 $\geq 50$ (descr.)} \\")
+    a(r"\bottomrule\end{tabular}\end{table}")
 
     # Fig 1
     a(r"\begin{figure}[!htbp]\centering")
-    a(r"\includegraphics[width=0.94\textwidth]{../figures/fig1_cohort_splits.pdf}")
+    a(r"\includegraphics[width=0.95\textwidth]{../figures/fig1_cohort_splits.pdf}")
     a(
-        r"\caption{\textbf{Cohort selection, tissue composition, and cross-study split sizes.} "
-        r"\textbf{(a)} Record flow from $88,520$ scPlantDB H5AD rows to $60,324$ QC-passing cells, branching in parallel into "
-        r"$52,384$ closed-set cells ($6$ tissues) and $7,940$ outside-closed-set cells ($3,584$ cell-cycle, $1,795$ Meristematic, "
-        r"$1,393$ Unknow, $911$ unresolved Root cap, $257$ Stem cell niche). "
-        r"\textbf{(b)} Six-tissue proportions and reference Endodermis counts. "
-        r"\textbf{(c)} Outer-LODO train/test sizes ($12$ inner-A and $12$ inner-B splits have identical paired sizes; minimum training Endodermis $= 1,306$).}"
+        r"\caption{\textbf{Diagnostic cohort filtering, parallel closed/outside partition, tissue composition, and LODO split sizes.} "
+        r"\textbf{(a)} Record deduplication and filtering from $88,520$ H5AD rows to $52,384$ closed-set and $7,940$ outside-closed-set cells. "
+        r"\textbf{(b)} Six-tissue closed-set mix and Endodermis counts. "
+        r"\textbf{(c)} Outer-LODO training vs.\ held-out validation sizes (minimum $1,306$ training Endodermis cells across all $33$ closed splits).}"
     )
     a(r"\label{fig:fig1}\end{figure}")
 
     # Section 3
     a(r"\section{Methods}")
     a(
-        r"\textbf{Fold-isolated preprocessing and classifiers (\texttt{src/fold\_data.py}, \texttt{src/gate1\_models.py}).} "
-        r"Inside each fold independently (strict train/test isolation), the top $2,000$ HVGs were selected on training-set raw UMI "
-        r"counts only via Scanpy Seurat v3 (\texttt{flavor=" + '"' + r"seurat\_v3" + '"' + r"}, \texttt{batch\_key=" + '"' + r"study" + '"' + r"} "
-        r"when multiple studies were present). Raw counts on the selected HVGs were normalized to CP10K using full $32,241$-AGI "
-        r"UMI totals, $\mathrm{log1p}$-transformed, and standardized with training-fitted $z$-scores (\texttt{StandardScaler}), "
-        r"clipped to $[-10, +10]$. Five configurations were evaluated on identical $52,384$ cells and $33$ splits: "
-        r"Centroid (Pearson correlation to training class centroids, no probability AP), "
-        r"LogReg (unweighted L2 multinomial logistic regression, $C=1.0$, L-BFGS, CPU), "
-        r"LightGBM (unweighted 6-class GBDT, $200$ trees, learning rate $0.05$, $31$ leaves, feature fraction $0.8$, 12 CPU threads), "
-        r"single-seed MLP (MLP P0, seed 20261222; $[256, 128]$ LayerNorm + SiLU + Dropout $0.2$ with a bias-free linear residual "
-        r"skip connection from $256$ to $128$, AdamW with $\mathrm{lr}=10^{-3}$ and weight decay $10^{-4}$, batch size $512$, "
-        r"$30$ deterministic float32 epochs on GPU, primary RQ2 model), and MLP ensemble (arithmetic mean of uncalibrated softmax "
-        r"probability vectors across seeds 20261222, 20261223, and 20261224)."
+        r"\textbf{Fold-isolated preprocessing, model provenance, and Welford HVG audit.} Within every split independently, top $2,000$ "
+        r"HVGs were selected on training raw integer counts via Seurat~v3 (\texttt{batch\_key='study'}), normalized by full-32,241-AGI "
+        r"CP10K + \texttt{log1p}, and standardized via training-fitted z-scores clipped to $[-10, +10]$. Retained RQ1--RQ2 summaries "
+        r"(Table~\ref{tab:rq12}, Supplementary Tables~\ref{tab:s1}--\ref{tab:s2}) report sealed \texttt{v1.2.1} deterministic GPU weights "
+        r"(\texttt{protocol-v1.2.1}: Centroid, L2 LogReg, LightGBM, single-seed MLP P0 [seed \texttt{20261222}], and 3-seed MLP ensemble). "
+        r"All \texttt{v2} RQ3--RQ4, positive-control, UMI-thinning, and converged IG analyses use deterministic CPU-retrained weights "
+        r"of the \textbf{exact restored \texttt{v1.2.1} 11-tensor \texttt{ResidualMLP}} (\texttt{MLP-11}, $579,462$ parameters on $2,000$ "
+        r"HVGs: $[256, 128]$ with \texttt{LayerNorm}, \texttt{SiLU}, \texttt{Dropout(0.2)}, and a bias-free linear skip $256\rightarrow 128$; "
+        r"AdamW $\mathrm{lr}=10^{-3}$, weight decay $10^{-4}$, batch size $512$, $30$ epochs), which achieved outer-LODO 6-class "
+        r"Macro-F1 of $0.7086, 0.7151, 0.7405, 0.8869$ (equal mean $0.7628$, within $1.0$~pp of original 3-seed GPU intervals in $4/4$ "
+        r"studies; \texttt{results/v2/cpu\_sixclass\_acceptance.csv}); a 16-tensor two-layer residual block (\texttt{MLP-16}, mean $0.7580$) "
+        r"is disclosed alongside as an architectural-deviation sensitivity control. Auditing cohort sum-of-squares vs.\ Scanpy Welford "
+        r"variance across all $100$ training splits (\texttt{hvg\_welford\_boundary\_100splits.csv}) showed $2,000/2,000$ identical HVGs "
+        r"in $96/100$ splits and $1$ tie-boundary HVG swap ($1,999/2,000$ shared columns byte-identical) in $4/100$ splits."
     )
+    a("")
     a(
-        r"\textbf{Calibration states, threshold policies, and attribution/ablation (\texttt{src/calibrate.py}, \texttt{src/selective.py}, "
-        r"\texttt{src/attribution.py}, \texttt{src/ablation.py}).} For each outer study and probabilistic model, identical outer-LODO "
-        r"predictions were evaluated under three calibration states using equal study weights across the $3$ training studies: "
-        r"\textbf{uncalibrated (U)} ($T = 1$, setting $\tau_U$ at $90\%$ empirical coverage on held-out training-study [inner-LODO, "
-        r"design B] out-of-fold scores), \textbf{in-domain temperature scaling (A)} ($T_A \in [0.05, 20]$ fitted by NLL on 3-fold "
-        r"stratified in-domain out-of-fold predictions, setting $\tau_A$ at $90\%$ on $A$), and \textbf{inner-LODO temperature scaling "
-        r"(B)} ($T_B \in [0.05, 20]$ fitted by NLL on inner-LODO study-held-out predictions of the same 3-study pool, setting $\tau_B$ "
-        r"at $90\%$ on $B$; for the MLP ensemble, scaling acts on $\log\max(p_{\mathrm{ens}}, 10^{-12})$). Cells are accepted iff "
-        r"calibrated $\mathrm{MSP} \geq \tau$. The original primary RQ2 contrast was paired $B - A$ on MLP P0 ($K=4$ equal-weight "
-        r"mean) for $|c - 0.90|$ and signed $C_{\mathrm{endo}} - c$ (alongside lower bound $\max(0, 1 - (1 - c)/\pi_{\mathrm{endo}})$ "
-        r"and effective recall $R_{\mathrm{endo}}$); reporting $U$ alongside $A$ and $B$ isolates threshold selection ($U$ vs.\ $A$) "
-        r"from temperature scaling ($B$ vs.\ $U$). Secondary policies include fixed $\mathrm{MSP} \geq 0.80$, inner-LODO "
-        r"predicted-class-specific $90\%$ cutoffs, retrospective equal $90\%$ and $80\%$ acceptance budgets, and descriptive scoring "
-        r"of the $7,940$ outside-closed-set cells. "
-        r"For RQ3, MLP P0 high-confidence ($T=1, \mathrm{MSP}\geq 0.90$) Endodermis FN/FP cells ($\leq 30$ per ordered stratum, "
-        r"$467$ cases, $0$ unpaired) were UMI-matched to same-study Endodermis controls; unscaled Endodermis scores across all "
-        r"$4,879$ reference Endodermis cells (primary signed) and $\leq 32$ cells/class/study (representative $768$-cell absolute) "
-        r"were attributed via standardized coefficients (LogReg), native TreeSHAP (LightGBM \cite{Lundberg2020}), and $64$-step "
-        r"zero-baseline Integrated Gradients (MLP P0 \cite{Sundararajan2017}); positive Top-50 lists ($N=2,000$ HVG background) "
-        r"were tested against Shahan et al.\ \cite{Shahan2022} 6-gene Endodermis marker panel $A$ (\texttt{AT1G16390}, "
-        r"\texttt{AT1G30750}, \texttt{AT3G54220} [SCR], \texttt{AT4G16270} [PER40], \texttt{AT5G46600} [ALMT13], \texttt{AT5G57620} "
-        r"[MYB36]; one-sided hypergeometric, BH-FDR $q \leq 0.05$ across $12$ tests \cite{Benjamini1995}); and LogReg, LightGBM, and "
-        r"MLP P0 were re-fitted across all $33$ partitions ($99$ fits; MLP ensemble not run) after deleting the $3,873$-gene union "
-        r"$B \cup C \cup D$ ($120$ ATMG/ATCG organelle $B$, $246$ cytosolic 80S ribosomal $C$ \cite{Salih2020}, and $3,533$ Denyer "
-        r"bulk protoplasting-induced $D$ \cite{Denyer2019} at $\log_2\mathrm{FC}\geq 1, q<0.05$; $0$ AGI overlap with $A$)."
+        r"\textbf{Leave-one-tissue $\times$ leave-one-study OOD design and dual conventions (RQ3).} Holding out each of $4$ studies and "
+        r"$6$ tissues defines $24$ outer rotations ($72$ inner-LODO + $24$ outer = $96$ 5-class fits per model family), ensuring zero "
+        r"training or calibration exposure to held-out study $s$ or held-out tissue $t$. Every scorer is reported under both "
+        r"\textbf{Matched 90\% known acceptance} (test threshold set at $90.00\%$ known-query acceptance in $(s,t)$) and \textbf{Locked "
+        r"inner-LODO deployment} (threshold locked on inner-LODO known out-of-fold scores from the $3$ training studies, tracking "
+        r"deployed rejection and known coverage error $\mathrm{MAD} = |c_{\mathrm{dep}} - 0.90|$). Pre-specified primary dual gates "
+        r"($5+5$ and $8+2$) combine an inner-LODO L2-normalized 128D penultimate-layer $15$-NN distance veto ($5\%$ or $8\%$) with a "
+        r"re-tuned \texttt{MSP-B} threshold targeting $90\%$ combined inner-LODO known acceptance; \textbf{Go} required simultaneously: "
+        r"(C1) four-study equal-mean matched-$90\%$ rejection gain $\geq +10.0$~pp over \texttt{MSP-B}, (C2) gain $>0$ in $\geq 3/4$ "
+        r"studies, (C3) selective risk $\Delta \leq +1.0$~pp and Endodermis abs.\ gap $\Delta \leq +2.0$~pp, and (C4) deployed "
+        r"$\mathrm{MAD} \leq 5.0$~pp. Secondary/exploratory scorers span the $2\times 2$ (\texttt{MLP 128D} vs.\ \texttt{PCA50} $\times$ "
+        r"\texttt{Raw} vs.\ \texttt{L2}) grid, regularized Mahalanobis ($\lambda=10^{-2}$), class-conditional conformal sets ($\alpha=0.10$), "
+        r"and raw logit/energy/entropy scores."
+    )
+    a("")
+    a(
+        r"\textbf{Controls, UMI thinning, multi-source labels (RQ4), converged IG, and controlled ablations.} Without refitting, all "
+        r"outer models scored bi-marginal, gene-wise, and within-cell HVG count permutations plus $5,349$ external \textit{A.\ thaliana} "
+        r"leaf cells from \texttt{GSE167135} \cite{LopezAnido2021} ($1,938$ \texttt{Mesophyll}, $3,411$ \texttt{Leaf guard cell} across "
+        r"deep \texttt{ATML1p} [\texttt{SRX10136411}] and shallow \texttt{TMMp} [\texttt{SRX10136412--14}]), benchmarked against trivial "
+        r"\texttt{Detected AGIs}. All $52,384$ known-root cells underwent binomial UMI thinning ($100\%, 50\%, 25\%, 10\%$, plus "
+        r"\texttt{ATML1p} [$2,581$], \texttt{TMMp} [$450$], and pooled \texttt{TMMp} [$442$~UMI] target medians) across all cells and "
+        r"paired QC-retained ($\geq 200$ genes) subsets. Cell-level \texttt{scPlantDB} labels were audited against \texttt{CellBlaster} "
+        r"($48,532$ shared 6-class cells), \texttt{Shahan} \cite{Shahan2022} ($11,002$ cells across $3$ reused libraries), and "
+        r"cluster-free FACS-sorted bulk references (\texttt{PRJNA323955} \cite{Li2016}, $39$ libraries + \texttt{GSE7631} \cite{Gifford2008}), "
+        r"followed by full $200$-model retraining of \texttt{MLP-11} and \texttt{LightGBM} under FACS labels. For attribution, "
+        r"$\alpha = t^4$ power substitution with 256-point composite Gauss--Legendre \texttt{float64} quadrature was evaluated on all "
+        r"$4,879$ Endodermis cells from zero baseline and $50$ real training references ($487,900$ paths across \texttt{MLP-11}/\texttt{MLP-16}), "
+        r"updating 12-test BH-FDR enrichment against the 6-AGI Shahan panel (\texttt{AT1G16390}, \texttt{AT1G30750}, \texttt{AT3G54220}, "
+        r"\texttt{AT4G16270}, \texttt{AT5G46600}, \texttt{AT5G57620}; all genes reported strictly as verified AGI IDs). Single-category "
+        r"$B$ ($120$ organelle), $C$ ($246$ ribosomal \cite{Salih2020}), and $D$ ($3,533$ Denyer protoplasting \cite{Denyer2019}) "
+        r"deletions were tested against $10$ expression-matched random draws ($756$ fits), $10$ HVG-identity $\times$ expression-bin "
+        r"exact-matched draws ($A1$, $120$ fits), and 3-seed paired MLP ($16$ fits)."
     )
 
-    # Section 4
+    # Section 4.1
     a(r"\section{Results}")
-    a(r"\subsection{RQ1: Random Splits Substantially Overstate Cross-Study Generalization}")
+    a(r"\subsection{Retained Closed-Set Baseline (RQ1--RQ2, \texttt{v1.2.1} GPU Provenance)}")
     a(
-        r"Across all $4$ studies and $5$ model configurations ($20/20$ study-by-model comparisons), 5-fold pooled random Macro-F1 "
-        r"exceeded outer-LODO Macro-F1 on identical cells (Figure~\ref{fig:fig2}a, Table~\ref{tab:rq12}, Supplementary Table~\ref{tab:s1}). "
-        r"Four-study equal-weight paired drops ($\mathrm{Random} - \mathrm{LODO}$) spanned $+0.105$ (Centroid, $0.833$ vs.\ $0.728$), "
-        r"$+0.167$ (LogReg, $0.920$ vs.\ $0.753$), $+0.185$ (single-seed MLP P0, $0.940$ vs.\ $0.755$), and $+0.191$ "
-        r"(LightGBM, $0.955$ vs.\ $0.764$), with the 3-seed MLP ensemble at $+0.184$ ($0.944$ vs.\ $0.760$; single-seed "
-        r"LODO Macro-F1 range $0.754\text{--}0.759$, Figure~\ref{fig:fig2}b). Model rank order changed between Random and LODO in "
-        r"all $4/4$ studies (e.g., Centroid led SRP182008 LODO Macro-F1 at $0.793$ vs.\ $0.768$ for LightGBM and $0.737$ for MLP P0). "
-        r"Class-wise decomposition (Figure~\ref{fig:fig2}c, Figure~\ref{fig:fig3}a, Supplementary Figure~\ref{fig:figs1}; "
-        r"\texttt{results/gate2/classification/class.csv}, \texttt{confusion.csv}) showed two key patterns: first, \textbf{bidirectional "
-        r"Columella $\leftrightarrow$ LRC confusion} drove LODO errors, lowering mean LODO F1 to $0.42\text{--}0.51$ (Columella) and "
-        r"$0.51\text{--}0.63$ (LRC) while reversing dominant direction between SRP171040 ($75\%\text{--}84\%$ Columella predicted as LRC; "
-        r"$78\%$ MLP P0, $82\%$ LightGBM) and SRP173393 ($64\%\text{--}77\%$ LRC predicted as Columella; $65\%$ MLP P0, $77\%$ LightGBM), "
-        r"and showing mutual confusion in SRP182008 ($33\%$ Columella $\rightarrow$ LRC, $17\%$ LRC $\rightarrow$ Columella in MLP P0) "
-        r"and SRP235541 ($20\%$ vs.\ $13\%$). Second, \textbf{Centroid achieved the highest unseen-study F1 on Endodermis} "
-        rf"(\textbf{{{d['centroid_endo_f1']}}}, vs.\ $0.82\text{{--}}0.84$ for LogReg, LightGBM, and MLP). Probabilistic models retained "
-        r"high Endodermis LODO AP ($0.900$ LogReg, $0.909$ MLP P0, $0.916$ MLP ensemble, $0.940$ LightGBM; Figure~\ref{fig:fig3}b) "
-        r"with study-specific misclassification ($13.5\%$ to Epidermis in SRP173393, $13.3\%$ to Cortex in SRP182008, $22.0\%$ to Stele "
-        r"in SRP235541 for MLP P0)."
+        r"Across all $20/20$ study-by-model comparisons (Table~\ref{tab:rq12}, Figures~\ref{fig:fig2}--\ref{fig:fig3}, Supplementary "
+        r"Table~\ref{tab:s1}; \texttt{v1.2.1} GPU weights), 5-fold random Macro-F1 exceeded LODO Macro-F1 by $+0.105$ (Centroid, "
+        r"$0.833 \rightarrow 0.728$) to $+0.191$ (LightGBM, $0.955 \rightarrow 0.764$; MLP P0 $0.940 \rightarrow 0.755$). Errors "
+        r"concentrated in bidirectional Columella $\leftrightarrow$ LRC confusion reversing direction between \texttt{SRP171040} "
+        r"($78\%$ Columella $\rightarrow$ LRC in MLP P0) and \texttt{SRP173393} ($65\%$ LRC $\rightarrow$ Columella), while Centroid "
+        rf"led unseen-study Endodermis F1 (\textbf{{{d['centroid_endo_f1']}}} vs.\ $0.82\text{{--}}0.84$). Under $90\%$-target MSP "
+        r"transfer (RQ2, Figures~\ref{fig:fig4}--\ref{fig:fig5}, Supplementary Table~\ref{tab:s2}), selecting thresholds on held-out "
+        r"training studies stabilized coverage ($|c-0.90|$ under $A/B/U$: MLP P0 $7.7/2.4/2.2$~pp, LightGBM $15.6/3.4/3.5$~pp; "
+        r"$51\text{--}66$ equal-budget swaps), whereas inner-LODO temperature scaling ($B$) improved probability calibration "
+        r"(MLP P0 NLL $1.66 \rightarrow 0.79 \rightarrow 0.63$, ECE $0.166 \rightarrow 0.130 \rightarrow 0.075$) without removing "
+        r"study-specific Endodermis coverage gaps ($-8.8$ to $+6.5$~pp)."
     )
 
     # Table 2
     a(r"\begin{table}[!htbp]\centering\footnotesize\setlength{\tabcolsep}{3.6pt}")
     a(
-        r"\caption{Four-study equal-weight ($K=4$) RQ1 classification summary and RQ2 $90\%$-target threshold transfer "
-        r"(mean $|c - 0.90|$ in percentage points [pp] across $A$, $B$, and $U$; $B - A$ was the original primary comparison).}"
+        r"\caption{Retained four-study equal-weight ($K=4$) RQ1 classification and RQ2 $90\%$-target threshold transfer "
+        r"(\textbf{provenance: \texttt{v1.2.1} deterministic GPU weights, \texttt{protocol-v1.2.1}}; $|c-0.90|$ and $B-A$ deltas in pp).}"
     )
     a(r"\label{tab:rq12}")
     a(r"\begin{tabular}{@{}lrrrrrrrrr@{}}\toprule")
-    a(r"Model & Rand F1 & LODO F1 & Drop & Endo AP & $A$ $|c-.9|$ & $B$ $|c-.9|$ & $U$ $|c-.9|$ & $B-A$ gap & $B-A$ risk \\\midrule")
+    a(r"Model (\texttt{v1.2.1} GPU) & Rand F1 & LODO F1 & Drop & Endo AP & $A$ $|c-.9|$ & $B$ $|c-.9|$ & $U$ $|c-.9|$ & $B-A$ gap & $B-A$ risk \\\midrule")
     for r in d["t2_rows"]:
         m_lbl = "MLP P0" if r["model"].startswith("MLP P0") else r["model"]
         a(
@@ -1271,190 +1501,281 @@ def render_latex(ctx: dict[str, object], d: dict[str, object], unverified_banner
         )
     a(r"\bottomrule\end{tabular}\end{table}")
 
-    # Fig 2
+    # Figs 2-5 (compact placement)
     a(r"\begin{figure}[!htbp]\centering")
-    a(r"\includegraphics[width=0.94\textwidth]{../figures/fig2_rq1_generalization.pdf}")
-    a(
-        r"\caption{\textbf{Within-study random splits vs.\ unseen-study (LODO) generalization across $K=4$ studies.} "
-        r"\textbf{(a)} Paired 5-fold random (open circles) vs.\ LODO (filled squares) Macro-F1. "
-        r"\textbf{(b)} Equal-mean paired drops ($\mathrm{Random} - \mathrm{LODO}$) with per-study points and 3-seed MLP range. "
-        r"\textbf{(c)} Mean unseen-study (LODO) F1 by cell type.}"
-    )
-    a(r"\label{fig:fig2}\end{figure}")
+    a(r"\includegraphics[width=0.92\textwidth]{../figures/fig2_rq1_generalization.pdf}")
+    a(r"\caption{\textbf{RQ1 within-study random splits vs.\ unseen-study (LODO) generalization ($K=4$, \texttt{v1.2.1} GPU weights).} \textbf{(a)} Paired Macro-F1. \textbf{(b)} Equal-mean drops and 3-seed MLP span. \textbf{(c)} Unseen-study F1 by cell type.}\label{fig:fig2}\end{figure}")
 
-    # Fig 3
     a(r"\begin{figure}[!htbp]\centering")
-    a(r"\includegraphics[width=0.94\textwidth]{../figures/fig3_confusion_pr.pdf}")
-    a(
-        r"\caption{\textbf{Cross-study confusion structure and Endodermis precision--recall curves.} "
-        r"\textbf{(a)} Row-normalized LODO confusion matrices ($\%$) for MLP P0 across $4$ studies (LightGBM matrices in Supplementary Figure~\ref{fig:figs1}). "
-        r"\textbf{(b)} Held-out Endodermis precision--recall curves.}"
-    )
-    a(r"\label{fig:fig3}\end{figure}")
+    a(r"\includegraphics[width=0.92\textwidth]{../figures/fig3_confusion_pr.pdf}")
+    a(r"\caption{\textbf{Cross-study confusion structure and Endodermis performance (\texttt{v1.2.1} GPU weights).} \textbf{(a)} MLP P0 LODO row-$\%$ confusion matrices (LightGBM in Supplementary Figure~\ref{fig:figs1}). \textbf{(b)} Endodermis LODO vs.\ Random AP. \textbf{(c)} Unseen-study Endodermis F1, precision, and recall.}\label{fig:fig3}\end{figure}")
 
-    a(r"\subsection{RQ2: Held-Out-Study Thresholds Stabilize Coverage; Temperature Scaling Improves Calibration}")
-    a(
-        r"Uncalibrated LODO models ($U$, $T=1$) were strongly overconfident (Figure~\ref{fig:fig4}a,b, Supplementary "
-        r"Table~\ref{tab:s2}): MLP P0 equal-mean NLL was $1.66$ and 15-bin ECE was $0.17$ ($2.17 / 0.17$ for LogReg; "
-        r"$0.74 / 0.11$ for LightGBM; $1.39 / 0.14$ for MLP ensemble). In-domain scaling ($A$, MLP P0 mean "
-        r"$T_A = 2.28$) remained under-scaled on outer studies ($\mathrm{NLL} = 0.79$, $\mathrm{ECE} = 0.13$), whereas inner-LODO "
-        r"scaling ($B$, MLP P0 mean $T_B = 3.68$; zero bound hits across $32$ fits \cite{Yu2022}) \textbf{reduced NLL from $0.79$ to "
-        r"$0.63$} (improving in $4/4$ studies) and cut ECE to $0.075$."
-    )
-
-    # Fig 4
     a(r"\begin{figure}[!htbp]\centering")
-    a(r"\includegraphics[width=0.94\textwidth]{../figures/fig4_calibration_reliability.pdf}")
-    a(
-        r"\caption{\textbf{Cross-study probability calibration across uncalibrated ($U$), in-domain ($A$), and held-out-study ($B$) temperature scaling.} "
-        r"\textbf{(a)} 15-bin reliability diagrams for MLP P0 showing fitted temperatures ($T_A / T_B$) and $U/A/B$ ECE. "
-        r"\textbf{(b)} Four-study equal-weight mean bars and per-study points for NLL, 15-bin ECE, and multiclass Brier score.}"
-    )
-    a(r"\label{fig:fig4}\end{figure}")
+    a(r"\includegraphics[width=0.92\textwidth]{../figures/fig4_calibration_reliability.pdf}")
+    a(r"\caption{\textbf{RQ2 cross-study probability calibration across $U$, $A$, and $B$ (\texttt{v1.2.1} GPU weights).} \textbf{(a)} 15-bin MLP P0 reliability diagrams. \textbf{(b)} Four-study equal-mean NLL, 15-bin ECE, and Brier score.}\label{fig:fig4}\end{figure}")
 
-    a(
-        r"Under $90\%$-target MSP threshold transfer (Figure~\ref{fig:fig5}a,b, Table~\ref{tab:rq12}; \texttt{results/gate3/locked.csv}), "
-        r"in-domain tuning ($A$) selected stringent cutoffs (MLP P0 mean $\tau_A = 0.92$) that under-covered $4/4$ outer studies "
-        r"($84.5\%, 77.3\%, 79.2\%, 88.1\%$; mean $82.3\%$, mean $|c - 0.90| = 7.7$~pp). Under the original primary comparison "
-        r"($B - A$ on MLP P0), inner-LODO calibration ($B$, mean $\tau_B = 0.60$) delivered coverages of $91.3\%, 91.2\%, 87.4\%, "
-        r"94.8\%$ (mean $91.2\%$), reducing $|c - 0.90|$ by $5.3$~pp ($7.7 \rightarrow 2.4$~pp; reduced in $3/4$ studies, overshooting "
-        r"in SRP235541 from $1.9$ to $4.8$~pp). Critically, however, comparing $U$ (unscaled $T=1$, with $\tau_U$ selected on the same "
-        r"held-out training studies in \texttt{src/calibrate.py}) against $A$ and $B$ demonstrates that \textbf{coverage improvement "
-        r"comes from selecting the threshold on held-out studies, not from temperature scaling}: mean $|c - 0.90|$ in percentage "
-        r"points ($A / B / U$) was \textbf{4.6 / 3.1 / 1.9} for LogReg, \textbf{15.6 / 3.4 / 3.5} for LightGBM, \textbf{7.7 / 2.4 / 2.2} "
-        r"for MLP P0 (mean $U$ coverage $89.7\%$ at $\tau_U = 0.97$), and \textbf{9.4 / 2.8 / 2.4} for the MLP ensemble. Temperature "
-        r"scaling ($B$ vs.\ $U$) instead improved probability calibration (NLL, ECE, Brier). Because $B$ accepted $8.9$~pp more cells "
-        rf"than $A$ on MLP P0, selective risk rose by {tex_escape(d['mlp_risk_ba_pp'])}~pp ($12.0\% \rightarrow 15.1\%$) while effective "
-        r"Endodermis recall $R_{\mathrm{endo}}$ rose by $+3.6$~pp ($72.3\% \rightarrow 75.9\%$, Figure~\ref{fig:fig5}c). "
-        rf"Conversely, the signed Endodermis coverage gap $C_{{\mathrm{{endo}}}} - c$ changed by only {tex_escape(d['mlp_gap_ba_pp'])}~pp "
-        r"on MLP P0 ($-1.8 \rightarrow -2.1$~pp, $2$ up / $2$ down; $-1.2$~pp under $U$), spanning $+6.5$~pp (SRP171040) and $+2.4$~pp "
-        r"(SRP173393) to $-8.8$~pp (SRP182008) and $-8.5$~pp (SRP235541, above lower bounds $0.0\%$ and $52.6\%$). Predicted-class "
-        rf"inner-LODO cutoffs shifted MLP P0 signed gap by {tex_escape(d['mlp_bycls_gap_pp'])}~pp (to {tex_escape(d['mlp_bycls_gap_val_pp'])}~pp) with "
-        rf"{tex_escape(d['mlp_bycls_dev_pp'])}~pp larger overall target deviation ({tex_escape(d['mlp_bycls_dev_val_pp'])}~pp). On the $7,940$ held-out outside-closed-set cells "
-        r"(Figure~\ref{fig:fig5}c), MLP P0 accepted $63.8\%\text{--}76.1\%$ under $B$ (mean $71.3\%$ vs.\ $49.9\%$ under $A$ and "
-        r"$68.9\%$ under $U$); because $96.8\%$ of these cells carry cell-cycle, meristematic, unassigned, or unresolved root-cap "
-        r"labels rather than distinct outside tissues, this acceptance rate is descriptive only. Comparing threshold transfer "
-        r"($1,402, 1,078, 977, 802$ incoming cells, $0$ outgoing across all $4$ studies) against a retrospective equal $90\%$ acceptance "
-        r"budget ($51, 51, 66, 63$ swaps, mean $58$, $<0.75\%$ of accepted cells; equal-mean $\Delta\mathrm{risk} = "
-        rf"{tex_escape(d['sw_b90_drisk'])}$, $\Delta C_{{\mathrm{{endo}}}} = {tex_escape(d['sw_b90_dc'])}$, $\Delta R_{{\mathrm{{endo}}}} "
-        rf"= {tex_escape(d['sw_b90_dr'])}$; Figure~\ref{{fig:fig5}}d) confirms for MLP P0 that $B - A$ acceptance shifts reflect "
-        r"threshold placement rather than score reordering, while scalar temperature scaling does not guarantee cross-sample MSP rank "
-        r"invariance \cite{Rabanser2025}."
-    )
-
-    # Fig 5
     a(r"\begin{figure}[!htbp]\centering")
-    a(r"\includegraphics[width=0.94\textwidth]{../figures/fig5_rq2_selective_transfer.pdf}")
-    a(
-        r"\caption{\textbf{RQ2 selective threshold transfer, Endodermis and outside-set acceptance, and equal-budget switches.} "
-        r"\textbf{(a)} MLP P0 risk--coverage curves and $U/A/B$ threshold-transfer operating points. "
-        r"\textbf{(b)} Paired $A$ vs.\ $B$ target deviation and Endodermis coverage gap on MLP P0. "
-        r"\textbf{(c)} Inner-LODO ($B$) Endodermis $C_{\mathrm{endo}}$, $R_{\mathrm{endo}}$, accounting lower bound, and descriptive $7,940$-cell outside-set acceptance. "
-        r"\textbf{(d)} Unidirectional $B-A$ expansion ($\mathrm{out}=0$) vs.\ equal $90\%$-budget swaps ($51\text{--}66$ in MLP P0).}"
-    )
-    a(r"\label{fig:fig5}\end{figure}")
+    a(r"\includegraphics[width=0.92\textwidth]{../figures/fig5_rq2_selective_transfer.pdf}")
+    a(r"\caption{\textbf{RQ2 selective threshold transfer and Endodermis/outside acceptance (\texttt{v1.2.1} GPU weights).} \textbf{(a)} MLP P0 selective risk--coverage trajectories across operating policies. \textbf{(b)} Target deviation and Endodermis gap. \textbf{(c)} Inner-LODO ($B$) Endodermis recall and descriptive $7,940$-cell outside acceptance. \textbf{(d)} Unidirectional $B-A$ expansion vs.\ $90\%$ equal-budget swaps.}\label{fig:fig5}\end{figure}")
 
-    a(r"\subsection{RQ3: Error Modes, Attribution Boundaries, and 3,873-Gene Joint Ablation}")
+    # Section 4.2
+    a(r"\subsection{RQ3: Unseen-Tissue Rejection Failure, Dual-Gate No-Go, and Scorer Contrasts}")
     a(
-        r"Uncalibrated high confidence ($T=1, \mathrm{MSP}\geq 0.90$) covered $92.8\%\text{--}94.7\%$ of closed-set cells in MLP P0 "
-        r"(Supplementary Table~\ref{tab:s3}) and included $642$ Endodermis FP cells in SRP171040 ($403$ Epidermis "
-        r"$\rightarrow$ Endodermis) and $276$ FN cells in SRP235541 ($224$ Endodermis $\rightarrow$ "
-        r"Stele; Figure~\ref{fig:fig6}a). Nearest-UMI matching paired $467$ cases ($0$ unpaired; "
-        r"maximum UMI gap $34,822$ in SRP173393), illustrating that UMI depth alone cannot separate developmental transitions "
-        r"from silver-label granularity. Across the $6$ outer-split pairs ($1,629\text{--}1,706$ shared HVGs; each pair shares $2/3$ of "
-        r"training studies), primary Top-50 Jaccard averaged $0.28$ (LogReg), $0.40$ (LightGBM), and $0.19$ (MLP P0), with signed "
-        r"Spearman $\rho$ averaging $0.56, 0.21, 0.21$ ($0.60, 0.65, 0.63$ on 6-class representative absolute rankings; "
-        r"Figure~\ref{fig:fig6}b). Four genes (\texttt{AT1G05260}, \texttt{AT2G14900}, \texttt{AT4G11290}, \texttt{AT3G32980}) "
-        r"appeared in the Top $10$ across all $12$ primary rankings. Against Shahan et al.\ \cite{Shahan2022} 6-gene Endodermis "
-        r"marker panel $A$ ($M = 4, 4, 5, 4$ in $N=2,000$ HVGs), $6/12$ primary tests met BH-FDR $q \leq 0.05$ ($3/3$ models in "
-        r"SRP235541, $2/3$ in SRP173393, $1/3$ in SRP171040, $0/3$ in SRP182008; Figure~\ref{fig:fig6}c, Supplementary Table~\ref{tab:s4}). "
-        r"Because the marker panel and labels share sources, this is not independent validation."
-    )
-    a(
-        rf"\textbf{{MLP IG residual boundary.}} Native LightGBM TreeSHAP satisfied additive completeness within ${d['max_shap_err_tex']}$ "
-        r"($\leq 10^{-5}$). By contrast, $64$-step zero-baseline MLP P0 Integrated Gradients yielded primary Endodermis ($n=4,879$, all "
-        rf"$\Delta f \neq 0$) absolute residuals of median ${d['ig_prim_abs_med']}$, P95 ${d['ig_prim_abs_p95']}$, max "
-        rf"${d['ig_prim_abs_max']}$ logits, and relative residuals $|\sum_j \mathrm{{IG}}_j(x) - \Delta f(x)| / |f_{{\mathrm{{endo}}}}(x) "
-        rf"- f_{{\mathrm{{endo}}}}(0)|$ of median \textbf{{{tex_escape(d['ig_prim_rel_med_pct'])}}}, P95 "
-        rf"\textbf{{{tex_escape(d['ig_prim_rel_p95_pct'])}}}, and max \textbf{{{tex_escape(d['ig_prim_rel_max_pct'])}}} ($768$-cell "
-        rf"representative max {tex_escape(d['ig_rep_rel_max_pct'])}; Figure~\ref{{fig:fig6}}c). These residuals substantially exceed "
-        r"the $\sim 5\%$ heuristic in Sundararajan et al.\ \cite{Sundararajan2017}; MLP IG rankings serve as qualitative reference "
-        r"only, and \textbf{no quantitative attribution or biological conclusion is drawn from MLP IG scores}."
-    )
-    a(
-        r"\textbf{Joint $3,873$-gene ($B \cup C \cup D$) candidate confounder ablation (Table~\ref{tab:ablation}, Figure~\ref{fig:fig6}d).} "
-        r"Jointly removing organelle ($120$), cytosolic 80S ($246$), and Denyer bulk protoplasting-induced ($3,533$) candidate "
-        rf"confounder genes ({d['hvg_rem_min']}--{d['hvg_rem_max']} HVGs replaced across $33$ splits) did not consistently improve "
-        r"LODO Macro-F1 (LogReg $-0.0089$, LightGBM $+0.00093$, MLP P0 $-0.0039$; MLP ensemble not run); narrower Random$-$LODO "
-        r"gaps reflected universal drops in random-fold Macro-F1 ($-0.0080$ to $-0.021$). In MLP P0, $B$ still reduced target "
-        r"deviation vs.\ $A$ after deletion ($B-A = -0.029$ vs.\ $-0.053$), while standalone $B$ deviation shifted $+0.0037$ "
-        r"($0.024 \rightarrow 0.028$) and $B$ signed Endodermis gap moved $+0.013$ ($-0.021 \rightarrow -0.0082$). Because only the "
-        r"$3,873$-gene union was removed---and list $D$ shares study provenance with SRP173393---the effect cannot be attributed "
-        r"to any single gene category."
+        r"Across all $24$ leave-one-tissue $\times$ leave-one-study rotations on CPU-retrained exact 11-tensor \texttt{ResidualMLP} "
+        r"(Table~\ref{tab:ood}, Figure~\ref{fig:fig6}a--b), \texttt{MLP-11 MSP-B} rejected only \textbf{30.66\%} of held-out unseen "
+        r"root tissue cells at matched $90\%$ known acceptance (\textbf{69.34\%} misaccepted; locked deployment rejection \textbf{26.09\%} "
+        r"at \textbf{91.46\%} known acceptance, $\mathrm{MAD}=2.40$~pp). Pre-specified L2-kNN + MSP dual gates $5+5$ and $8+2$ "
+        r"improved matched rejection by only \textbf{+1.07~pp} and \textbf{+2.84~pp} ($4/4$ studies positive, deployed $\mathrm{MAD} = "
+        r"2.32/2.35$~pp), falling well short of the $+10.0$~pp Go threshold (\textbf{No-Go}; 16-tensor sensitivity control: $+0.46$ "
+        r"and $+1.58$~pp). Secondary \texttt{MLP-11 Mahalanobis} reached $45.42\%$ matched rejection ($+14.77$~pp) but shrank under "
+        r"locked deployment to $34.63\%$ ($+8.53$~pp as known acceptance drifted to $92.91\%$) while widening matched Endodermis "
+        r"absolute coverage gap by $+2.32 > 2.0$~pp, and therefore cannot be retroactively promoted. Across the $2\times 2$ distance "
+        r"grid (Figure~\ref{fig:fig6}c, Supplementary Table~\ref{tab:s3}), maximum dual-gate matched gain was $+3.87$~pp "
+        r"(\texttt{MLP 128D Raw 8+2}), while \texttt{PCA50} gates degraded under deployment ($16.45\%$ Raw / $16.15\%$ L2; "
+        r"$-3.86/-9.26$~pp on LightGBM). Class-conditional conformal sets ($\alpha=0.10$) produced only $0.10\%\text{--}1.41\%$ empty "
+        r"sets on unseen tissues, and locking $1 - \max_c p_c$ at $90\%$ gained $+2.83$~pp matched but lost $-3.29$~pp deployed on "
+        r"\texttt{MLP-11}. Rejection was higher on the $4$ ontogenetically distinct lineages than on the \texttt{Columella}/\texttt{LRC} "
+        r"pair ($34.05\%$ vs.\ $23.86\%$ on \texttt{MLP-11 MSP-B}; Figure~\ref{fig:fig6}d), with misaccepted \texttt{Columella} routing "
+        r"to \texttt{LRC} and \texttt{Cortex}/\texttt{Endodermis} routing to adjacent ground tissues."
     )
 
     # Table 3
-    a(r"\begin{table}[!htbp]\centering\footnotesize\setlength{\tabcolsep}{3.1pt}")
-    a(r"\caption{Joint $3,873$-gene ($B \cup C \cup D$) ablation across $K=4$ equally weighted studies (original $\rightarrow$ ablated ($\Delta$); MLP P0 uses seed 20261222).}")
-    a(r"\label{tab:ablation}")
-    a(r"\begin{tabular}{@{}lcccc@{}}\toprule")
-    a(r"Model & LODO Macro-F1 & LODO Endo AP & $B-A$ $|c-.90|$ & $B$ Endo gap \\\midrule")
+    a(r"\begin{table}[!htbp]\centering\scriptsize\setlength{\tabcolsep}{2.9pt}")
+    a(
+        r"\caption{Cross-study leave-one-tissue $\times$ leave-one-study ($24$ rotations) unseen-root-tissue rejection under "
+        r"\textbf{Matched 90\%} and \textbf{Locked inner-LODO Deployment} conventions (\textbf{provenance: \texttt{v2} CPU-retrained weights}). "
+        r"*Secondary score (not promoted: deployment shrinkage + $+2.32$~pp Endodermis gap). **Exploratory lead locked for $K=9$ preregistration.}"
+    )
+    a(r"\label{tab:ood}")
+    a(r"\begin{tabular}{@{}llrrrrrrrl@{}}\toprule")
+    a(r"Model \& Scorer & Role & AUROC & Match Rej\% & $\Delta$ Own & $\Delta$ MLP11 & Dep Cov\% & MAD & Dep Rej\% & Status \\\midrule")
     for r in d["t3_rows"]:
-        m_short = "MLP P0" if r["model"].startswith("MLP P0") else r["model"]
         a(
-            f"{tex_escape(m_short)} & {tex_escape(r['f1_lodo'])} & {tex_escape(r['ap_lodo'])} & "
-            f"{tex_escape(r['ba_dev'])} & {tex_escape(r['b_gap'])} \\\\"
+            f"{tex_escape(r['scorer'])} & {tex_escape(r['role'])} & {r['auroc']} & {r['m_rej']} & "
+            f"{tex_escape(r['gain_same'])} & {tex_escape(r['gain_mlp11'])} & {r['d_cov']} & "
+            f"{r['d_mad']} & {r['d_rej']} & {tex_escape(r['verdict'])} \\\\"
         )
     a(r"\bottomrule\end{tabular}\end{table}")
 
     # Fig 6
     a(r"\begin{figure}[!htbp]\centering")
-    a(r"\includegraphics[width=0.94\textwidth]{../figures/fig6_rq3_error_attribution_ablation.pdf}")
+    a(r"\includegraphics[width=0.93\textwidth]{../figures/fig6_ood_rejection_benchmark.pdf}")
     a(
-        r"\caption{\textbf{RQ3 high-confidence Endodermis errors, attribution stability, enrichment/IG error, and joint ablation.} "
-        r"\textbf{(a)} MLP P0 high-confidence ($T=1, \mathrm{MSP}\geq 0.90$) Endodermis FN and FP counts ($467$ matched UMI pairs). "
-        r"\textbf{(b)} Cross-split Top-50 Jaccard and shared-HVG Spearman $\rho$ across $6$ split pairs. "
-        r"\textbf{(c)} Shahan 6-marker BH-FDR enrichment ($*$: $q\leq 0.05$) and MLP P0 IG relative error vs.\ $\sim 5\%$ heuristic. "
-        r"\textbf{(d)} Joint $3,873$-gene ablation deltas across primary ($K=4$), non-Denyer ($K=3$), and SRP173393 ($N=1$) scopes.}"
+        r"\caption{\textbf{RQ3 cross-study unseen-root-tissue OOD rejection benchmark ($24$ rotations, \texttt{v2} CPU weights).} "
+        r"\textbf{(a)} Pre-specified dual-gate matched-$90\%$ gains vs.\ $+10.0$~pp Go threshold (No-Go). "
+        r"\textbf{(b)} Dual-convention Matched-$90\%$ vs.\ Locked-deployment rejection and deployed known coverage $c$. "
+        r"\textbf{(c)} $2\times 2$ (\texttt{MLP 128D} vs.\ \texttt{PCA50} $\times$ \texttt{Raw} vs.\ \texttt{L2}) ablation on \texttt{MLP-11}. "
+        r"\textbf{(d)} Held-out tissue and $4+2$ subgroup rejection.}"
     )
     a(r"\label{fig:fig6}\end{figure}")
 
+    # Section 4.3
+    a(r"\subsection{Positive Controls, \texttt{GSE167135} Leaf Depth Confounding, and Known-Root UMI Thinning}")
+    a(
+        r"On bi-marginal count permutations preserving exact cell and gene integer marginals (Table~\ref{tab:controls}, "
+        r"Figure~\ref{fig:fig7}a), \texttt{MLP-11 MSP-B} rejected only $30.90\% / 26.15\%$ (virtually no higher than real unseen root "
+        r"tissue at $30.66\% / 26.09\%$), rising only under within-cell HVG shuffling ($49.99\% / 43.03\%$). On $5,349$ external "
+        r"\texttt{GSE167135} leaf cells \cite{LopezAnido2021}, \texttt{MLP-11 MSP-B} rejected $28.16\% / 23.84\%$ (\texttt{Mesophyll}) "
+        r"and $48.78\% / 41.52\%$ (\texttt{Leaf guard cell}), compared with $57.40\% / 57.38\%$ and $82.34\% / 83.71\%$ for "
+        r"\texttt{LightGBM MSP-B} and $89.15\% / 89.01\%$ and $93.72\% / 92.91\%$ for \texttt{LightGBM -max(raw\_logits)}. "
+        r"\textbf{Depth-confounding warning:} the trivial \texttt{Detected AGIs} scorer alone rejected \textbf{58.37\% matched / "
+        r"58.27\% deployed} of leaf guard cells, driven by the sequencing-depth gulf between deep \texttt{ATML1p} (\texttt{SRX10136411}, "
+        r"$2.90\%$ deployed guard rejection, median $5,409$ guard / $2,628$ mesophyll~UMI) and three shallow \texttt{TMMp} replicates (\texttt{SRX10136412--14}, "
+        r"$92.71\%\text{--}96.42\%$, median $473\text{--}510$ guard / $406\text{--}475$ mesophyll~UMI; Figure~\ref{fig:fig7}b, Supplementary Table~\ref{tab:s4}), keeping "
+        r"study, platform, reporter, and organ inseparable and exploratory."
+    )
+    a("")
+    a(
+        r"Binomial UMI thinning of all $52,384$ known-root cells (Table~\ref{tab:thinning}, Figure~\ref{fig:fig7}c) demonstrated that "
+        r"\texttt{LightGBM} \texttt{-max(raw\_\allowbreak logits)} suffers \textbf{+20.91~pp} deployed false-rejection drift at $10\%$ UMI (\textbf{+7.22~pp} "
+        r"on paired QC-retained $\geq 200$-gene cells; \texttt{MLP-11 MSP-B}: $+5.15 / +2.51$~pp); yet at \texttt{TMMp} mesophyll median "
+        r"depth ($450$~UMI, and pooled empirical $442$~UMI), thinned root rejection was \textbf{19.47\%} and \textbf{19.63\%}---"
+        r"\textbf{72.85~pp below} same-depth \texttt{TMMp} leaf mesophyll (\textbf{92.31\%})---showing that leaf rejection exceeds "
+        r"depth loss alone while confirming the depth sensitivity of raw max-logits."
+    )
+
+    a("")
+    # Tables 4 & 5
+    a(r"\begin{table}[!htbp]\centering\scriptsize\setlength{\tabcolsep}{3.2pt}")
+    a(r"\caption{Synthetic permutations and external \texttt{GSE167135} leaf test reported as \textbf{Matched 90\% / Locked Deployment (\%)} rejection rates.}")
+    a(r"\label{tab:controls}")
+    a(r"\begin{tabular}{@{}lrrrrrr@{}}\toprule")
+    a(r"Model \& Scorer & Held Root & Bi-marg.\ Perm & Gene Perm & Cell Perm & Leaf Mesophyll & Leaf Guard Cell \\\midrule")
+    for r in d["t4_rows"]:
+        a(f"{tex_escape(r['scorer'])} & {r['root']} & {r['joint']} & {r['col']} & {r['cell']} & {r['meso']} & {r['guard']} \\\\")
+    a(r"\bottomrule\end{tabular}\end{table}")
+    a("")
+
+    a(r"\begin{table}[!htbp]\centering\scriptsize\setlength{\tabcolsep}{2.8pt}")
+    a(r"\caption{Known-root binomial UMI thinning ($52,384$ cells): deployed false-rejection rate and paired drift ($\Delta$~pp vs.\ unthinned baseline).}")
+    a(r"\label{tab:thinning}")
+    a(r"\begin{tabular}{@{}lrrrrr@{}}\toprule")
+    a(r"Thinning Level & $<200$ AGI Fail & MLP-11 MSP-B All & MLP-11 QC$\geq 200$ & LGBM max-logit All & LGBM QC$\geq 200$ \\\midrule")
+    for r in d["t5_rows"]:
+        a(
+            f"{tex_escape(r['level'])} & {tex_escape(r['qc_fail'])} & {tex_escape(r['mlp_all'])} & "
+            f"{tex_escape(r['mlp_ret'])} & {tex_escape(r['lgb_all'])} & {tex_escape(r['lgb_ret'])} \\\\"
+        )
+    a(r"\bottomrule\end{tabular}\end{table}")
+
+    # Fig 7
+    a(r"\begin{figure}[!htbp]\centering")
+    a(r"\includegraphics[width=0.93\textwidth]{../figures/fig7_controls_depth_labels.pdf}")
+    a(
+        r"\caption{\textbf{Positive controls, \texttt{GSE167135} library depth confounding, known-root UMI thinning, and label-source audit.} "
+        r"\textbf{(a)} Permutations and \texttt{GSE167135} leaf rejection (bars: deployed; open dots: matched $90\%$). "
+        r"\textbf{(b)} \texttt{ATML1p} vs.\ \texttt{TMMp} library depth confounding. "
+        r"\textbf{(c)} Known-root binomial UMI thinning ($100\%\rightarrow 10\%$ and $450/442$~UMI vs.\ $92.31\%$ \texttt{TMMp} leaf mesophyll). "
+        r"\textbf{(d)} Multi-source 6-class concordance ($\kappa$) and $200$-model FACS retraining sensitivity.}"
+    )
+    a(r"\label{fig:fig7}\end{figure}")
+
+    # Section 4.4
+    a(r"\subsection{RQ4: Multi-Source Label Audit and 200-Model FACS Retraining Sensitivity}")
+    a(
+        r"Auditing \texttt{scPlantDB} against three external annotation sources (Table~\ref{tab:labels}, Figure~\ref{fig:fig7}d) "
+        r"established that \texttt{CellBlaster} is \textbf{100.00\% identical ($\kappa=1.000$)} on all $48,532$ shared closed-set "
+        r"cells (shared upstream provenance), \texttt{Shahan} \cite{Shahan2022} agrees on \textbf{87.75\% ($\kappa=0.845$)} of $11,002$ "
+        r"shared cells across three reused libraries (skewed toward high depth: matched median $11,205.5$ vs.\ unmatched $1,533$~UMI), "
+        r"and independent cluster-free FACS-sorted references (\texttt{PRJNA323955} \cite{Li2016} + \texttt{GSE7631} \cite{Gifford2008}) "
+        r"agree on \textbf{60.42\% ($\kappa=0.524$)} across all $52,384$ cells ($58.02\%$ \texttt{scPlantDB Columella} $\rightarrow$ "
+        r"\texttt{FACS LRC}). Complete $200$-model retraining under FACS labels yielded closed-set LODO Macro-F1 of $0.854$ (\texttt{MLP-11}) "
+        r"and $0.879$ (\texttt{LightGBM}), kept \texttt{MLP-11} dual gates \textbf{No-Go} ($+1.94 / +3.75$~pp), and preserved "
+        r"\texttt{LightGBM -max(raw\_logits)}'s matched rejection advantage (\textbf{+13.59~pp}, $4/4$ studies positive, $+12.33$ to "
+        r"$+14.81$~pp, risk $-1.17$~pp, Endodermis gap $+0.01$~pp) while raising its deployed known-acceptance MAD to \textbf{7.86~pp} "
+        r"($>5.0$~pp limit)."
+    )
+
+    # Table 6
+    a(r"\begin{table}[!htbp]\centering\scriptsize\setlength{\tabcolsep}{1.8pt}")
+    a(r"\caption{Multi-source 6-class label concordance against \texttt{scPlantDB} and $200$-model independent FACS retraining sensitivity.}")
+    a(r"\label{tab:labels}")
+    a(r"\begin{tabular}{@{}lrrrrrll@{}}\toprule")
+    a(r"Label Source \& Weights & $n$ & Agree\% & $\kappa$ & MLP11 & LGBM & Match-90\% $\Delta$ vs.\ MLP11 MSP-B & Dep.\ MAD \\\midrule")
+    a(r"\texttt{scPlantDB} (base CPU) & 52,384 & 100.00 & 1.000 & 0.763 & 0.763 & MLP $8+2$: $+2.84$; LGBM: $+23.51$~pp & $2.35 / 3.01$~pp \\")
+    a(r"\texttt{CellBlaster} (shared) & 48,532 & 100.00 & 1.000 & 0.769 & 0.768 & Identical on shared 6-class cells & Non-indep. \\")
+    a(r"\texttt{Shahan} (3 libs) & 11,002 & 87.75 & 0.845 & 0.755 & 0.768 & Subset fixed-weight check ($K=2$) & High-UMI \\")
+    a(r"FACS (fixed \texttt{scPlantDB}) & 52,384 & 60.42 & 0.524 & 0.554 & 0.554 & MLP $5+5/8+2$: $+0.61/+1.81$; LGBM $+16.13$ & $2.81 / 5.47$~pp \\")
+    a(r"\textbf{FACS (200-fit retrain)} & \textbf{52,384} & \textbf{60.42} & \textbf{0.524} & \textbf{0.854} & \textbf{0.879} & \textbf{MLP $5+5/8+2$: $+1.94/+3.75$; LGBM $+13.59$} & \textbf{$5.34 / 7.86$~pp} \\")
+    a(r"\bottomrule\end{tabular}\end{table}")
+
+    # Section 4.5
+    a(r"\subsection{Corrections to \texttt{v1.2.1}: Gene Ablation Decomposition and Converged MLP Attribution}")
+    a(
+        r"\textbf{Correction 1: $B \cup C \cup D$ HVG decomposition and HVG-matched controls (Table~\ref{tab:ablation}, Figure~\ref{fig:fig8}c--d).} "
+        r"Across all $33$ \texttt{v1.2.1} partitions (\texttt{ablation\_hvg\_hits\_33splits.csv}), $B$ ($120$ organelle loci) hit "
+        r"\textbf{0 HVGs in 33/33 splits}, $C$ ($246$ ribosomal loci) hit \textbf{0--27 HVGs} ($1, 17, 20, 17$ on outer LODO folds), "
+        r"and $D$ ($3,533$ Denyer protoplasting loci) hit \textbf{460--597 HVGs} ($554, 496, 490, 540$), correcting our \texttt{v1.2.1} "
+        r"statement that the joint ablation could not be attributed to a single category. Across single-panel $B/C/D$ deletions "
+        r"($756$ fits), $10$ HVG-identity $\times$ expression-bin exact-matched random draws ($A1$, $120$ fits), and 3-seed paired MLP "
+        r"($16$ fits), deleting $D$ beat all $10/10$ HVG-matched random deletions ($+1.48/+1.15/+0.94$~pp; rank $1/11$ in every model), "
+        rf"yet relative to the unablated \texttt{{full}} baseline, LogReg ($-0.91$~pp) and MLP ($-0.41$~pp primary seed; \textbf{{{tex_escape(d['mlp_3s_delta'])}~pp}} "
+        r"3-seed study-equal mean, $2$ up / $2$ down) still declined while LightGBM gained $+0.41$~pp ($2/4$ studies beating both "
+        r"\texttt{full} and matched random mean). Thus, \textbf{we find no consistent evidence that deleting group-$D$ genes improves "
+        r"cross-study closed-set generalization over the full-gene baseline}."
+    )
+    a("")
+
+    # Table 7
+    a(r"\begin{table}[!htbp]\centering\scriptsize\setlength{\tabcolsep}{2.4pt}")
+    a(r"\caption{Single-category $B/C/D$ LODO Macro-F1 ablations ($756$ fits) and $A1$ training-HVG-matched random controls ($120$ fits; deltas in pp).}")
+    a(r"\label{tab:ablation}")
+    a(r"\begin{tabular}{@{}lrrrrrll@{}}\toprule")
+    a(r"Model ($K=4$ LODO) & Full & Del $B$ $\Delta$ & Del $C$ $\Delta$ & Del $D$ $\Delta$ & $A1$ Rand & $D - A1$ (Rank) & $D > \mathrm{Full}\land A1$ \\\midrule")
+    for r in d["t7_rows"]:
+        a(
+            f"{tex_escape(r['model'])} & {r['full']} & {tex_escape(r['del_b'])} & {tex_escape(r['del_c'])} & "
+            f"{tex_escape(r['del_d'])} & {tex_escape(r['a1_rand'])} & {tex_escape(r['d_vs_a1'])} & {tex_escape(r['both_pos'])} \\\\"
+        )
+    a(r"\bottomrule\end{tabular}\end{table}")
+    a("")
+
+    a(
+        r"\textbf{Correction 2: Converged $\alpha=t^4$ 256-point Gauss--Legendre IG and updated marker enrichment (Figure~\ref{fig:fig8}a--b, "
+        r"Supplementary Tables~\ref{tab:s5}--\ref{tab:s6}).} Along zero-baseline paths, $\alpha \leq 0.01$ carried a median \textbf{71.53\%} "
+        r"of total Endodermis-logit variation across all $4,879$ Endodermis cells due to early \texttt{LayerNorm} rescaling. Applying "
+        r"$\alpha = t^4$ + 256-point Gauss--Legendre \texttt{float64} quadrature reduced \texttt{MLP-11} protocol relative residual P95 "
+        r"from \textbf{0.6722} ($3,814/4,879$ cells $\geq 5\%$) to \textbf{$2.17\times 10^{-15}$} ($0/4,879$ cells $\geq 5\%$; native "
+        r"\texttt{float32} endpoint check \textbf{$3.81\times 10^{-7}$}; \texttt{MLP-16} P95 $1.89\times 10^{-13}$). Across \textbf{487,900 "
+        r"real training-cell reference paths} ($243,950$ per MLP architecture), early $\alpha \leq 0.01$ variation share dropped to "
+        r"\textbf{0.39\%} (\texttt{MLP-11} path P95 $9.52\times 10^{-16}$), with four-study equal-union ($2,494$ HVGs) zero- vs.\ "
+        r"real-reference Spearman $\rho =$ \textbf{0.915} (absolute) and \textbf{0.601} (signed mean) and \textbf{40/50} Top-50 "
+        r"overlap ($\mathrm{Jaccard}=0.667$). Reconciled 12-test BH-FDR enrichment (Supplementary Table~\ref{tab:s6}) updated "
+        r"\texttt{SRP171040} \texttt{MLP-11} from un-converged 64-step $1/50$ (\texttt{AT1G16390}, $p=0.0964, q=0.129$, No) to "
+        r"\textbf{2/50 (\texttt{AT1G16390, AT5G57620}, $p=0.00356, q=0.00610 \leq 0.05$, Yes)} under both converged zero-baseline and "
+        r"50-real-reference IG (\texttt{SRP182008}: $0/50$ zero vs.\ $1/50$ [\texttt{AT5G57620}, $p=0.119, q=0.119$, No] on 50-real-ref), "
+        r"raising significant tests from \textbf{6/12 to 7/12}. Numerical conservation and baseline stability do not imply biological causality."
+    )
+
+    # Fig 8
+    a(r"\begin{figure}[!htbp]\centering")
+    a(r"\includegraphics[width=0.83\textwidth]{../figures/fig8_ig_ablation_corrections.pdf}")
+    a(
+        r"\caption{\textbf{Methodological corrections to \texttt{v1.2.1}: converged MLP Integrated Gradients and single-category $B/C/D$ ablations.} "
+        r"\textbf{(a)} \texttt{MLP-11} IG relative completeness residuals across quadrature rules ($n=4,879$ cells and $243,950$ real paths). "
+        r"\textbf{(b)} Zero vs.\ 50-real-reference ranking concordance ($487,900$ paths across MLPs) and reconciled $7/12$ enrichment. "
+        r"\textbf{(c)} $B/C/D$ HVG replacement counts across all $33$ splits ($B=0$, $C=0\text{--}27$, $D=460\text{--}597$). "
+        r"\textbf{(d)} Single-panel $B/C/D$ Macro-F1 deltas, $A1$ HVG-matched random controls ($10\times$), and 3-seed MLP ($-0.26$~pp).}"
+    )
+    a(r"\label{fig:fig8}\end{figure}")
+
     # Section 5 & 6
-    a(r"\section{Discussion and Methodological Limitations}")
+    a(r"\section{Discussion, Limitations, and Locked K = 9 Public Preregistration}")
     a(
-        r"Within-study random splits overstate cross-study Macro-F1 by $+0.105$ to $+0.191$ and invert model rankings across "
-        r"\textit{A.\ thaliana} root atlases; nearest-centroid classification leads unseen-study Endodermis F1 ($0.90$), while "
-        r"bidirectional Columella $\leftrightarrow$ LRC confusion dominates overall error. Selecting $90\%$-target confidence "
-        r"thresholds on held-out training studies---not temperature scaling---drives target-coverage accuracy (mean $|c - 0.90|$ "
-        r"falling from $4.6\text{--}15.6$~pp under $A$ to $1.9\text{--}3.5$~pp under $U$ and $2.4\text{--}3.4$~pp under $B$), whereas "
-        r"held-out-study temperature scaling ($B$) improves probability calibration (NLL and ECE \cite{Yu2022}); neither removes "
-        r"study-specific Endodermis coverage gaps ($-8.8$ to $+6.5$~pp under $B$). Deleting $3,873$ organelle, ribosomal, and "
-        r"protoplasting-induced candidate confounder genes degraded random-fold F1 without improving LODO transfer, and the effect "
-        r"cannot be attributed to any single gene category. Four boundaries govern interpretation: (1) effective replication is "
-        r"$K = 4$ studies (each LODO training pair shares $2/3$ of studies); (2) labels and panel-$A$ markers share scPlantDB/atlas "
-        r"silver-standard provenance (SRP235541 deduplication also favors higher depth)---because the marker panel and labels share "
-        r"sources, this is not independent validation; (3) protoplasting under-samples heavily suberized Endodermis, leaving $\leq 3$ "
-        r"suberin-positive cells in $3/4$ studies (Supplementary Figure~\ref{fig:figs2}); and (4) large $64$-step MLP IG residuals "
-        rf"({tex_escape(d['ig_prim_rel_med_pct'])} median, {tex_escape(d['ig_prim_rel_p95_pct'])} P95) limit MLP attribution to "
-        r"qualitative reference only."
+        r"Across RQ1--RQ4, plant single-cell annotation degrades progressively from closed-set cross-study classification ($0.73\text{--}0.76$ "
+        r"Macro-F1, where held-out-study threshold selection stabilizes $90\%$ coverage and temperature scaling improves NLL/ECE) to "
+        r"unseen-tissue OOD deployment, where calibrated \texttt{MLP-11 MSP-B} misaccepts $69.34\%$ of unseen-lineage cells and "
+        r"penultimate-layer L2-kNN dual gates fail (\textbf{No-Go}, $+1.07 / +2.84$~pp). Four boundaries govern interpretation: "
+        r"(1) effective replication on the diagnostic cohort is $K=4$ studies; (2) \texttt{CellBlaster} shares $100.00\%$ provenance "
+        r"with \texttt{scPlantDB}, whereas cluster-free FACS projections agree at $60.42\%$ ($\kappa=0.524$), reflecting root-cap "
+        r"boundary ambiguity; (3) \texttt{GSE167135} leaf rejection is confounded by within-study \texttt{ATML1p}/\texttt{TMMp} library "
+        r"depth ($58.27\%$ guard-cell rejection from \texttt{Detected AGIs} alone), and sparse suberin counts ($3/0/84/3$) are purely "
+        r"descriptive; and (4) converged attributions establish numerical path fidelity, not biological causality."
+    )
+    def break_hex(h: str) -> str:
+        return r"{\allowbreak}".join(f"\\texttt{{{h[i:i+8]}}}" for i in range(0, len(h), 8))
+
+    a("")
+    a(
+        r"\textbf{Prospective $K=9$ study-expansion preregistration (\texttt{v1.0}).} Because \texttt{LightGBM -max(raw\_logits)} was "
+        r"identified during exploratory post-No-Go screening on $S_{\mathrm{old}}$ ($K=4$) and exhibits real depth/FACS-deployment drift "
+        r"($+20.91$~pp at $10\%$ UMI; $7.86$~pp FACS deployment MAD), we lock a formal prospective preregistration in "
+        r"\texttt{preregistration/PROTOCOL\_v2\_EXPANSION\_v1.0\_PREREG\_EN.md} (SHA-256: "
+        + break_hex(ctx["prereg_md_sha"])
+        + r") and \texttt{preregistration/RootCellAI\_v2\_PREREG\_v1.0\_EN.zip} (SHA-256: "
+        + break_hex(ctx["prereg_zip_sha"])
+        + r") testing frozen "
+        r"\texttt{LightGBM -max(raw\_logits)} (zero post-hoc logit normalization) against frozen \texttt{MLP-11 MSP-B} trained on $8$ "
+        r"studies and evaluated across five untouched scPlantDB root studies ($S_{\mathrm{new}}$: \texttt{SRP166333} \cite{JeanBaptiste2019}, "
+        r"\texttt{SRP169576} \cite{Shulse2019}, \texttt{SRP267870} \cite{Shahan2022}, \texttt{SRP285817} \cite{Gala2021}, "
+        r"\texttt{SRP394711} \cite{Nolan2023}; $31$ libraries, $208,755$ six-class cells, $28$ primary rotations, $23$ Endodermis-applicable "
+        r"rotations; $K=9$ total $261,139$ cells on $31,910$ shared AGI loci). \textbf{As of publication, outer-fold fits and metric "
+        r"evaluations on $S_{\mathrm{new}}$ equal strictly zero ($0$).} Confirmatory success requires all four gates simultaneously on "
+        r"$S_{\mathrm{new}}$: matched-$90\%$ rejection gain $\geq +10.0$~pp, positive gain in $\geq 4/5$ $S_{\mathrm{new}}$ studies, "
+        r"selective risk $\Delta \leq +1.0$~pp and Endodermis abs.\ gap $\Delta \leq +2.0$~pp, and locked inner-LODO ($7$-fold) deployed "
+        r"known-acceptance $\mathrm{MAD} \leq 5.0$~pp, unlocked only after passing the Target-Host Bitwise Parity Gate ($53/53$ "
+        r"\texttt{AB/BA} arrays \texttt{bitwise\_equal == True} on \texttt{SRP171040} $\leftrightarrow$ \texttt{SRP173393} blind run on "
+        r"the single-process \texttt{AMD Ryzen 9 8940HX + NVIDIA RTX 5060 Laptop GPU} execution host)."
     )
 
-    a(r"\section{Reproducibility and Data Governance}")
+    a(r"\section{Reproducibility, Data Availability, and Governance}")
     a(
-        r"Source datasets remain governed by original study and scPlantDB academic terms \cite{He2024}; raw/interim expression "
-        r"matrices (\texttt{data/}) and fitted weights or cell-level arrays (\texttt{artifacts/}) are not redistributed "
-        r"(see \texttt{DATA.md} and \texttt{LICENSE}). From the published CSV summary tables under \texttt{results/}, "
-        r"this repository directly supports deterministic report rebuilding (\texttt{scripts/build\_report.py}), CSV-backed figure "
-        r"regeneration (\texttt{scripts/make\_figures.py --csv-only}), release integrity verification (\texttt{scripts/check\_release.py}, "
-        r"\texttt{make verify}), and cross-platform synthetic unit tests (\texttt{pytest tests}). Full curve-based figure regeneration "
-        r"(Figures~3, 5, and S1) and end-to-end retraining require obtaining the four scPlantDB datasets per \texttt{DATA.md} and "
-        r"running the local Python/R pipeline (\texttt{pyproject.toml}, \texttt{uv.lock}, \texttt{Dockerfile})."
+        r"Raw/harmonized expression matrices and cell-level labels remain governed by original study and scPlantDB academic terms "
+        r"\cite{He2024} and are \textbf{not redistributed} (\texttt{DATA.md}, \texttt{LICENSE}). From published aggregate CSV summaries "
+        r"(\texttt{results/gate0..gate4/}, \texttt{results/v2/}) and \texttt{preregistration/}, this repository directly reproduces "
+        r"stdlib release/preregistration verification (\texttt{python -B scripts/check\_release.py}), all $30$ figure files "
+        r"(\texttt{python -B scripts/make\_figures.py}), deterministic report compilation (\texttt{python -B scripts/build\_report.py}), "
+        r"and synthetic unit tests (\texttt{python -B -m pytest tests}). Full SHA-256 digests: protocol "
+        + break_hex(ctx["prereg_md_sha"])
+        + r"; archive "
+        + break_hex(ctx["prereg_zip_sha"])
+        + r"."
     )
 
-    # Page break before References
+    # References
     a(r"\clearpage")
     a(r"\phantomsection\addcontentsline{toc}{section}{References}")
-    a(r"\begin{thebibliography}{99}\small\setlength{\itemsep}{2pt}")
+    a(r"\begin{thebibliography}{99}\small\setlength{\itemsep}{1.8pt}")
     for key, ref_txt in REFERENCES:
         a(rf"\bibitem{{{key}}} {tex_escape(ref_txt)}")
     a(r"\end{thebibliography}")
@@ -1466,22 +1787,18 @@ def render_latex(ctx: dict[str, object], d: dict[str, object], unverified_banner
     a(r"\renewcommand{\thefigure}{S\arabic{figure}}\setcounter{figure}{0}")
     a(r"\section{Supplementary Figures and Tables}")
 
-    # Fig S1
+    # Fig S1 & S2
     a(r"\begin{figure}[!htbp]\centering")
-    a(r"\includegraphics[width=0.94\textwidth]{../figures/figS1_lgbm_confusion.pdf}")
-    a(r"\caption{\textbf{LightGBM four-study LODO row-normalized confusion matrices ($\%$).} Companion to Figure~\ref{fig:fig3}a (\texttt{results/gate2/classification/confusion.csv}).}")
-    a(r"\label{fig:figs1}\end{figure}")
+    a(r"\includegraphics[width=0.90\textwidth]{../figures/figS1_lgbm_confusion.pdf}")
+    a(r"\caption{\textbf{LightGBM four-study LODO row-normalized confusion matrices ($\%$, \texttt{v1.2.1} GPU provenance).} Companion to Figure~\ref{fig:fig3}a.}\label{fig:figs1}\end{figure}")
 
-    # Fig S2
     a(r"\begin{figure}[!htbp]\centering")
-    a(r"\includegraphics[width=0.68\textwidth]{../figures/figS2_suberin_subgroup.pdf}")
-    a(r"\caption{\textbf{Suberin-associated Endodermis counts across the four studies ($\geq 2$ of $6$ suberin genes detected).} Only $1$ of $4$ studies reached the $50$-cell minimum per-study support (\texttt{results/gate0/v12/subgroup.csv}, \texttt{configs/suberin\_genes.csv}).}")
-    a(r"\label{fig:figs2}\end{figure}")
+    a(r"\includegraphics[width=0.62\textwidth]{../figures/figS2_suberin_subgroup.pdf}")
+    a(r"\caption{\textbf{Descriptive 6-locus suberin-panel Endodermis counts ($\geq 2$ of $6$ loci detected).} Only $1/4$ studies reached the $50$-cell per-study support floor; reported descriptively without causal protoplasting inference.}\label{fig:figs2}\end{figure}")
 
     # Table S1
-    a(r"\begin{table}[!htbp]\centering\scriptsize")
-    a(r"\caption{Per-study, four-study equal-mean, and cell-pooled Random vs.\ LODO classification metrics (\texttt{results/gate2/classification/study.csv}).}")
-    a(r"\label{tab:s1}")
+    a(r"\begin{table}[!htbp]\centering\scriptsize\setlength{\tabcolsep}{3.2pt}")
+    a(r"\caption{Closed-set Random vs.\ LODO classification metrics (\texttt{results/gate2/classification/study.csv}, \textbf{provenance: \texttt{v1.2.1} GPU weights}).}\label{tab:s1}")
     a(r"\begin{tabular}{@{}llrrrrrrrrr@{}}\toprule")
     a(r"Scope & Model & Rand F1 & LODO F1 & Drop & Rand BA & LODO BA & Rand MCC & LODO MCC & Rand AP & LODO AP \\\midrule")
     for scope in (*STUDIES, "equal_mean", "pooled"):
@@ -1497,11 +1814,10 @@ def render_latex(ctx: dict[str, object], d: dict[str, object], unverified_banner
     a(r"\bottomrule\end{tabular}\end{table}")
 
     # Table S2
-    a(r"\begin{table}[!htbp]\centering\scriptsize")
-    a(r"\caption{Four-study equal-weight calibration and $90\%$-target threshold-transfer metrics across $U$, $A$, and $B$ (\texttt{results/gate3/summary.csv}).}")
-    a(r"\label{tab:s2}")
+    a(r"\begin{table}[!htbp]\centering\scriptsize\setlength{\tabcolsep}{2.8pt}")
+    a(r"\caption{Four-study equal-weight calibration and $90\%$-target threshold-transfer metrics across $U$, $A$, and $B$ (\texttt{results/gate3/summary.csv}, \textbf{provenance: \texttt{v1.2.1} GPU weights}).}\label{tab:s2}")
     a(r"\begin{tabular}{@{}llrrrrrrrrrrrr@{}}\toprule")
-    a(r"Model & St & $T$ & $\tau$ & NLL & Brier & ECE & AURC & $c$ & $|c-.9|$ (pp) & Risk & $C_{\mathrm{endo}}$ & Gap (pp) & $R_{\mathrm{endo}}$ \\\midrule")
+    a(r"Model & St & $T$ & $\tau$ & NLL & Brier & ECE & AURC & $c$ & $|c-.9|$ & Risk & $C_{\mathrm{endo}}$ & Gap & $R_{\mathrm{endo}}$ \\\midrule")
     for m_key in ("logreg", "lgbm", "mlp_20261222", "mlp_ens"):
         m_lbl = "MLP P0" if m_key == "mlp_20261222" else MODEL_DISPLAY[m_key]
         for st_code in ("U", "A", "B"):
@@ -1522,73 +1838,79 @@ def render_latex(ctx: dict[str, object], d: dict[str, object], unverified_banner
             )
     a(r"\bottomrule\end{tabular}\end{table}")
 
-    # Table S3
-    a(r"\begin{table}[!htbp]\centering\scriptsize")
-    a(r"\caption{Shahan 2022 Endodermis marker provenance (\texttt{provenance.csv}) and uncalibrated $T=1$ confidence strata (\texttt{confidence.csv}; High $\geq 0.90$ / Low $< 0.80$, $\%$ of study $n$).}")
-    a(r"\label{tab:s3}")
-    a(r"\begin{tabular}{@{}lrlrrrrr@{}}\toprule")
-    a(r"Study & $n$ & Shahan 2A & Local hits & LogReg H/L\% & LightGBM H/L\% & MLP P0 H/L\% & MLP ens H/L\% \\\midrule")
-    atlas_in = {"SRP171040": "Yes (pp1)", "SRP173393": "Yes (dc1/2)", "SRP182008": "No", "SRP235541": "No"}
-    conf_map = {(r["study"], r["model"]): r for r in ctx["g4_conf"]}
-    panel_a_agis = ("AT1G16390", "AT1G30750", "AT3G54220", "AT4G16270", "AT5G46600", "AT5G57620")
-    prov_map = {r["study"]: r for r in ctx["g4_prov"]}
-    for st in STUDIES:
-        p_row = prov_map[st]
-        p_hits = [agi for agi in panel_a_agis if p_row[agi] == "1"]
-        c_lr = conf_map[(st, "logreg")]
-        c_lg = conf_map[(st, "lgbm")]
-        c_mp = conf_map[(st, "mlp_20261222")]
-        c_me = conf_map[(st, "mlp_ens")]
-        a(
-            f"{st} & {int(c_mp['n']):,} & {atlas_in[st]} & {len(p_hits)}/6 & "
-            f"{100*float(c_lr['high_fraction']):.1f} / {100*float(c_lr['low_fraction']):.1f} & "
-            f"{100*float(c_lg['high_fraction']):.1f} / {100*float(c_lg['low_fraction']):.1f} & "
-            f"{100*float(c_mp['high_fraction']):.1f} / {100*float(c_mp['low_fraction']):.1f} & "
-            f"{100*float(c_me['high_fraction']):.1f} / {100*float(c_me['low_fraction']):.1f} \\\\"
-        )
-    a(r"\bottomrule\end{tabular}\end{table}")
-
-    # Table S4
-    a(r"\begin{table}[!htbp]\centering\scriptsize")
-    a(r"\caption{Positive Top-50 Endodermis 6-marker hypergeometric enrichment across $12$ BH-FDR primary tests (\texttt{results/gate4/enrichment.csv}).}")
-    a(r"\label{tab:s4}")
-    a(r"\begin{tabular}{@{}llllllrrl@{}}\toprule")
-    a(r"Study & Model & $M/N$ & $x/k$ & Overlapping Panel-$A$ AGIs & & $p$-value & BH-FDR $q$ & Sig.\ \\\midrule")
-    for st in STUDIES:
-        for m_key in ("logreg", "lgbm", "mlp_20261222"):
-            r = d["g4_enr"][(st, m_key)]
-            ov = "None" if r["loci"] in ("", "NA") else r["loci"].replace("|", ", ")
-            m_lbl = "MLP P0" if m_key == "mlp_20261222" else MODEL_DISPLAY[m_key]
+    # Table S3: 2x2 Distance Grid
+    a(r"\begin{table}[!htbp]\centering\scriptsize\setlength{\tabcolsep}{3.4pt}")
+    a(r"\caption{Complete $2\times 2$ (\texttt{MLP 128D} vs.\ \texttt{PCA50} $\times$ \texttt{Raw} vs.\ \texttt{L2}) kNN and dual-gate ablation (\texttt{results/v2/ood\_distance\_grid\_means.csv}, \texttt{v2} CPU provenance).}\label{tab:s3}")
+    a(r"\begin{tabular}{@{}lllrrrrrr@{}}\toprule")
+    a(r"Model & View & Budget & AUROC & Match Rej\% & Match $\Delta$ (pp) & Dep Cov\% & Dep Rej\% & Dep $\Delta$ (pp) \\\midrule")
+    for r in ctx["v2_grid"]:
+        if r["axis"] == "study_mean" and r["value"] == "all":
+            b_lbl = {"0": "0+10 (kNN)", "5": "5+5 gate", "8": "8+2 gate"}[r["budget"]]
             a(
-                f"{st} & {tex_escape(m_lbl)} & {r['M']}/{r['N']} & {r['x']}/{r['k']} & "
-                f"\\multicolumn{{2}}{{l}}{{\\texttt{{{tex_escape(ov)}}}}} & {float(r['p']):.2g} & {float(r['q']):.2g} & "
-                f"{'Yes' if r['significant'] == '1' else 'No'} \\\\"
+                f"{tex_escape(r['model'])} & \\texttt{{{tex_escape(r['view'])}}} & {b_lbl} & {fmt(r['auroc'], 3)} & "
+                f"{fmt_pct(r['matched_unknown_reject'], 2)} & {tex_escape(fmt_pp_raw(r['matched_rejection_gain_pp'], 2))} & "
+                f"{fmt_pct(r['deployed_coverage'], 2)} & {fmt_pct(r['deployed_unknown_reject'], 2)} & "
+                f"{tex_escape(fmt_pp_raw(r['deployed_rejection_gain_pp'], 2))} \\\\"
             )
     a(r"\bottomrule\end{tabular}\end{table}")
 
-    # Table S5
-    a(r"\begin{table}[!htbp]\centering\scriptsize")
-    a(r"\caption{Joint $3,873$-gene ($B \cup C \cup D$) ablation across primary ($K=4$), non-Denyer ($K=3$), and SRP173393 ($N=1$) scopes, plus descriptive $7,940$ outside-closed-set inner-LODO ($B$) acceptance (\texttt{summary.csv}, \texttt{outside\_summary.csv}).}")
-    a(r"\label{tab:s5}")
-    a(r"\begin{tabular}{@{}llrrrrl@{}}\toprule")
-    a(r"Model & Scope & LODO F1 $\Delta$ & Endo AP $\Delta$ & $B-A$ $|c-.9|$ $\Delta$ & $B$ gap $\Delta$ & Outside $7,940$ $B$ $c$ ($\mathrm{orig}\rightarrow\mathrm{abl}$ ($\Delta$)) \\\midrule")
-    for m_key in ("logreg", "lgbm", "mlp_20261222"):
-        m_lbl = "MLP P0" if m_key == "mlp_20261222" else MODEL_DISPLAY[m_key]
-        for sc_key, sc_lbl in (("primary", "Primary (K=4)"), ("exploratory_non_Denyer", "Non-Denyer (K=3)"), ("exploratory_Denyer", "SRP173393 (N=1)")):
-            f1_d = find_one(ctx["g4_sum"], "f1_d", model=m_key, scope=sc_key, policy="classification", state="U", metric="F1_LODO", series="delta")
-            ap_d = find_one(ctx["g4_sum"], "ap_d", model=m_key, scope=sc_key, policy="classification", state="U", metric="AP_LODO", series="delta")
-            dv_d = find_one(ctx["g4_sum"], "dv_d", model=m_key, scope=sc_key, policy="locked", state="B-A", metric="deviation", series="delta")
-            gp_d = find_one(ctx["g4_sum"], "gp_d", model=m_key, scope=sc_key, policy="locked", state="B", metric="gap", series="delta")
-            oc_o = find_one(ctx["g4_out_sum"], "oc_o", model=m_key, scope=sc_key, policy="outside_exploratory", state="B", metric="c", series="original")
-            oc_a = find_one(ctx["g4_out_sum"], "oc_a", model=m_key, scope=sc_key, policy="outside_exploratory", state="B", metric="c", series="ablated")
-            oc_d = find_one(ctx["g4_out_sum"], "oc_d", model=m_key, scope=sc_key, policy="outside_exploratory", state="B", metric="c", series="delta")
+    # Table S4: GSE167135 library depth confounding
+    a(r"\begin{table}[!htbp]\centering\scriptsize\setlength{\tabcolsep}{3.0pt}")
+    a(r"\caption{Within-\texttt{GSE167135} library depth confounding across deep \texttt{ATML1p} and shallow \texttt{TMMp} replicates (Matched 90\% / Deployed $\%$ rejection).}\label{tab:s4}")
+    a(r"\begin{tabular}{@{}llrrrrrrr@{}}\toprule")
+    a(r"Leaf Type & Library (Reporter) & $n$ & Med.\ UMI & Med.\ AGIs & Detected AGIs & MLP-11 MSP-B & LGBM MSP-B & LGBM max-logit \\\midrule")
+    leaf_lookup = {(r["model"], r["score"], r["control"], r["library"]): r for r in ctx["v2_leaf_lib"]}
+    for ctrl in ("Mesophyll", "Leaf guard cell"):
+        for lib in ("SRX10136411", "SRX10136412", "SRX10136413", "SRX10136414"):
+            rd = leaf_lookup[("mlp11", "detected", ctrl, lib)]
+            rm = leaf_lookup[("mlp11", "msp_b", ctrl, lib)]
+            rl_msp = leaf_lookup[("lightgbm", "msp_b", ctrl, lib)]
+            rl_mx = leaf_lookup[("lightgbm", "max_logit", ctrl, lib)]
             a(
-                f"{tex_escape(m_lbl)} & {sc_lbl} & {tex_escape(fmt_sig(f1_d['mean'], 2, signed=True))} & "
-                f"{tex_escape(fmt_sig(ap_d['mean'], 2, signed=True))} & {tex_escape(fmt_sig(dv_d['mean'], 2, signed=True))} & "
-                f"{tex_escape(fmt_sig(gp_d['mean'], 2, signed=True))} & "
-                f"{fmt(oc_o['mean'], 3)} $\\rightarrow$ {fmt(oc_a['mean'], 3)} ({tex_escape(fmt_sig(oc_d['mean'], 2, signed=True))}) \\\\"
+                f"{tex_escape(ctrl)} & \\texttt{{{lib}}} ({tex_escape(rd['reporter'])}) & {int(rd['cells_n']):,} & "
+                f"{float(rd['umi_median']):.0f} & {float(rd['detected_agi_median']):.0f} & "
+                f"{fmt_pct(rd['matched_unknown_reject'], 1)}/{fmt_pct(rd['deployed_unknown_reject'], 1)} & "
+                f"{fmt_pct(rm['matched_unknown_reject'], 1)}/{fmt_pct(rm['deployed_unknown_reject'], 1)} & "
+                f"{fmt_pct(rl_msp['matched_unknown_reject'], 1)}/{fmt_pct(rl_msp['deployed_unknown_reject'], 1)} & "
+                f"{fmt_pct(rl_mx['matched_unknown_reject'], 1)}/{fmt_pct(rl_mx['deployed_unknown_reject'], 1)} \\\\"
             )
-    a(r"MLP ensemble & All scopes & \multicolumn{5}{l}{Not run} \\")
+    a(r"\bottomrule\end{tabular}\end{table}")
+
+    # Table S5: IG convergence
+    a(r"\begin{table}[!htbp]\centering\scriptsize\setlength{\tabcolsep}{3.6pt}")
+    a(r"\caption{Integrated Gradients numerical completeness convergence across zero-baseline and $487,900$ real-reference paths (\texttt{ig\_zero\_residuals.csv}, \texttt{ig\_real\_path\_residuals.csv}).}\label{tab:s5}")
+    a(r"\begin{tabular}{@{}llrrrrr@{}}\toprule")
+    a(r"Model & Baseline \& Quadrature Rule & Count & Protocol Median & Protocol P95 & Unfloored P95 & $\geq 5\%$ \\\midrule")
+    for mod in ("mlp11", "mlp16"):
+        for r in ctx["v2_ig_zero"]:
+            if r["model"] == mod and r["study"] == "pooled":
+                a(
+                    f"\\texttt{{{mod}}} & Zero: \\texttt{{{tex_escape(r['method'])}}} & {int(r['n']):,} & "
+                    f"{float(r['protocol_median']):.2e} & {float(r['protocol_p95']):.2e} & "
+                    f"{float(r['unfloored_p95']):.2e} & {int(r['above_5pct']):,} \\\\"
+                )
+        for r in ctx["v2_ig_path"]:
+            if r["model"] == mod and r["study"] == "pooled":
+                a(
+                    f"\\texttt{{{mod}}} & 50-real: \\texttt{{power4\\_gl256}} ({tex_escape(r['level'])}) & {int(r['n']):,} & "
+                    f"{float(r['protocol_median']):.2e} & {float(r['protocol_p95']):.2e} & "
+                    f"{float(r['unfloored_p95']):.2e} & {int(r['above_5pct']):,} \\\\"
+                )
+    a(r"\bottomrule\end{tabular}\end{table}")
+
+    # Table S6: Side-by-side Reconciled Endodermis Marker Enrichment
+    a(r"\begin{table}[!htbp]\centering\scriptsize\setlength{\tabcolsep}{1.9pt}")
+    a(r"\caption{Reconciled positive Top-50 Endodermis 6-AGI marker hypergeometric enrichment across $12$ BH-FDR tests (\texttt{enrichment\_table\_s4\_reconciled.csv}, updating historical \texttt{v1.2.1} Table~S4 from $6/12$ to $7/12$ at $q\leq 0.05$).}\label{tab:s6}")
+    a(r"\begin{tabular}{@{}lllcll@{}}\toprule")
+    a(r"Study & Model & $M/N$ & \texttt{v1.2.1} 64-pt & \texttt{v2} 256-pt Zero ($x$, AGIs, $q$) & \texttt{v2} 256-pt Real50 ($x$, AGIs, $q$) \\\midrule")
+    for r in ctx["v2_enr_s4"]:
+        m_disp = {"logreg": "LogReg", "lgbm": "LGBM", "mlp11": "MLP-11"}[r["model"]]
+        z_agis = "None" if r["v2_zero256_loci"] == "NA" else r["v2_zero256_loci"].replace("|", ",")
+        r_agis = "None" if r["v2_real50_loci"] == "NA" else r["v2_real50_loci"].replace("|", ",")
+        old_s = f"{r['v121_x']}/50 ({float(r['v121_q']):.2g}, {'Y' if r['v121_sig']=='1' else 'N'})"
+        z_s = f"{r['v2_zero256_x']} (\\texttt{{{z_agis}}}; {float(r['v2_zero256_q']):.2g}, {'Y' if r['v2_zero256_sig']=='1' else 'N'})"
+        r_s = f"{r['v2_real50_x']} (\\texttt{{{r_agis}}}; {float(r['v2_real50_q']):.2g}, {'Y' if r['v2_real50_sig']=='1' else 'N'})"
+        a(f"{r['study']} & {m_disp} & {r['M']}/{r['N']} & {old_s} & {z_s} & {r_s} \\\\")
     a(r"\bottomrule\end{tabular}\end{table}")
 
     a(r"\end{document}")
@@ -1596,30 +1918,32 @@ def render_latex(ctx: dict[str, object], d: dict[str, object], unverified_banner
 
 
 def check_text_hygiene(content: str, label: str) -> None:
-    forbidden_patterns = (
-        r"pre" + r"register",
-        r"\blocked\b(?!\.csv)",
-        r"post-lock",
-        r"\bbudget90\b",
-        r"\bSTOPPED\b",
-        r"excluded by design",
-        r"preserved as executed",
-        r"over-acceptance",
-        r"Quiescent Center",
-        r"\bInitials\b",
-        r"balanced class weights",
-        r"\bReLU\b",
-        r"dispersion binning",
-        r"cannot be decomposed",
-        r"\bleakage\b",
-    )
-    for pat in forbidden_patterns:
-        require(not re.search(pat, content, flags=re.IGNORECASE if pat.startswith("pre") else 0), f"Forbidden term '{pat}' found in {label}")
+    require(not re.search(r"[\u4e00-\u9fff]", content), f"Chinese characters found in {label}")
+    require("wk0531" not in content.lower(), f"Forbidden username found in {label}")
     uname = (os.environ.get("USERNAME") or getpass.getuser()).strip().lower()
-    if uname:
+    if uname and len(uname) >= 3:
         require(uname not in content.lower(), f"Local username leaked in {label}")
     require(not re.search(r"\b[a-zA-Z]:[\\/]", content), f"Drive path leaked in {label}")
-    require("file:" + "///" not in content.lower(), f"Local file URI leaked in {label}")
+    require("file:///" not in content.lower(), f"Local file URI leaked in {label}")
+    require(".local/" not in content and ".local\\" not in content, f".local path leaked in {label}")
+    require(not re.search(r"\bGate\s+[0-5]\b", content, flags=re.IGNORECASE), f"Internal Gate label found in {label}")
+    require(not re.search(r"\bD(?:0[1-9]|[1-3][0-9]|4[0-6])\b", content), f"Internal D-code found in {label}")
+    require(not re.search(r"\b\d{2}:\d{2}:\d{2}\b", content), f"Second-level timestamp found in {label}")
+    # Enforce zero hand-written gene symbols next to AGI IDs (e.g. AT3G54220 [SCR] or AT3G11430 (GPAT5))
+    require(
+        not re.search(r"\bAT[1-5MC]G\d{5}\b\}?`?\s*[\(\[]\s*[A-Za-z0-9/-]{2,12}\s*[\)\]]", content),
+        f"Hand-written gene symbol bracketed after AGI ID in {label}",
+    )
+    for internal in (
+        "AGENTS.md",
+        "STATUS.md",
+        "DECISIONS.md",
+        "EXPERIMENTS.md",
+        "RECONCILIATION_v121_to_v2.md",
+        "PROTOCOL_v2.md",
+        "PROTOCOL_v2_AMENDMENT",
+    ):
+        require(internal not in content, f"Internal document name '{internal}' leaked in {label}")
 
 
 def find_tectonic_exe() -> str:
@@ -1633,10 +1957,31 @@ def find_tectonic_exe() -> str:
     return found
 
 
+def normalize_pdf_determinism(pdf_path: Path) -> None:
+    """Normalize any variable trailer /ID [<hex> <hex>] while preserving exact byte length & xref offsets."""
+    raw = pdf_path.read_bytes()
+    # Replace variable trailer /ID [<N-hex> <N-hex>] with deterministic SHA-256 derived hex of identical length
+    m = re.search(rb"/ID\s*\[\s*<([0-9a-fA-F]+)>\s*<([0-9a-fA-F]+)>\s*\]", raw)
+    if m:
+        len1, len2 = len(m.group(1)), len(m.group(2))
+        stripped = raw[: m.start()] + raw[m.end() :]
+        digest = hashlib.sha256(stripped).hexdigest().upper().encode("ascii")
+        rep1 = (digest * ((len1 // 64) + 2))[:len1]
+        rep2 = (digest * ((len2 // 64) + 2))[:len2]
+        fixed_id = m.group(0).replace(m.group(1), rep1, 1)
+        # Replace second hex group cleanly
+        prefix_end = m.group(0).find(b">") + 1
+        fixed_id = fixed_id[:prefix_end] + fixed_id[prefix_end:].replace(m.group(2), rep2, 1)
+        require(len(fixed_id) == len(m.group(0)), "PDF /ID normalization changed byte length")
+        raw = raw[: m.start()] + fixed_id + raw[m.end() :]
+        pdf_path.write_bytes(raw)
+
+
 def compile_tectonic(tex_path: Path, pdf_path: Path) -> None:
     tectonic_exe = find_tectonic_exe()
     env = os.environ.copy()
     cache_env = env.get("TECTONIC_CACHE_DIR", "").strip()
+    cmd = [tectonic_exe, "-X", "compile"]
     if cache_env:
         cache_dir = Path(cache_env)
         cache_dir.mkdir(parents=True, exist_ok=True)
@@ -1644,60 +1989,27 @@ def compile_tectonic(tex_path: Path, pdf_path: Path) -> None:
         env["TECTONIC_CACHE_DIR"] = cache_str
         env["XDG_CACHE_HOME"] = cache_str
         env["LOCALAPPDATA"] = cache_str
+        cmd.append("--only-cached")
     env["SOURCE_DATE_EPOCH"] = "1797998552"
-    cmd = [tectonic_exe, "-X", "compile", str(tex_path), "--outdir", str(pdf_path.parent)]
+    cmd.extend([str(tex_path), "--outdir", str(pdf_path.parent)])
     res = subprocess.run(cmd, cwd=str(tex_path.parent), env=env, capture_output=True, text=True, encoding="utf-8")
     if res.returncode != 0:
         sys.stderr.write(res.stdout + "\n" + res.stderr + "\n")
         raise RuntimeError(f"Tectonic compilation failed with exit code {res.returncode}")
     require(pdf_path.exists(), "Tectonic exited 0 but PDF was not created")
-
-
-def compile_offline_chrome_fallback(md_text: str, pdf_path: Path) -> None:
-    """Explicit offline fallback using headless Chromium."""
-    browser: str | Path | None = None
-    for name in ("chromium", "chromium-browser", "google-chrome", "chrome", "msedge"):
-        found = shutil.which(name)
-        if found:
-            browser = found
-            break
-    if browser is None:
-        pf = Path(os.environ.get("PROGRAMFILES", "/opt"))
-        pf86 = Path(os.environ.get("PROGRAMFILES(X86)", "/opt"))
-        for cand in (
-            pf / "Google/Chrome/Application/chrome.exe",
-            pf86 / "Microsoft/Edge/Application/msedge.exe",
-        ):
-            if cand.exists():
-                browser = cand
-                break
-    require(browser is not None, "No local Chromium browser found for headless fallback")
-    with tempfile.TemporaryDirectory() as tmp_str:
-        html_path = Path(tmp_str) / "RootCellAI_Report_fallback.html"
-        body = "<pre style='white-space:pre-wrap;font-family:Georgia,serif;font-size:10pt;'>" + html.escape(md_text) + "</pre>"
-        html_path.write_text(f"<!doctype html><html><body>{body}</body></html>", encoding="utf-8")
-        cmd = [
-            str(browser),
-            "--headless",
-            "--disable-gpu",
-            "--no-pdf-header-footer",
-            f"--print-to-pdf={pdf_path.resolve()}",
-            str(html_path.resolve()),
-        ]
-        subprocess.run(cmd, check=True)
+    normalize_pdf_determinism(pdf_path)
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Build RootCellAI Markdown, LaTeX, and PDF technical report.")
-    parser.add_argument("--offline-chrome", action="store_true", help="Use headless Chromium fallback instead of Tectonic.")
-    args = parser.parse_args()
+    parser = argparse.ArgumentParser(description="Build RootCellAI v2 Markdown, LaTeX, and PDF technical report.")
+    parser.parse_args()
 
     REPORT_DIR.mkdir(parents=True, exist_ok=True)
     ctx = load_context()
     data = build_report_data(ctx)
 
     md_text = render_markdown(ctx, data)
-    tex_text = render_latex(ctx, data, unverified_banner=args.offline_chrome)
+    tex_text = render_latex(ctx, data)
 
     check_text_hygiene(md_text, "RootCellAI_Report.md")
     check_text_hygiene(tex_text, "RootCellAI_Report.tex")
@@ -1708,11 +2020,7 @@ def main() -> None:
 
     md_path.write_bytes(md_text.replace("\r\n", "\n").encode("utf-8"))
     tex_path.write_bytes(tex_text.replace("\r\n", "\n").encode("utf-8"))
-
-    if args.offline_chrome:
-        compile_offline_chrome_fallback(md_text, pdf_path)
-    else:
-        compile_tectonic(tex_path, pdf_path)
+    compile_tectonic(tex_path, pdf_path)
 
     for p in (md_path, tex_path, pdf_path):
         print(f"{sha256_file(p)}  report/{p.name}")

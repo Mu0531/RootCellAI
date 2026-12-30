@@ -1,7 +1,7 @@
 # RootCellAI Command Entrypoint
 #
-# All default targets are non-destructive toward published CSV summaries
-# under results/ and figure deliverables under figures/.
+# All default targets operate strictly on published aggregate CSV summaries
+# under results/ and deterministic figure deliverables under figures/.
 
 PYTHON ?= python
 PYFLAGS := -B
@@ -10,15 +10,15 @@ PYFLAGS := -B
 
 help:
 	@echo "RootCellAI targets:"
-	@echo "  make verify   Run standard-library release integrity, link, number, and hygiene checks"
+	@echo "  make verify   Run standard-library release integrity, link, number, hygiene, and prereg checks"
 	@echo "  make report   Rebuild report/RootCellAI_Report.{md,tex,pdf} from published CSV summaries"
-	@echo "  make figs     Regenerate figures/fig1..fig6, figS1 & figS2 (add --csv-only without artifacts/)"
+	@echo "  make figs     Regenerate all 10 figure sets (30 files: fig1..fig8, figS1 & figS2) from CSVs"
 	@echo "  make data     Verify public sample metadata and print data acquisition guide"
 	@echo "  make test     Run synthetic unit/negative-control suite (requires ALLOW_SYNTHETIC_PYTEST=1)"
 
 data:
 	@echo "Checking public sample metadata (see DATA.md for scPlantDB download instructions)..."
-	$(PYTHON) $(PYFLAGS) -c "from pathlib import Path; p=Path('data/metadata/samples.csv'); assert p.exists(), 'Missing data/metadata/samples.csv'; print('Public sample metadata present. Raw H5AD matrices are not redistributed; see DATA.md.')"
+	$(PYTHON) $(PYFLAGS) -c "from pathlib import Path; assert Path('data/metadata/samples.csv').exists() and Path('preregistration/samples_prereg_k9.csv').exists(); print('Public sample metadata present. Raw H5AD matrices are not redistributed; see DATA.md.')"
 
 test:
 	@if [ "$${ALLOW_SYNTHETIC_PYTEST:-0}" != "1" ]; then \

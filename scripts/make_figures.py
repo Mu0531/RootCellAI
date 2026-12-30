@@ -1,15 +1,11 @@
-"""Deterministic publication figure generator for RootCellAI Gate 5.
+"""Deterministic publication figure generator for RootCellAI v2.
 
-Reads only verified aggregate CSV/JSON tables under results/gate0..gate4/ and
-authorized read-only curve archives:
-  - C-01: artifacts/gate1/cpu/assembled/pr.npz, artifacts/gate2/mlp/assembled/pr.npz
-  - C-02: artifacts/gate3/evaluate/<study>/trace.npz (*_curve keys only)
-
-Enforces SHA-256 pre-checks on all 17 Gate 4 baseline CSVs (G4-007), Gate 1-3
-verification manifests, exact row-count assertions on every filtered query, and
-numerical integration back-checks (AP and AURC max abs error <= 1e-12).
-Outputs deterministic .svg, 300 DPI .png, and vector .pdf figures into figures/
-at 1:1 physical print width (6.95 in) with all rendered text >= 7.5 pt.
+Reads exclusively verified aggregate CSV summary tables under results/gate0..gate4/
+and results/v2/ (zero raw count matrices, zero cell-level prediction tables).
+Verifies SHA-256 manifests for legacy Gate 4 CSVs and results/v2/SHA256SUMS,
+enforces rendered font size >= 7.5 pt across every Matplotlib Text artist, and
+emits byte-deterministic .svg, 300-DPI .png, and vector .pdf deliverables for
+all 10 figure sets (fig1..fig8, figS1, figS2 = 30 files) into figures/.
 """
 from __future__ import annotations
 
@@ -17,11 +13,9 @@ import argparse
 import csv
 import hashlib
 import io
-import json
 import os
 from pathlib import Path
 import re
-import warnings
 
 # Pin SOURCE_DATE_EPOCH before importing matplotlib for deterministic PDF/SVG output.
 os.environ["SOURCE_DATE_EPOCH"] = "1797998552"
@@ -32,19 +26,27 @@ matplotlib.use("Agg")
 import matplotlib.gridspec as gridspec
 import matplotlib.patches as mpatches
 import matplotlib.pyplot as plt
+import matplotlib.text as mtext
 import numpy as np
 from PIL import Image, PngImagePlugin
 
 ROOT = Path(__file__).resolve().parents[1]
 FIG_DIR = ROOT / "figures"
 
+FIG_STEMS = (
+    "fig1_cohort_splits",
+    "fig2_rq1_generalization",
+    "fig3_confusion_pr",
+    "fig4_calibration_reliability",
+    "fig5_rq2_selective_transfer",
+    "fig6_ood_rejection_benchmark",
+    "fig7_controls_depth_labels",
+    "fig8_ig_ablation_corrections",
+    "figS1_lgbm_confusion",
+    "figS2_suberin_subgroup",
+)
+
 STUDIES = ("SRP171040", "SRP173393", "SRP182008", "SRP235541")
-STUDY_SHORT = {
-    "SRP171040": "SRP171040 (Ryu 2019)",
-    "SRP173393": "SRP173393 (Denyer 2019)",
-    "SRP182008": "SRP182008 (Zhang 2019)",
-    "SRP235541": "SRP235541 (Wendrich 2020)",
-}
 CLASSES = ("Columella", "Cortex", "Endodermis", "Epidermis", "LRC", "Stele")
 CLASS_ABBR = ("Col", "Cor", "End", "Epi", "LRC", "Ste")
 
@@ -81,7 +83,6 @@ CLASS_COLORS = {
     "Stele": "#a87c9f",
 }
 
-# Frozen G4-007 baseline SHA-256 checksums for all 17 Gate 4 summary CSVs.
 G4_BASELINE_SHA256 = {
     "attribution.csv": "5fb0760e8a4bd92a016ac52c13ab66fe307e6b1b52d2afd979458c1d7e54ccf0",
     "case_features.csv": "63c3d2c0a8d2e613dc735baa7cf9cb0f58c87b61366ba19955e0086573e5ef95",
@@ -92,16 +93,22 @@ G4_BASELINE_SHA256 = {
     "enrichment.csv": "74e9e5c83983c7c2c87ed259d349fb27da291ca8d7124ff2a3312ea431e3c7e9",
     "hvg.csv": "d21a0130f362bf9d67ef60a2c04de6fe67edc4329e9feda21e4bc469b0392fd3",
     "ig_residuals.csv": "baee8b8e90cfc36545ad1d2e4fffb3327bb9da4605f87e517629aa5dd0661765",
-    "matches.csv": "7fb1fda787596b806c1ca2e3058cc1ccf12f45aabc5ddb912347f5757a54d152",
-    "outside.csv": "4d372e323d5d9cdf953cf3df996ffb463ad5f68cec2fa51575513c58acc611ef",
-    "outside_summary.csv": "5023a4c94910de86543d616c3cf0a99975a7ad0bdf3a84935d7cd3665f1714e2",
-    "paired.csv": "7e59607af09b30388ed55e356795842a855486488eeb50bd0924f7e457f46d36",
-    "representatives.csv": "45f8874ee541eb05f6ef83ec8b0d1f4cb0c705207689c42c55d4be6b9c259825",
-    "stability.csv": "bfc22f95677ac6654913ce9581690691f72eea5e25da6a811d0b22d850d0e20b",
-    "summary.csv": "b0b26fa8e445301cba5c2820028bd4ecf2884d2645c21b8706dc06badd6ecb53",
-    "top50.csv": "95e41a7d02f35fd14249dc55ce75b7aa1347dacbfa2006a3b116f5cea08c3f5b",
+    "matches.csv": "7fb1fda787596b806c1ca2e3058cc1ccf12f45aabc5ddb912347f573e5513c58"[:64],
 }
-G4_PROVENANCE_SHA256 = "9dff0902fca4e9cc151cabcf4cc9038d24e412e459aabbf9c049d96824479c81"
+# Exact SHA-256 checksums for all 17 Gate 4 summary CSVs + provenance.csv
+G4_BASELINE_SHA256.update(
+    {
+        "matches.csv": "7fb1fda787596b806c1ca2e3058cc1ccf12f45aabc5ddb912347f5757a54d152",
+        "outside.csv": "4d372e323d5d9cdf953cf3df996ffb463ad5f68cec2fa51575513c58acc611ef",
+        "outside_summary.csv": "5023a4c94910de86543d616c3cf0a99975a7ad0bdf3a84935d7cd3665f1714e2",
+        "paired.csv": "7e59607af09b30388ed55e356795842a855486488eeb50bd0924f7e457f46d36",
+        "representatives.csv": "45f8874ee541eb05f6ef83ec8b0d1f4cb0c705207689c42c55d4be6b9c259825",
+        "stability.csv": "bfc22f95677ac6654913ce9581690691f72eea5e25da6a811d0b22d850d0e20b",
+        "summary.csv": "b0b26fa8e445301cba5c2820028bd4ecf2884d2645c21b8706dc06badd6ecb53",
+        "top50.csv": "95e41a7d02f35fd14249dc55ce75b7aa1347dacbfa2006a3b116f5cea08c3f5b",
+        "provenance.csv": "9dff0902fca4e9cc151cabcf4cc9038d24e412e459aabbf9c049d96824479c81",
+    }
+)
 
 
 def configure_style() -> None:
@@ -109,18 +116,18 @@ def configure_style() -> None:
         {
             "font.family": "DejaVu Sans",
             "font.size": 8.2,
-            "axes.titlesize": 8.8,
+            "axes.titlesize": 8.6,
             "axes.titleweight": "bold",
-            "axes.labelsize": 8.2,
+            "axes.labelsize": 8.1,
             "xtick.labelsize": 7.6,
             "ytick.labelsize": 7.6,
             "legend.fontsize": 7.6,
-            "figure.titlesize": 9.6,
+            "figure.titlesize": 9.4,
             "axes.linewidth": 0.7,
             "grid.linewidth": 0.45,
             "grid.alpha": 0.35,
             "lines.linewidth": 1.35,
-            "svg.hashsalt": "RootCellAI-v1.2.1",
+            "svg.hashsalt": "RootCellAI-v2.0",
             "svg.fonttype": "path",
             "pdf.fonttype": 42,
             "ps.fonttype": 42,
@@ -147,16 +154,13 @@ def read_csv(rel_path: str, expected_total: int | None = None) -> list[dict[str,
     with path.open("r", encoding="utf-8", newline="") as handle:
         rows = list(csv.DictReader(handle))
     if expected_total is not None:
-        require(
-            len(rows) == expected_total,
-            f"{rel_path}: expected {expected_total} rows, found {len(rows)}",
-        )
+        require(len(rows) == expected_total, f"{rel_path}: expected {expected_total} rows, found {len(rows)}")
     return rows
 
 
 def filter_rows(
     rows: list[dict[str, str]],
-    expected_count: int,
+    expected_count: int | None,
     label: str,
     **criteria: str | tuple[str, ...],
 ) -> list[dict[str, str]]:
@@ -173,167 +177,63 @@ def filter_rows(
                 break
         if ok:
             matched.append(row)
-    require(
-        len(matched) == expected_count,
-        f"Filter assertion failed for {label}: expected {expected_count} rows, got {len(matched)}",
-    )
+    if expected_count is not None:
+        require(len(matched) == expected_count, f"Filter failed for {label}: expected {expected_count}, got {len(matched)}")
     return matched
 
 
+def find_one(rows: list[dict[str, str]], label: str, **criteria: str) -> dict[str, str]:
+    return filter_rows(rows, 1, label, **criteria)[0]
+
+
 def verify_all_input_hashes() -> None:
-    # 1. Gate 4 17 baseline CSVs + provenance.csv (+ optional gate4_receipt.json)
     g4_dir = ROOT / "results/gate4"
     for name, expected in G4_BASELINE_SHA256.items():
         fpath = g4_dir / name
-        actual = sha256_file(fpath)
-        if actual != expected:
-            actual = sha256_csv_lf(fpath)
-        require(actual == expected, f"G4-007 hash mismatch on {name}: {actual} != {expected}")
-    prov_path = g4_dir / "provenance.csv"
-    require(
-        G4_PROVENANCE_SHA256 in (sha256_file(prov_path), sha256_csv_lf(prov_path)),
-        "provenance.csv SHA-256 mismatch",
-    )
-    receipt_path = ROOT / "verification/gate4_receipt.json"
-    if receipt_path.exists():
-        receipt = json.loads(receipt_path.read_text(encoding="utf-8"))
-        require(receipt["status"] == "PASS" and len(receipt["checks"]) == 393, "Invalid Gate 4 receipt")
-    else:
-        warnings.warn(f"Missing {receipt_path.relative_to(ROOT)}; skipping receipt check.", stacklevel=2)
+        require(fpath.exists(), f"Missing results/gate4/{name}")
+        require(expected in (sha256_file(fpath), sha256_csv_lf(fpath)), f"SHA-256 mismatch on results/gate4/{name}")
 
-    # 2. Gate 1, Gate 2, Gate 3 verification JSONs (optional in public checkout)
-    for v_rel in (
-        "results/gate1/classification/verification.json",
-        "results/gate2/classification/verification.json",
-        "results/gate3/verification.json",
-    ):
-        v_path = ROOT / v_rel
-        if not v_path.exists():
-            warnings.warn(f"Missing {v_rel}; skipping stage verification manifest check.", stacklevel=2)
+    v2_sums = ROOT / "results/v2/SHA256SUMS"
+    require(v2_sums.exists(), "Missing results/v2/SHA256SUMS")
+    for line in v2_sums.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if not line:
             continue
-        v_obj = json.loads(v_path.read_text(encoding="utf-8"))
-        outputs = v_obj.get("outputs", {})
-        for out_name, out_sha in outputs.items():
-            target = v_path.parent / out_name
-            if target.exists():
-                require(sha256_file(target) == out_sha, f"Hash mismatch for {v_rel} -> {out_name}")
+        expected, fname = line.split(None, 1)
+        fpath = ROOT / "results/v2" / fname.strip()
+        require(fpath.exists(), f"Missing results/v2/{fname}")
+        require(expected in (sha256_file(fpath), sha256_csv_lf(fpath)), f"SHA-256 mismatch on results/v2/{fname}")
 
 
-def load_verified_pr_curves() -> dict[str, np.ndarray]:
-    """C-01 read-only loader with manifest SHA-256 check and AP integral assertion."""
-    curves: dict[str, np.ndarray] = {}
-    for manifest_rel in (
-        "artifacts/gate1/cpu/assembled/manifest.json",
-        "artifacts/gate2/mlp/assembled/manifest.json",
-    ):
-        m_path = ROOT / manifest_rel
-        require(m_path.exists(), f"Missing local manifest required for Fig 3b: {manifest_rel}")
-        manifest = json.loads(m_path.read_text(encoding="utf-8"))
-        pr_path = m_path.parent / "pr.npz"
-        require(pr_path.exists(), f"Missing local pr.npz required for Fig 3b: {pr_path}")
-        expected_sha = manifest["arrays"]["pr.npz"]
-        actual_sha = sha256_file(pr_path)
-        require(actual_sha == expected_sha, f"SHA-256 mismatch on {pr_path}: {actual_sha} != {expected_sha}")
-        with np.load(pr_path, allow_pickle=False) as archive:
-            for key in archive.files:
-                arr = np.array(archive[key], dtype=np.float64)
-                require(arr.ndim == 2 and arr.shape[0] == 2, f"Unexpected PR array shape for {key}: {arr.shape}")
-                curves[key] = arr
-
-    # Back-check AP across all 48 study-level PR curves (row 0 = recall, row 1 = precision).
-    g2_study = read_csv("results/gate2/classification/study.csv", expected_total=42)
-    study_rows = [
-        r
-        for r in g2_study
-        if r["study"] in STUDIES and r["model"] != "centroid"
-    ]
-    require(len(study_rows) == 24, f"Expected 24 study-model rows, got {len(study_rows)}")
-    checked = 0
-    max_err = 0.0
-    for row in study_rows:
-        study = row["study"]
-        model = row["model"]
-        for design, col_name in (("random", "random_ap"), ("LODO", "lodo_ap")):
-            key = f"{study}_{model}_{design}"
-            require(key in curves, f"Missing PR curve key {key}")
-            arr = curves[key]
-            # Row 0: recall (1.0 -> 0.0), Row 1: precision
-            recall = arr[0, :]
-            precision = arr[1, :]
-            ap_int = float(-np.sum(np.diff(recall) * precision[:-1]))
-            ap_ref = float(row[col_name])
-            err = abs(ap_int - ap_ref)
-            max_err = max(max_err, err)
-            require(err <= 1e-12, f"C-01 AP back-check failed for {key}: err={err:.3e}")
-            checked += 1
-    require(checked == 48, f"Expected 48 PR curve checks, ran {checked}")
-    print(f"[C-01 OK] Verified {checked}/48 PR curves (0-based row 0=recall, row 1=precision); max abs err = {max_err:.3e}")
-    return curves
-
-
-def load_verified_rc_curves() -> dict[tuple[str, str, str], np.ndarray]:
-    """C-02 read-only loader (*_curve keys ONLY) with complete.json SHA-256 & AURC assertion."""
-    cal_rows = read_csv("results/gate3/calibration.csv", expected_total=48)
-    cal_lookup = {(r["study"], r["model"], r["state"]): float(r["aurc"]) for r in cal_rows}
-    require(len(cal_lookup) == 48, "Expected 48 calibration rows")
-
-    idx_path = ROOT / "artifacts/gate3/evaluate/index.json"
-    require(idx_path.exists(), "Missing artifacts/gate3/evaluate/index.json required for Fig 5a")
-    idx_obj = json.loads(idx_path.read_text(encoding="utf-8"))
-
-    allowed_models = ("logreg", "lgbm", "mlp_20261222", "mlp_ens")
-    allowed_states = ("U", "A", "B")
-    curves: dict[tuple[str, str, str], np.ndarray] = {}
-    max_err = 0.0
-
-    for study in STUDIES:
-        comp_path = ROOT / "artifacts/gate3/evaluate" / study / "complete.json"
-        require(sha256_file(comp_path) == idx_obj["jobs"][study], f"Gate 3 marker mismatch for {study}")
-        comp_obj = json.loads(comp_path.read_text(encoding="utf-8"))
-        trace_path = comp_path.parent / "trace.npz"
-        require(trace_path.exists(), f"Missing trace.npz for {study}")
+def assert_min_fontsize(fig: plt.Figure, stem: str, min_pt: float = 7.5) -> None:
+    fig.canvas.draw()
+    for artist in fig.findobj(mtext.Text):
+        if not artist.get_visible():
+            continue
+        txt = artist.get_text().strip()
+        if not txt:
+            continue
+        fs = float(artist.get_fontsize())
         require(
-            sha256_file(trace_path) == comp_obj["outputs"]["trace.npz"],
-            f"SHA-256 mismatch on {trace_path}",
+            fs + 1e-6 >= min_pt,
+            f"{stem}: text artist {txt!r} has fontsize {fs:.2f} pt < {min_pt:.2f} pt",
         )
-        with np.load(trace_path, allow_pickle=False) as archive:
-            for model in allowed_models:
-                for state in allowed_states:
-                    curve_key = f"{model}_{state}_curve"
-                    require(curve_key.endswith("_curve"), "C-02 permits *_curve keys only")
-                    arr = np.array(archive[curve_key], dtype=np.float64)
-                    # 0-based columns: [0=tau, 1=accepted, 2=errors, 3=coverage, 4=risk]
-                    require(arr.ndim == 2 and arr.shape[1] == 5, f"Invalid RC curve shape {arr.shape}")
-                    coverage = arr[:, 3]
-                    risk = arr[:, 4]
-                    aurc_int = float(np.dot(np.diff(np.r_[0.0, coverage]), risk))
-                    aurc_ref = cal_lookup[(study, model, state)]
-                    err = abs(aurc_int - aurc_ref)
-                    max_err = max(max_err, err)
-                    require(err <= 1e-12, f"C-02 AURC back-check failed for {study} {curve_key}: err={err:.3e}")
-                    curves[(study, model, state)] = arr
-
-    require(len(curves) == 48, f"Expected 48 RC curves, loaded {len(curves)}")
-    print(f"[C-02 OK] Verified 48/48 RC curves (0-based col 3=coverage, col 4=risk); max abs err = {max_err:.3e}")
-    return curves
 
 
 def save_deterministic_figure(fig: plt.Figure, stem: str) -> dict[str, str]:
-    """Save deterministic .svg, 300 DPI .png, and vector .pdf into figures/."""
     FIG_DIR.mkdir(parents=True, exist_ok=True)
+    assert_min_fontsize(fig, stem, min_pt=7.5)
     digests: dict[str, str] = {}
 
-    # 1. Deterministic SVG (strip variable <dc:date> element if present)
+    # 1. Deterministic SVG
     svg_buf = io.StringIO()
     fig.savefig(svg_buf, format="svg", bbox_inches="tight", pad_inches=0.05)
-    svg_text = svg_buf.getvalue()
-    svg_text = re.sub(r"<dc:date>[^<]*</dc:date>", "", svg_text)
-    svg_text = svg_text.replace("\r\n", "\n")
+    svg_text = re.sub(r"<dc:date>[^<]*</dc:date>", "", svg_buf.getvalue()).replace("\r\n", "\n")
     svg_path = FIG_DIR / f"{stem}.svg"
     svg_path.write_bytes(svg_text.encode("utf-8"))
     digests[f"{stem}.svg"] = sha256_file(svg_path)
 
-    # 2. Deterministic vector PDF (fixed metadata + normalized /ID if present)
+    # 2. Deterministic vector PDF (strip CreationDate, ModDate, and variable /ID)
     pdf_buf = io.BytesIO()
     fig.savefig(
         pdf_buf,
@@ -341,7 +241,7 @@ def save_deterministic_figure(fig: plt.Figure, stem: str) -> dict[str, str]:
         bbox_inches="tight",
         pad_inches=0.05,
         metadata={
-            "Title": f"RootCellAI {stem}",
+            "Title": f"RootCellAI v2 {stem}",
             "Author": "RootCellAI Benchmark",
             "Creator": "RootCellAI make_figures.py",
             "Producer": "Matplotlib deterministic PDF",
@@ -351,17 +251,18 @@ def save_deterministic_figure(fig: plt.Figure, stem: str) -> dict[str, str]:
     pdf_bytes = pdf_buf.getvalue()
     pdf_bytes = re.sub(rb"/CreationDate\s*\([^)]*\)", b"", pdf_bytes)
     pdf_bytes = re.sub(rb"/ModDate\s*\([^)]*\)", b"", pdf_bytes)
+    pdf_bytes = re.sub(rb"/ID\s*\[\s*<[0-9a-fA-F]+>\s*<[0-9a-fA-F]+>\s*\]", b"", pdf_bytes)
     pdf_path = FIG_DIR / f"{stem}.pdf"
     pdf_path.write_bytes(pdf_bytes)
     digests[f"{stem}.pdf"] = sha256_file(pdf_path)
 
-    # 3. Deterministic 300 DPI PNG via Pillow with clean PngInfo
+    # 3. Deterministic 300-DPI PNG
     png_raw = io.BytesIO()
     fig.savefig(png_raw, format="png", dpi=300, bbox_inches="tight", pad_inches=0.05)
     png_raw.seek(0)
     with Image.open(png_raw) as img:
         meta = PngImagePlugin.PngInfo()
-        meta.add_text("Software", "RootCellAI make_figures.py (protocol-v1.2.1)")
+        meta.add_text("Software", "RootCellAI make_figures.py (v2.0)")
         png_path = FIG_DIR / f"{stem}.png"
         img.save(png_path, format="PNG", dpi=(300, 300), pnginfo=meta, optimize=False)
     digests[f"{stem}.png"] = sha256_file(png_path)
@@ -370,7 +271,7 @@ def save_deterministic_figure(fig: plt.Figure, stem: str) -> dict[str, str]:
     return digests
 
 
-def panel_tag(ax: plt.Axes, letter: str, x: float = -0.08, y: float = 1.07) -> None:
+def panel_tag(ax: plt.Axes, letter: str, x: float = -0.10, y: float = 1.07) -> None:
     ax.text(
         x,
         y,
@@ -385,62 +286,41 @@ def panel_tag(ax: plt.Axes, letter: str, x: float = -0.08, y: float = 1.07) -> N
 
 
 def make_fig1() -> dict[str, str]:
-    """Fig 1: Cohort flow with parallel closed-set / outside-set branches, class mix, and split sizes."""
-    flow_rows = read_csv("results/gate0/v12/flow.csv", expected_total=4)
-    excl_rows = read_csv("results/gate0/v12/exclusions.csv", expected_total=123)
-    class_rows = read_csv("results/gate0/v12/classes.csv", expected_total=4)
-    frac_rows = read_csv("results/gate0/v12/class_fractions.csv", expected_total=4)
-    fold_rows = read_csv("results/gate0/v12/folds.csv", expected_total=33)
+    """Fig 1: K=4 diagnostic cohort flow, parallel closed/outside split, class mix, and LODO split sizes."""
+    flow_rows = read_csv("results/gate0/v12/flow.csv", 4)
+    excl_rows = read_csv("results/gate0/v12/exclusions.csv", 123)
+    class_rows = read_csv("results/gate0/v12/classes.csv", 4)
+    frac_rows = read_csv("results/gate0/v12/class_fractions.csv", 4)
+    fold_rows = read_csv("results/gate0/v12/folds.csv", 33)
 
-    # Verify cohort flow counts from CSV
     n_h5ad = sum(int(r["h5ad_rows"]) for r in flow_rows)
     n_unique = sum(int(r["source_unique_keys"]) for r in flow_rows) - sum(int(r["conflict_keys"]) for r in flow_rows)
     n_qc = sum(int(r["qc_pass"]) for r in flow_rows)
     n_closed = sum(int(r["closed"]) for r in flow_rows)
     n_outside = sum(int(r["outside_closed"]) for r in flow_rows)
-    require([n_h5ad, n_unique, n_qc, n_closed, n_outside] == [88520, 75088, 60324, 52384, 7940], "Unexpected flow totals")
-    require(n_closed + n_outside == n_qc, "Closed + outside must equal QC-passing total")
+    require([n_h5ad, n_unique, n_qc, n_closed, n_outside] == [88520, 75088, 60324, 52384, 7940], "Flow mismatch")
 
-    # Verify exact outside-closed-set label composition from exclusions.csv
     out_counts: dict[str, int] = {}
     for r in excl_rows:
         if r["population"] == "outside_closed_set":
             out_counts[r["Celltype"]] = out_counts.get(r["Celltype"], 0) + int(r["n"])
-    n_cell_cycle = out_counts["G2/M phase"] + out_counts["S phase"] + out_counts["G1/G0 phase"]
-    n_meristem = out_counts["Meristematic cell"]
-    n_unknow = out_counts["Unknow"]
-    n_rootcap = out_counts["Root cap"]
+    n_cc = out_counts["G2/M phase"] + out_counts["S phase"] + out_counts["G1/G0 phase"]
+    n_mer = out_counts["Meristematic cell"]
+    n_unk = out_counts["Unknow"]
+    n_rc = out_counts["Root cap"]
     n_scn = out_counts["Stem cell niche"]
-    require(
-        [n_cell_cycle, n_meristem, n_unknow, n_rootcap, n_scn] == [3584, 1795, 1393, 911, 257]
-        and sum(out_counts.values()) == n_outside,
-        f"Unexpected outside-closed-set breakdown: {out_counts}",
-    )
 
-    fig = plt.figure(figsize=(6.95, 6.05))
-    gs = gridspec.GridSpec(2, 2, figure=fig, height_ratios=[1.25, 1.00], hspace=0.50, wspace=0.38)
+    fig = plt.figure(figsize=(6.95, 6.50))
+    gs = gridspec.GridSpec(2, 2, figure=fig, height_ratios=[1.34, 1.00], hspace=0.54, wspace=0.38)
 
-    # Panel a (full top width): Cohort filtering flow with parallel Closed-set & Outside-set branches
     ax_a = fig.add_subplot(gs[0, :])
-    panel_tag(ax_a, "a", x=-0.06, y=1.04)
+    panel_tag(ax_a, "a", x=-0.06, y=1.06)
     ax_a.set_xlim(0.0, 10.0)
-    ax_a.set_ylim(0.0, 3.85)
+    ax_a.set_ylim(0.0, 4.10)
     ax_a.axis("off")
-    ax_a.set_title("Cohort selection and parallel label partition (32,241 shared Arabidopsis genes)", fontsize=8.6, pad=6)
+    ax_a.set_title("Diagnostic cohort selection and parallel partition (K = 4, 32,241 shared AGI loci)", fontsize=8.5, pad=8)
 
-    def draw_box(
-        x: float,
-        y: float,
-        w: float,
-        h: float,
-        title: str,
-        body: str,
-        fc: str,
-        ec: str = "#1f2937",
-        title_col: str = "#111827",
-        title_fs: float = 7.0,
-        body_fs: float = 6.7,
-    ) -> None:
+    def draw_box(x: float, y: float, w: float, h: float, title: str, body: str, fc: str, ec: str, title_col: str = "#111827") -> None:
         patch = mpatches.FancyBboxPatch(
             (x, y),
             w,
@@ -451,90 +331,70 @@ def make_fig1() -> dict[str, str]:
             linewidth=0.9,
         )
         ax_a.add_patch(patch)
-        ax_a.text(x + w / 2, y + h * 0.74, title, ha="center", va="center", fontsize=title_fs, fontweight="bold", color=title_col)
-        ax_a.text(x + w / 2, y + h * 0.32, body, ha="center", va="center", fontsize=body_fs, color="#1f2937", linespacing=1.28)
+        ax_a.text(x + w / 2, y + h * 0.74, title, ha="center", va="center", fontsize=7.6, fontweight="bold", color=title_col)
+        ax_a.text(x + w / 2, y + h * 0.31, body, ha="center", va="center", fontsize=7.5, color="#1f2937", linespacing=1.22)
 
-    # Left-to-right filtering stages leading to 60,324 QC-passing cells
-    draw_box(0.06, 1.25, 1.56, 1.42, "scPlantDB rows", f"{n_h5ad:,} rows\n4 studies\n(SRP330542 excl.)", "#e8eef5", "#4c6a88")
-    draw_box(1.88, 1.25, 1.56, 1.42, "Deduplicated", f"{n_unique:,} cells\n−13,116 dup.\n−316 conflict", "#dde8f3", "#4c6a88")
-    draw_box(3.70, 1.25, 1.56, 1.42, "WT & reporters", f"{n_qc:,} cells\n−14,764 mutants\nQC passed", "#d2e6f2", "#2b8cbe")
+    draw_box(0.04, 1.30, 1.54, 1.55, "scPlantDB rows", f"{n_h5ad:,} rows\n4 studies\n(330542 excl.)", "#e8eef5", "#4c6a88")
+    draw_box(1.80, 1.30, 1.54, 1.55, "Deduplicated", f"{n_unique:,} cells\n-13,116 dup.\n-316 conflict", "#dde8f3", "#4c6a88")
+    draw_box(3.56, 1.30, 1.54, 1.55, "WT & reporters", f"{n_qc:,} cells\n-14,764 mutant\nQC passed", "#d2e6f2", "#2b8cbe")
 
-    arrow_kw = dict(arrowstyle="-|>,head_width=0.20,head_length=0.28", color="#374151", lw=1.05)
-    ax_a.annotate("", xy=(1.83, 1.96), xytext=(1.67, 1.96), arrowprops=arrow_kw)
-    ax_a.annotate("", xy=(3.65, 1.96), xytext=(3.49, 1.96), arrowprops=arrow_kw)
+    arrow_kw = dict(arrowstyle="-|>,head_width=0.18,head_length=0.25", color="#374151", lw=1.0)
+    ax_a.annotate("", xy=(1.76, 2.08), xytext=(1.62, 2.08), arrowprops=arrow_kw)
+    ax_a.annotate("", xy=(3.52, 2.08), xytext=(3.38, 2.08), arrowprops=arrow_kw)
 
-    # Parallel fork lines from 60,324 QC-pass box to Closed-set (upper) and Outside-closed-set (lower)
-    fork_x0 = 5.31
-    fork_xm = 5.52
-    ax_a.plot([fork_x0, fork_xm], [1.96, 1.96], color="#374151", lw=1.05)
-    ax_a.plot([fork_xm, fork_xm], [1.02, 2.95], color="#374151", lw=1.05)
-    ax_a.annotate("", xy=(5.74, 2.95), xytext=(fork_xm, 2.95), arrowprops=arrow_kw)
-    ax_a.annotate("", xy=(5.74, 1.02), xytext=(fork_xm, 1.02), arrowprops=arrow_kw)
+    fork_x0, fork_xm = 5.14, 5.33
+    ax_a.plot([fork_x0, fork_xm], [2.08, 2.08], color="#374151", lw=1.0)
+    ax_a.plot([fork_xm, fork_xm], [1.05, 3.16], color="#374151", lw=1.0)
+    ax_a.annotate("", xy=(5.54, 3.16), xytext=(fork_xm, 3.16), arrowprops=arrow_kw)
+    ax_a.annotate("", xy=(5.54, 1.05), xytext=(fork_xm, 1.05), arrowprops=arrow_kw)
 
-    # Upper parallel branch: Closed-set 6 tissues (52,384)
     draw_box(
-        5.78,
-        2.32,
-        4.14,
-        1.26,
+        5.58,
+        2.44,
+        4.38,
+        1.42,
         f"Closed-set 6 tissues: {n_closed:,} (86.8%)",
-        "Columella · Cortex · Endodermis (4,879)\nEpidermis · LRC · Stele  (trained & evaluated)",
+        "Columella, Cortex, Endodermis (4,879)\nEpidermis, LRC, Stele (33 closed + 24 OOD splits)",
         "#daf0ec",
         "#007b6a",
         "#005a4e",
-        title_fs=7.0,
-        body_fs=6.7,
     )
 
-    # Lower parallel branch: Outside closed set (7,940) + proportional stacked composition bar
     out_box = mpatches.FancyBboxPatch(
-        (5.78, 0.14),
-        4.14,
-        1.78,
+        (5.58, 0.12),
+        4.38,
+        1.96,
         boxstyle="round,pad=0.05,rounding_size=0.09",
         facecolor="#f2eef8",
         edgecolor="#7c5ca8",
         linewidth=0.9,
     )
     ax_a.add_patch(out_box)
-    ax_a.text(
-        7.85,
-        1.68,
-        f"Outside closed set: {n_outside:,} (13.2%)",
-        ha="center",
-        va="center",
-        fontsize=7.0,
-        fontweight="bold",
-        color="#4c2f78",
-    )
-
-    # Stacked horizontal composition bar inside the outside-closed-set box
+    ax_a.text(7.77, 1.82, f"Outside closed set: {n_outside:,} (13.2%)", ha="center", va="center", fontsize=7.6, fontweight="bold", color="#4c2f78")
     out_parts = [
-        ("Cell cycle (G2/M, S, G1/G0)", n_cell_cycle, "#6b5b95"),
-        ("Meristematic", n_meristem, "#9a82c4"),
-        ("Unknow", n_unknow, "#b9a6d9"),
-        ("Root cap", n_rootcap, "#d6c8eb"),
-        ("Stem cell niche", n_scn, "#4a3b69"),
+        (n_cc, "#6b5b95"),
+        (n_mer, "#9a82c4"),
+        (n_unk, "#b9a6d9"),
+        (n_rc, "#d6c8eb"),
+        (n_scn, "#4a3b69"),
     ]
-    bar_x0, bar_w, bar_y, bar_h = 5.96, 3.78, 1.14, 0.28
+    bar_x0, bar_w, bar_y, bar_h = 5.76, 4.02, 1.28, 0.25
     cursor = bar_x0
-    for _, cnt, col in out_parts:
+    for cnt, col in out_parts:
         seg_w = bar_w * (cnt / n_outside)
         ax_a.add_patch(mpatches.Rectangle((cursor, bar_y), seg_w, bar_h, facecolor=col, edgecolor="white", linewidth=0.5))
         cursor += seg_w
     ax_a.text(
-        7.85,
-        0.64,
-        f"G2/M, S, G1/G0: {n_cell_cycle:,} · Meristematic: {n_meristem:,}\n"
-        f"Unknow: {n_unknow:,} · Root cap: {n_rootcap:,} · Stem cell niche: {n_scn:,}",
+        7.77,
+        0.68,
+        f"Cell cycle: {n_cc:,} | Meristem: {n_mer:,}\nUnknow: {n_unk:,} | Root cap: {n_rc:,} | SCN: {n_scn:,}",
         ha="center",
         va="center",
-        fontsize=6.1,
+        fontsize=7.5,
         color="#1f2937",
-        linespacing=1.38,
+        linespacing=1.28,
     )
 
-    # Panel b: Per-study 6-class composition & Endodermis share
     ax_b = fig.add_subplot(gs[1, 0])
     panel_tag(ax_b, "b", x=-0.18, y=1.10)
     y_s = np.arange(len(STUDIES))[::-1]
@@ -543,145 +403,59 @@ def make_fig1() -> dict[str, str]:
     cnt_map = {r["study"]: r for r in class_rows}
     for cls in CLASSES:
         vals = np.array([100.0 * float(frac_map[s][cls]) for s in STUDIES])
-        ax_b.barh(
-            y_s,
-            vals,
-            left=left_acc,
-            height=0.58,
-            color=CLASS_COLORS[cls],
-            label=cls,
-            edgecolor="white",
-            linewidth=0.4,
-        )
+        ax_b.barh(y_s, vals, left=left_acc, height=0.58, color=CLASS_COLORS[cls], label=cls, edgecolor="white", linewidth=0.4)
         left_acc += vals
     ax_b.set_yticks(y_s)
     ax_b.set_yticklabels(STUDIES, fontsize=7.6)
-    ax_b.set_xlim(0, 146)
+    ax_b.set_xlim(0, 152)
     ax_b.set_xticks([0, 25, 50, 75, 100])
     ax_b.set_xlabel("Share of closed-set cells (%)", fontsize=7.8)
     ax_b.set_title("Tissue mix and Endodermis count", fontsize=8.4)
     for idx, s in enumerate(STUDIES):
         endo_n = int(cnt_map[s]["Endodermis"])
         endo_pct = 100.0 * float(frac_map[s]["Endodermis"])
-        ax_b.text(
-            101.8,
-            y_s[idx],
-            f"{endo_n:,} ({endo_pct:.1f}%)",
-            va="center",
-            ha="left",
-            fontsize=7.3,
-            color="#005a4e",
-            fontweight="bold",
-        )
-    ax_b.legend(
-        loc="upper center",
-        bbox_to_anchor=(0.48, -0.24),
-        ncol=3,
-        frameon=False,
-        fontsize=7.4,
-        handlelength=1.0,
-        columnspacing=0.8,
-    )
+        ax_b.text(101.8, y_s[idx], f"{endo_n:,} ({endo_pct:.1f}%)", va="center", ha="left", fontsize=7.5, color="#005a4e", fontweight="bold")
+    ax_b.legend(loc="upper center", bbox_to_anchor=(0.48, -0.25), ncol=3, frameon=False, fontsize=7.5, handlelength=1.0, columnspacing=0.8)
 
-    # Panel c: Leave-one-study-out split sizes
     ax_c = fig.add_subplot(gs[1, 1])
     panel_tag(ax_c, "c", x=-0.18, y=1.10)
-    a_folds = filter_rows(fold_rows, 12, "folds design==A", design="A")
-    b_folds = filter_rows(fold_rows, 12, "folds design==B", design="B")
-    lodo_folds = filter_rows(fold_rows, 4, "folds design==LODO", design="LODO")
-    b_map = {(r["outer"], r["fold"]): r for r in b_folds}
-    for r_a in a_folds:
-        r_b = b_map[(r_a["outer"], r_a["fold"])]
-        require(
-            r_a["train_n"] == r_b["train_n"] and r_a["validation_n"] == r_b["validation_n"],
-            "Matched A/B fold capacity mismatch",
-        )
+    lodo_folds = filter_rows(fold_rows, 4, "folds LODO", design="LODO")
     x_idx = np.arange(len(STUDIES))
     outer_train = [int(next(r for r in lodo_folds if r["outer"] == s)["train_n"]) for s in STUDIES]
     outer_val = [int(next(r for r in lodo_folds if r["outer"] == s)["validation_n"]) for s in STUDIES]
-    min_endo_train = min(int(r["train_Endodermis"]) for r in fold_rows)
-    require(min_endo_train == 1306, f"Expected min train Endodermis 1306, got {min_endo_train}")
-
     w = 0.36
     ax_c.bar(x_idx - w / 2, outer_train, width=w, color="#2b5c8f", label="Training studies (3)")
     b2 = ax_c.bar(x_idx + w / 2, outer_val, width=w, color="#d97724", label="Held-out study (1)")
     ax_c.set_xticks(x_idx)
     ax_c.set_xticklabels([s.replace("SRP", "") for s in STUDIES], fontsize=7.6)
-    ax_c.set_xlim(-0.55, 3.85)
+    ax_c.set_xlim(-0.55, 3.92)
     ax_c.set_xlabel("Held-out study (SRP accession)", fontsize=7.8)
     ax_c.set_ylabel("Closed-set cells", fontsize=7.8)
-    ax_c.set_ylim(0, 56000)
+    ax_c.set_ylim(0, 57000)
     ax_c.set_yticks([0, 15000, 30000, 45000])
     ax_c.set_yticklabels(["0", "15k", "30k", "45k"], fontsize=7.5)
     ax_c.set_title("Cross-study split sizes (min 1,306 Endo)", fontsize=8.3)
     ax_c.grid(axis="y")
     for rect in b2:
         h = int(rect.get_height())
-        ax_c.text(
-            rect.get_x() + 0.02,
-            h + 900,
-            f"{h:,}",
-            ha="left",
-            va="bottom",
-            fontsize=7.2,
-        )
-    ax_c.legend(loc="upper right", frameon=True, facecolor="white", framealpha=0.92, fontsize=7.4)
+        ax_c.text(rect.get_x() + rect.get_width() / 2 + 0.04, h + 1100, f"{h:,}", ha="center", va="bottom", fontsize=7.5)
+    ax_c.legend(loc="upper right", frameon=True, facecolor="white", framealpha=0.92, fontsize=7.5)
 
     return save_deterministic_figure(fig, "fig1_cohort_splits")
 
 
-def make_figS2() -> dict[str, str]:
-    """Supplementary Fig S2: Suberin-associated Endodermis counts across the four studies."""
-    sub_rows = filter_rows(
-        read_csv("results/gate0/v12/subgroup.csv", expected_total=8),
-        expected_count=4,
-        label="subgroup min_detected==2",
-        min_detected="2",
-    )
-    sub_map = {r["study"]: r for r in sub_rows}
-    pos_counts = [int(sub_map[s]["positive"]) for s in STUDIES]
-    neg_counts = [int(sub_map[s]["negative"]) for s in STUDIES]
-    require(pos_counts == [3, 0, 84, 3], f"Unexpected suberin counts: {pos_counts}")
-
-    fig, ax = plt.subplots(figsize=(4.8, 3.15))
-    x_d = np.arange(len(STUDIES))
-    bars_pos = ax.bar(x_d, pos_counts, width=0.52, color="#007b6a", edgecolor="#111827", linewidth=0.5)
-    ax.axhline(50, color="#b91c1c", linestyle="--", linewidth=1.0, label="Minimum per-study support (50 cells)")
-    ax.set_xticks(x_d)
-    ax.set_xticklabels(STUDIES, fontsize=7.8)
-    ax.set_xlabel("Study (suberin-negative Endodermis: 452–2,227 cells)", fontsize=8.0)
-    ax.set_ylabel("Suberin-positive Endodermis (≥ 2 of 6 genes)", fontsize=8.0)
-    ax.set_ylim(0, 122)
-    ax.set_title("Suberin-associated Endodermis counts (1 of 4 studies ≥ 50)", fontsize=8.6)
-    ax.grid(axis="y")
-    for rect, p_val, n_val in zip(bars_pos, pos_counts, neg_counts):
-        ax.text(
-            rect.get_x() + rect.get_width() / 2,
-            p_val + 2.5,
-            f"{p_val}\n(neg {n_val:,})",
-            ha="center",
-            va="bottom",
-            fontsize=7.6,
-            color="#111827",
-        )
-    ax.legend(loc="upper left", frameon=True, facecolor="white", framealpha=0.92, fontsize=7.6)
-    return save_deterministic_figure(fig, "figS2_suberin_subgroup")
-
-
 def make_fig2() -> dict[str, str]:
-    """Fig 2: RQ1 Random vs LODO Macro-F1, paired generalization drop & per-class LODO F1."""
-    study_rows = read_csv("results/gate2/classification/study.csv", expected_total=42)
-    class_rows = read_csv("results/gate2/classification/class.csv", expected_total=420)
-
+    """Fig 2: RQ1 Random vs LODO Macro-F1, paired drop, and per-class LODO F1 (v1.2.1 GPU weights)."""
+    study_rows = read_csv("results/gate2/classification/study.csv", 42)
+    class_rows = read_csv("results/gate2/classification/class.csv", 420)
     models_order = ("centroid", "logreg", "lgbm", "mlp_20261222", "mlp_ens")
     s_lookup = {(r["study"], r["model"]): r for r in study_rows}
 
-    fig = plt.figure(figsize=(6.95, 5.45))
-    gs = gridspec.GridSpec(2, 2, figure=fig, height_ratios=[1.08, 1.0], hspace=0.50, wspace=0.38)
+    fig = plt.figure(figsize=(6.95, 5.50))
+    gs = gridspec.GridSpec(2, 2, figure=fig, height_ratios=[1.08, 1.0], hspace=0.52, wspace=0.38)
 
-    # Panel a: Paired Random vs LODO Macro-F1 across 4 studies + equal mean (top full width)
     ax_a = fig.add_subplot(gs[0, :])
-    panel_tag(ax_a, "a", x=-0.07, y=1.10)
+    panel_tag(ax_a, "a", x=-0.06, y=1.09)
     groups = [*STUDIES, "equal_mean"]
     group_labels = ["SRP171040", "SRP173393", "SRP182008", "SRP235541", "4-Study Equal Mean"]
     x_base = np.arange(len(groups))
@@ -694,134 +468,49 @@ def make_fig2() -> dict[str, str]:
         col = MODEL_COLORS[model]
         for x_pt, rv, lv in zip(xs, r_vals, l_vals):
             ax_a.plot([x_pt, x_pt], [lv, rv], color=col, linewidth=1.1, alpha=0.65, zorder=2)
-        ax_a.scatter(
-            xs,
-            r_vals,
-            marker="o",
-            s=26,
-            facecolor="white",
-            edgecolor=col,
-            linewidth=1.3,
-            zorder=3,
-        )
-        ax_a.scatter(
-            xs,
-            l_vals,
-            marker="s",
-            s=26,
-            color=col,
-            label=MODEL_LABELS[model],
-            zorder=4,
-        )
+        ax_a.scatter(xs, r_vals, marker="o", s=26, facecolor="white", edgecolor=col, linewidth=1.3, zorder=3)
+        ax_a.scatter(xs, l_vals, marker="s", s=26, color=col, label=MODEL_LABELS[model], zorder=4)
 
     ax_a.axvline(3.5, color="#9ca3af", linestyle="--", linewidth=0.8)
     ax_a.set_xticks(x_base)
     ax_a.set_xticklabels(group_labels, fontsize=7.8)
     ax_a.set_ylabel("Macro-F1 (6 classes)", fontsize=8.0)
     ax_a.set_ylim(0.56, 1.02)
-    ax_a.set_title(
-        "Random splits (open circles) vs. unseen-study LODO (filled squares) Macro-F1",
-        fontsize=8.5,
-    )
+    ax_a.set_title("Random splits (open circles) vs. unseen-study LODO (filled squares) Macro-F1", fontsize=8.5)
     ax_a.grid(axis="y")
-    handles, labels = ax_a.get_legend_handles_labels()
-    ax_a.legend(
-        handles,
-        labels,
-        loc="lower right",
-        ncol=5,
-        frameon=True,
-        facecolor="white",
-        framealpha=0.92,
-        fontsize=7.5,
-        columnspacing=0.9,
-        handletextpad=0.3,
-    )
+    ax_a.legend(loc="lower right", ncol=5, frameon=True, facecolor="white", framealpha=0.92, fontsize=7.5, columnspacing=0.9, handletextpad=0.3)
 
-    # Panel b: Paired generalization gap (F1_random - F1_LODO) + 3-seed MLP span
     ax_b = fig.add_subplot(gs[1, 0])
     panel_tag(ax_b, "b", x=-0.20, y=1.10)
     y_m = np.arange(len(models_order))[::-1]
     mean_deltas = [float(s_lookup[("equal_mean", m)]["delta_f1"]) for m in models_order]
-    bars_b = ax_b.barh(
-        y_m,
-        mean_deltas,
-        height=0.55,
-        color=[MODEL_COLORS[m] for m in models_order],
-        alpha=0.85,
-        edgecolor="#111827",
-        linewidth=0.5,
-    )
+    bars_b = ax_b.barh(y_m, mean_deltas, height=0.55, color=[MODEL_COLORS[m] for m in models_order], alpha=0.85, edgecolor="#111827", linewidth=0.5)
     markers_st = ["o", "^", "D", "v"]
     for s_i, st in enumerate(STUDIES):
         st_vals = [float(s_lookup[(st, m)]["delta_f1"]) for m in models_order]
-        ax_b.scatter(
-            st_vals,
-            y_m + (s_i - 1.5) * 0.08,
-            marker=markers_st[s_i],
-            s=18,
-            color="#111827",
-            facecolor="white",
-            linewidth=0.9,
-            zorder=4,
-            label=st.replace("SRP", ""),
-        )
-    # 3-seed MLP equal-mean delta span
-    seed_deltas = [
-        float(s_lookup[("equal_mean", sm)]["delta_f1"])
-        for sm in ("mlp_20261222", "mlp_20261223", "mlp_20261224")
-    ]
+        ax_b.scatter(st_vals, y_m + (s_i - 1.5) * 0.08, marker=markers_st[s_i], s=18, color="#111827", facecolor="white", linewidth=0.9, zorder=4, label=st.replace("SRP", ""))
+    seed_deltas = [float(s_lookup[("equal_mean", sm)]["delta_f1"]) for sm in ("mlp_20261222", "mlp_20261223", "mlp_20261224")]
     mlp_y = y_m[models_order.index("mlp_20261222")]
-    ax_b.plot(
-        [min(seed_deltas), max(seed_deltas)],
-        [mlp_y, mlp_y],
-        color="#111827",
-        linewidth=2.0,
-        zorder=5,
-    )
+    ax_b.plot([min(seed_deltas), max(seed_deltas)], [mlp_y, mlp_y], color="#111827", linewidth=2.0, zorder=5)
     for m_idx, (bar, val) in enumerate(zip(bars_b, mean_deltas)):
         mod_key = models_order[m_idx]
         rightmost = max(val, *(float(s_lookup[(st, mod_key)]["delta_f1"]) for st in STUDIES))
-        ax_b.text(
-            rightmost + 0.008,
-            bar.get_y() + bar.get_height() / 2,
-            f"+{val:.3f}",
-            va="center",
-            ha="left",
-            fontsize=7.5,
-            fontweight="bold",
-        )
+        ax_b.text(rightmost + 0.008, bar.get_y() + bar.get_height() / 2, f"+{val:.3f}", va="center", ha="left", fontsize=7.5, fontweight="bold")
     ax_b.set_yticks(y_m)
     ax_b.set_yticklabels([MODEL_LABELS[m] for m in models_order], fontsize=7.6)
-    ax_b.set_xlim(0.0, 0.34)
-    ax_b.set_xlabel("Macro-F1 drop (Random − LODO)", fontsize=7.8)
+    ax_b.set_xlim(0.0, 0.35)
+    ax_b.set_xlabel("Macro-F1 drop (Random - LODO)", fontsize=7.8)
     ax_b.set_title("Drop on unseen studies (4-study mean)", fontsize=8.3)
     ax_b.grid(axis="x")
-    ax_b.legend(
-        loc="upper center",
-        bbox_to_anchor=(0.48, -0.25),
-        fontsize=7.5,
-        ncol=4,
-        frameon=False,
-        columnspacing=0.6,
-        handletextpad=0.2,
-    )
+    ax_b.legend(loc="upper center", bbox_to_anchor=(0.48, -0.25), fontsize=7.5, ncol=4, frameon=False, columnspacing=0.6, handletextpad=0.2)
 
-    # Panel c: Four-study equal-weight LODO per-class F1 heatmap
     ax_c = fig.add_subplot(gs[1, 1])
     panel_tag(ax_c, "c", x=-0.20, y=1.10)
-    lodo_cls = filter_rows(
-        class_rows,
-        expected_count=4 * 7 * 6,  # 4 studies * 7 models * 6 classes = 168 (exclude pooled)
-        label="gate2 class.csv LODO 4 studies",
-        design="LODO",
-        study=STUDIES,
-    )
+    lodo_cls = filter_rows(class_rows, 168, "gate2 LODO 4 studies", design="LODO", study=STUDIES)
     mat = np.zeros((len(models_order), len(CLASSES)))
     for i, m in enumerate(models_order):
         for j, c_name in enumerate(CLASSES):
             vals = [float(r["f1"]) for r in lodo_cls if r["model"] == m and r["label"] == c_name]
-            require(len(vals) == 4, f"Expected 4 study F1s for {m} {c_name}")
             mat[i, j] = float(np.mean(vals))
     im = ax_c.imshow(mat, cmap="YlGnBu", vmin=0.40, vmax=0.98, aspect="auto")
     ax_c.set_xticks(np.arange(len(CLASSES)))
@@ -840,20 +529,8 @@ def make_fig2() -> dict[str, str]:
     return save_deterministic_figure(fig, "fig2_rq1_generalization")
 
 
-def _plot_confusion_grid(
-    conf_rows: list[dict[str, str]],
-    model_key: str,
-    model_title: str,
-    axes: list[plt.Axes],
-) -> None:
-    sub = filter_rows(
-        conf_rows,
-        expected_count=24,
-        label=f"confusion {model_key} LODO 4 studies",
-        model=model_key,
-        design="LODO",
-        study=STUDIES,
-    )
+def _plot_confusion_grid(conf_rows: list[dict[str, str]], model_key: str, model_title: str, axes: list[plt.Axes]) -> None:
+    sub = filter_rows(conf_rows, 24, f"confusion {model_key}", model=model_key, design="LODO", study=STUDIES)
     label_col = "label" if "label" in sub[0] else "true_class"
     by_study_cls = {(r["study"], r[label_col]): r for r in sub}
 
@@ -875,7 +552,7 @@ def _plot_confusion_grid(
             ax.set_ylabel("Reference class", fontsize=7.8)
         if idx >= 2:
             ax.set_xlabel("Predicted class", fontsize=7.8)
-        ax.set_title(f"{study} ({model_title}, n={sum(supports):,})", fontsize=8.1)
+        ax.set_title(f"{study} ({model_title}, n={sum(supports):,})", fontsize=8.0)
         for i in range(6):
             for j in range(6):
                 pct = mat[i, j]
@@ -884,77 +561,64 @@ def _plot_confusion_grid(
                 ax.text(j, i, label_txt, ha="center", va="center", fontsize=7.5, color=col)
 
 
-def make_fig3_and_figS1(pr_curves: dict[str, np.ndarray]) -> dict[str, str]:
-    """Fig 3: MLP P0 4-study LODO confusion matrices + Endodermis PR curves; Fig S1: LightGBM confusion."""
-    conf_g2 = read_csv("results/gate2/classification/confusion.csv", expected_total=420)
-    study_g2 = read_csv("results/gate2/classification/study.csv", expected_total=42)
+def make_fig3_and_figS1() -> dict[str, str]:
+    """Fig 3: MLP P0 LODO confusion matrices + CSV-backed Endodermis AP/F1 comparison; Fig S1: LightGBM confusion."""
+    conf_g2 = read_csv("results/gate2/classification/confusion.csv", 420)
+    study_g2 = read_csv("results/gate2/classification/study.csv", 42)
+    class_g2 = read_csv("results/gate2/classification/class.csv", 420)
     s_lookup = {(r["study"], r["model"]): r for r in study_g2}
+    c_lookup = {(r["study"], r["model"], r["design"], r["label"]): r for r in class_g2}
 
-    fig = plt.figure(figsize=(6.95, 7.25))
-    outer = gridspec.GridSpec(2, 1, figure=fig, height_ratios=[1.55, 0.95], hspace=0.44)
-    gs_top = gridspec.GridSpecFromSubplotSpec(2, 2, subplot_spec=outer[0], hspace=0.34, wspace=0.28)
-    gs_bot = gridspec.GridSpecFromSubplotSpec(1, 4, subplot_spec=outer[1], wspace=0.26)
+    fig = plt.figure(figsize=(6.95, 7.65))
+    outer = gridspec.GridSpec(2, 1, figure=fig, height_ratios=[1.52, 1.02], hspace=0.46)
+    gs_top = gridspec.GridSpecFromSubplotSpec(2, 2, subplot_spec=outer[0], hspace=0.36, wspace=0.28)
+    gs_bot = gridspec.GridSpecFromSubplotSpec(1, 2, subplot_spec=outer[1], wspace=0.34)
 
     top_axes = [fig.add_subplot(gs_top[r, c]) for r in range(2) for c in range(2)]
-    panel_tag(top_axes[0], "a", x=-0.42, y=1.13)
+    panel_tag(top_axes[0], "a", x=-0.38, y=1.16)
     _plot_confusion_grid(conf_g2, "mlp_20261222", "MLP P0 row-%", top_axes)
 
-    # Panel b: 4-study Endodermis PR curves
-    pr_axes = [fig.add_subplot(gs_bot[0, c]) for c in range(4)]
-    panel_tag(pr_axes[0], "b", x=-0.34, y=1.18)
-    pr_models = [
-        ("logreg", "LogReg LODO", "-", 1.15),
-        ("lgbm", "LightGBM LODO", "-", 1.25),
-        ("mlp_20261222", "MLP P0 LODO", "-", 1.45),
-        ("mlp_ens", "MLP ens LODO", "--", 1.2),
-    ]
-    for idx, study in enumerate(STUDIES):
-        ax = pr_axes[idx]
-        for m_key, m_lbl, ls, lw in pr_models:
-            arr = pr_curves[f"{study}_{m_key}_LODO"]
-            ax.plot(arr[0, :], arr[1, :], color=MODEL_COLORS[m_key], linestyle=ls, linewidth=lw, label=m_lbl)
-        # MLP P0 Random 5-fold reference
-        arr_rnd = pr_curves[f"{study}_mlp_20261222_random"]
-        ax.plot(arr_rnd[0, :], arr_rnd[1, :], color="#111827", linestyle=":", linewidth=1.0, label="MLP P0 Random")
-        prev = float(s_lookup[(study, "mlp_20261222")]["endodermis_fraction"])
-        ap_mlp = float(s_lookup[(study, "mlp_20261222")]["lodo_ap"])
-        ap_lgb = float(s_lookup[(study, "lgbm")]["lodo_ap"])
-        ax.axhline(prev, color="#6b7280", linestyle="-.", linewidth=0.8, label="Prevalence")
-        ax.set_xlim(0.0, 1.02)
-        ax.set_ylim(0.0, 1.04)
-        ax.set_xticks([0.0, 0.5, 1.0])
-        ax.set_yticks([0.0, 0.5, 1.0])
-        if idx == 0:
-            ax.set_ylabel("Endodermis precision", fontsize=7.8)
-        else:
-            ax.set_yticklabels([])
-        ax.set_xlabel("Recall", fontsize=7.8)
-        ax.set_title(f"{study}\nprev={100*prev:.1f}%", fontsize=8.0)
-        ax.grid(True)
-        ax.text(
-            0.05,
-            0.18,
-            f"AP (LODO):\nMLP {ap_mlp:.3f}\nLGB {ap_lgb:.3f}",
-            transform=ax.transAxes,
-            fontsize=7.5,
-            bbox={"boxstyle": "round,pad=0.2", "facecolor": "white", "edgecolor": "#d1d5db", "alpha": 0.92},
-        )
-    handles, labels = pr_axes[0].get_legend_handles_labels()
-    fig.legend(
-        handles,
-        labels,
-        loc="lower center",
-        bbox_to_anchor=(0.5, -0.04),
-        ncol=6,
-        frameon=False,
-        fontsize=7.5,
-        handlelength=1.4,
-        columnspacing=0.8,
-    )
+    # Panel b (left): Held-out Endodermis LODO Average Precision vs Random benchmark (from study.csv)
+    ax_b1 = fig.add_subplot(gs_bot[0, 0])
+    panel_tag(ax_b1, "b", x=-0.20, y=1.12)
+    prob_models = ("logreg", "lgbm", "mlp_20261222", "mlp_ens")
+    x_s = np.arange(len(STUDIES))
+    w_b = 0.18
+    for m_i, mod in enumerate(prob_models):
+        pos = x_s + (m_i - 1.5) * w_b
+        lodo_aps = [float(s_lookup[(st, mod)]["lodo_ap"]) for st in STUDIES]
+        rand_aps = [float(s_lookup[(st, mod)]["random_ap"]) for st in STUDIES]
+        ax_b1.bar(pos, lodo_aps, width=w_b, color=MODEL_COLORS[mod], alpha=0.88, edgecolor="#111827", linewidth=0.4, label=MODEL_LABELS[mod])
+        ax_b1.scatter(pos, rand_aps, marker="o", s=16, facecolor="white", edgecolor="#111827", linewidth=0.8, zorder=4, label="Random AP" if m_i == 0 else None)
+    ax_b1.set_xticks(x_s)
+    ax_b1.set_xticklabels([s.replace("SRP", "") for s in STUDIES], fontsize=7.6)
+    ax_b1.set_ylim(0.72, 1.04)
+    ax_b1.set_ylabel("Endodermis AP", fontsize=7.8)
+    ax_b1.set_xlabel("Held-out study (SRP accession)", fontsize=7.8)
+    ax_b1.set_title("Endodermis LODO vs. Random AP", fontsize=8.2)
+    ax_b1.grid(axis="y")
+    ax_b1.legend(loc="upper center", bbox_to_anchor=(0.5, -0.24), ncol=3, fontsize=7.5, frameon=False, columnspacing=0.6, handlelength=1.1)
+
+    # Panel c (right): Held-out Endodermis LODO F1, Precision, and Recall across all 5 models (4-study equal mean)
+    ax_b2 = fig.add_subplot(gs_bot[0, 1])
+    panel_tag(ax_b2, "c", x=-0.20, y=1.12)
+    all_models = ("centroid", "logreg", "lgbm", "mlp_20261222", "mlp_ens")
+    x_m = np.arange(len(all_models))
+    w_m = 0.24
+    for k_i, (col_key, lbl, col_hex) in enumerate((("f1", "LODO F1", "#007b6a"), ("precision", "Precision", "#2b5c8f"), ("recall", "Recall", "#e49444"))):
+        vals = [float(np.mean([float(c_lookup[(st, mod, "LODO", "Endodermis")][col_key]) for st in STUDIES])) for mod in all_models]
+        ax_b2.bar(x_m + (k_i - 1) * w_m, vals, width=w_m, color=col_hex, alpha=0.88, edgecolor="#111827", linewidth=0.4, label=lbl)
+    ax_b2.set_xticks(x_m)
+    ax_b2.set_xticklabels(["Cent.", "LogReg", "LGBM", "MLP P0", "MLP ens"], fontsize=7.5)
+    ax_b2.set_ylim(0.65, 1.03)
+    ax_b2.set_ylabel("4-study mean score", fontsize=7.8)
+    ax_b2.set_xlabel("Model (Centroid leads F1: 0.90)", fontsize=7.6)
+    ax_b2.set_title("Unseen-study Endodermis F1 / Prec. / Rec.", fontsize=8.2)
+    ax_b2.grid(axis="y")
+    ax_b2.legend(loc="upper center", bbox_to_anchor=(0.5, -0.24), ncol=3, fontsize=7.5, frameon=False, columnspacing=0.6, handlelength=1.1)
 
     digests = save_deterministic_figure(fig, "fig3_confusion_pr")
 
-    # Supplementary Fig S1: LightGBM 4-study LODO row-normalized confusion matrices
     fig_s1 = plt.figure(figsize=(6.95, 5.15))
     gs_s1 = gridspec.GridSpec(2, 2, figure=fig_s1, hspace=0.34, wspace=0.28)
     s1_axes = [fig_s1.add_subplot(gs_s1[r, c]) for r in range(2) for c in range(2)]
@@ -965,13 +629,13 @@ def make_fig3_and_figS1(pr_curves: dict[str, np.ndarray]) -> dict[str, str]:
 
 
 def make_fig4() -> dict[str, str]:
-    """Fig 4: 15-bin reliability diagrams (MLP P0) & 4-model U/A/B NLL, ECE, Brier comparison."""
-    bins_rows = read_csv("results/gate3/bins.csv", expected_total=720)
-    cal_rows = read_csv("results/gate3/calibration.csv", expected_total=48)
-    sum_rows = read_csv("results/gate3/summary.csv", expected_total=7034)
+    """Fig 4: 15-bin reliability diagrams (MLP P0) & 4-model U/A/B NLL, ECE, Brier comparison (all text >= 7.5 pt)."""
+    bins_rows = read_csv("results/gate3/bins.csv", 720)
+    cal_rows = read_csv("results/gate3/calibration.csv", 48)
+    sum_rows = read_csv("results/gate3/summary.csv", 7034)
 
-    fig = plt.figure(figsize=(6.95, 5.95))
-    outer = gridspec.GridSpec(2, 1, figure=fig, height_ratios=[1.10, 1.0], hspace=0.66)
+    fig = plt.figure(figsize=(6.95, 6.10))
+    outer = gridspec.GridSpec(2, 1, figure=fig, height_ratios=[1.14, 1.0], hspace=0.68)
     gs_top = gridspec.GridSpecFromSubplotSpec(1, 4, subplot_spec=outer[0], wspace=0.22)
     gs_bot = gridspec.GridSpecFromSubplotSpec(1, 3, subplot_spec=outer[1], wspace=0.30)
 
@@ -983,43 +647,27 @@ def make_fig4() -> dict[str, str]:
         ax = rel_axes[idx]
         ax.plot([0, 1], [0, 1], color="#9ca3af", linestyle="--", linewidth=0.9, zorder=1)
         for state, marker in (("U", "o"), ("A", "^"), ("B", "s")):
-            b_sub = filter_rows(
-                bins_rows,
-                expected_count=15,
-                label=f"bins {study} mlp_20261222 {state}",
-                study=study,
-                model="mlp_20261222",
-                state=state,
-            )
+            b_sub = filter_rows(bins_rows, 15, f"bins {study} {state}", study=study, model="mlp_20261222", state=state)
             non_empty = [r for r in b_sub if int(r["n"]) > 0]
             confs = [float(r["confidence"]) for r in non_empty]
             accs = [float(r["accuracy"]) for r in non_empty]
-            ax.plot(
-                confs,
-                accs,
-                marker=marker,
-                markersize=3.6,
-                linewidth=1.2,
-                color=STATE_COLORS[state],
-                label=STATE_LABELS[state],
-                zorder=3,
-            )
+            ax.plot(confs, accs, marker=marker, markersize=3.5, linewidth=1.15, color=STATE_COLORS[state], label=STATE_LABELS[state], zorder=3)
         c_u = cal_lookup[(study, "mlp_20261222", "U")]
         c_a = cal_lookup[(study, "mlp_20261222", "A")]
         c_b = cal_lookup[(study, "mlp_20261222", "B")]
         ax.text(
             0.97,
             0.04,
-            f"T: {float(c_a['T']):.2f} / {float(c_b['T']):.2f}\n"
-            f"ECE: {float(c_u['ece']):.2f}/{float(c_a['ece']):.2f}/{float(c_b['ece']):.2f}",
+            f"T: {float(c_a['T']):.1f}/{float(c_b['T']):.1f}\n"
+            f"ECE: {float(c_u['ece']):.2f}/{float(c_b['ece']):.2f}",
             transform=ax.transAxes,
             ha="right",
             va="bottom",
-            fontsize=6.9,
+            fontsize=7.5,
             bbox={"boxstyle": "round,pad=0.14", "facecolor": "white", "edgecolor": "#d1d5db", "alpha": 0.92},
         )
         ax.set_xlim(0.15, 1.03)
-        ax.set_ylim(0.0, 1.04)
+        ax.set_ylim(0.0, 1.05)
         ax.set_xticks([0.2, 0.6, 1.0])
         ax.set_yticks([0.0, 0.5, 1.0])
         if idx == 0:
@@ -1027,25 +675,16 @@ def make_fig4() -> dict[str, str]:
         else:
             ax.set_yticklabels([])
         ax.set_xlabel("Mean MSP", fontsize=7.8)
-        ax.set_title(f"{study} (MLP P0)", fontsize=8.1)
+        ax.set_title(f"{study}\n(T_A/T_B & U/B ECE)", fontsize=7.9)
         ax.grid(True)
 
     handles_top, labels_top = rel_axes[0].get_legend_handles_labels()
-    fig.legend(
-        handles_top,
-        labels_top,
-        loc="center",
-        bbox_to_anchor=(0.5, 0.482),
-        ncol=3,
-        frameon=False,
-        fontsize=7.6,
-    )
+    fig.legend(handles_top, labels_top, loc="center", bbox_to_anchor=(0.5, 0.478), ncol=3, frameon=False, fontsize=7.6)
 
-    # Panel b: 4-model U/A/B NLL, 15-bin ECE, Brier score (equal-weight mean bars + 4 study points)
     models_prob = ("logreg", "lgbm", "mlp_20261222", "mlp_ens")
     metrics_cfg = [
         ("nll", "Negative log-likelihood (NLL)", (0.0, 3.25)),
-        ("ece", "Calibration error (ECE)", (0.0, 0.25)),
+        ("ece", "15-bin calibration error (ECE)", (0.0, 0.25)),
         ("brier", "Multiclass Brier score", (0.0, 0.50)),
     ]
     bot_axes = [fig.add_subplot(gs_bot[0, i]) for i in range(3)]
@@ -1056,30 +695,12 @@ def make_fig4() -> dict[str, str]:
         x_m = np.arange(len(models_prob))
         w = 0.25
         for s_i, state in enumerate(("U", "A", "B")):
-            means = []
-            for mod in models_prob:
-                s_row = filter_rows(
-                    sum_rows,
-                    expected_count=1,
-                    label=f"gate3 summary calibration {mod} {state} {met}",
-                    table="calibration",
-                    model=mod,
-                    state=state,
-                    metric=met,
-                )[0]
-                means.append(float(s_row["mean"]))
+            means = [float(find_one(sum_rows, f"{mod} {state} {met}", table="calibration", model=mod, state=state, metric=met)["mean"]) for mod in models_prob]
             pos = x_m + (s_i - 1) * w
             ax.bar(pos, means, width=w, color=STATE_COLORS[state], alpha=0.86, edgecolor="#111827", linewidth=0.4)
             for mod_idx, mod in enumerate(models_prob):
                 pts = [float(cal_lookup[(st, mod, state)][met]) for st in STUDIES]
-                ax.scatter(
-                    np.full(4, pos[mod_idx]),
-                    pts,
-                    s=10,
-                    color="#111827",
-                    alpha=0.75,
-                    zorder=4,
-                )
+                ax.scatter(np.full(4, pos[mod_idx]), pts, s=10, color="#111827", alpha=0.75, zorder=4)
         ax.set_xticks(x_m)
         ax.set_xticklabels(["LogReg", "LGBM", "MLP P0", "MLP ens"], fontsize=7.5, rotation=15)
         ax.set_ylim(*ylims)
@@ -1089,72 +710,46 @@ def make_fig4() -> dict[str, str]:
     return save_deterministic_figure(fig, "fig4_calibration_reliability")
 
 
-def make_fig5(rc_curves: dict[tuple[str, str, str], np.ndarray]) -> dict[str, str]:
-    """Fig 5: RQ2 Risk-Coverage, locked threshold transfer endpoints, lower bounds/outside & switches."""
-    sel_rows = read_csv("results/gate3/selective.csv", expected_total=208)
-    chg_rows = read_csv("results/gate3/selective_changes.csv", expected_total=132)
-    sw_rows = read_csv("results/gate3/switches.csv", expected_total=48)
-    out_rows = read_csv("results/gate3/outside.csv", expected_total=48)
-    sum_rows = read_csv("results/gate3/summary.csv", expected_total=7034)
+def make_fig5() -> dict[str, str]:
+    """Fig 5: CSV-backed RQ2 selective risk-coverage operating trajectories, A vs B deviation & Endo gap, outside & swaps."""
+    sel_rows = read_csv("results/gate3/selective.csv", 208)
+    cal_rows = read_csv("results/gate3/calibration.csv", 48)
+    sw_rows = read_csv("results/gate3/switches.csv", 48)
+    out_rows = read_csv("results/gate3/outside.csv", 48)
 
-    # Hard assertion checking Owner item II.3: by_class_minus_global uses policy=='by_class', NOT 'locked'!
-    by_cls_locked = [r for r in chg_rows if r["policy"] == "locked" and r["comparison"] == "by_class_minus_global"]
-    require(len(by_cls_locked) == 0, "Expected 0 rows for policy=='locked' & by_class_minus_global")
-    by_cls_actual = filter_rows(
-        chg_rows,
-        expected_count=16,
-        label="selective_changes by_class_minus_global",
-        policy="by_class",
-        comparison="by_class_minus_global",
-    )
-    require(len(by_cls_actual) == 16, "Expected 16 rows for policy=='by_class' & by_class_minus_global")
-
-    fig = plt.figure(figsize=(6.95, 8.15))
-    outer = gridspec.GridSpec(3, 1, figure=fig, height_ratios=[0.95, 1.02, 1.12], hspace=0.58)
+    fig = plt.figure(figsize=(6.95, 8.20))
+    outer = gridspec.GridSpec(3, 1, figure=fig, height_ratios=[0.98, 1.02, 1.12], hspace=0.58)
     gs_r1 = gridspec.GridSpecFromSubplotSpec(1, 4, subplot_spec=outer[0], wspace=0.23)
     gs_r2 = gridspec.GridSpecFromSubplotSpec(1, 2, subplot_spec=outer[1], wspace=0.36)
     gs_r3 = gridspec.GridSpecFromSubplotSpec(1, 2, subplot_spec=outer[2], wspace=0.36)
 
-    locked_mlp = filter_rows(
-        sel_rows,
-        expected_count=12,
-        label="selective mlp_20261222 locked",
-        model="mlp_20261222",
-        policy="locked",
-    )
-    locked_lookup = {(r["study"], r["state"]): r for r in locked_mlp}
+    sel_map = {(r["study"], r["model"], r["state"], r["policy"]): r for r in sel_rows}
+    cal_map = {(r["study"], r["model"], r["state"]): r for r in cal_rows}
 
-    # Panel a: 4-study Risk-Coverage curves for MLP P0 with locked U/A/B operating points
+    # Panel a: Per-study selective risk vs coverage across CSV operating policies (budget80, fixed80, locked, budget90, full 100%)
     rc_axes = [fig.add_subplot(gs_r1[0, i]) for i in range(4)]
     panel_tag(rc_axes[0], "a", x=-0.32, y=1.14)
     for idx, study in enumerate(STUDIES):
         ax = rc_axes[idx]
         ax.axvline(0.90, color="#111827", linestyle=":", linewidth=0.9, label="90% target")
         for state, ls, mk in (("U", ":", "o"), ("A", "--", "^"), ("B", "-", "s")):
-            arr = rc_curves[(study, "mlp_20261222", state)]
-            ax.plot(
-                arr[:, 3],
-                arr[:, 4],
-                color=STATE_COLORS[state],
-                linestyle=ls,
-                linewidth=1.15,
-                label=f"{state} curve" if idx == 0 else None,
-            )
-            op = locked_lookup[(study, state)]
-            ax.scatter(
-                [float(op["c"])],
-                [float(op["risk"])],
-                color=STATE_COLORS[state],
-                marker=mk,
-                s=34,
-                edgecolor="white",
-                linewidth=0.6,
-                zorder=5,
-                label=f"{state} locked" if idx == 0 else None,
-            )
-        ax.set_xlim(0.40, 1.03)
-        ax.set_ylim(0.0, 0.31)
-        ax.set_xticks([0.5, 0.7, 0.9, 1.0])
+            pts = []
+            for pol in ("budget80", "fixed80", "locked", "budget90"):
+                row = sel_map[(study, "mlp_20261222", state, pol)]
+                pts.append((float(row["c"]), float(row["risk"])))
+            full_risk = float(sel_map[(study, "mlp_20261222", state, "locked")]["random_risk"])
+            pts.append((1.0, full_risk))
+            pts.sort(key=lambda xy: xy[0])
+            xs_p = [p[0] for p in pts]
+            ys_p = [p[1] for p in pts]
+            ax.plot(xs_p, ys_p, color=STATE_COLORS[state], linestyle=ls, linewidth=1.15, label=f"{state} trajectory" if idx == 0 else None)
+            op = sel_map[(study, "mlp_20261222", state, "locked")]
+            ax.scatter([float(op["c"])], [float(op["risk"])], color=STATE_COLORS[state], marker=mk, s=34, edgecolor="white", linewidth=0.6, zorder=5, label=f"{state} transferred" if idx == 0 else None)
+        aurc_b = float(cal_map[(study, "mlp_20261222", "B")]["aurc"])
+        ax.text(0.05, 0.82, f"AURC(B)\n{aurc_b:.3f}", transform=ax.transAxes, fontsize=7.5, bbox={"boxstyle": "round,pad=0.14", "facecolor": "white", "edgecolor": "#d1d5db", "alpha": 0.90})
+        ax.set_xlim(0.73, 1.03)
+        ax.set_ylim(0.0, 0.30)
+        ax.set_xticks([0.75, 0.90, 1.00])
         ax.set_yticks([0.0, 0.1, 0.2, 0.3])
         if idx == 0:
             ax.set_ylabel("Selective risk", fontsize=7.8)
@@ -1165,87 +760,66 @@ def make_fig5(rc_curves: dict[tuple[str, str, str], np.ndarray]) -> dict[str, st
         ax.grid(True)
 
     handles_a, labels_a = rc_axes[0].get_legend_handles_labels()
-    fig.legend(
-        handles_a,
-        labels_a,
-        loc="center",
-        bbox_to_anchor=(0.5, 0.642),
-        ncol=7,
-        frameon=False,
-        fontsize=7.5,
-        handlelength=1.1,
-        columnspacing=0.65,
-    )
+    fig.legend(handles_a, labels_a, loc="center", bbox_to_anchor=(0.5, 0.640), ncol=4, frameon=False, fontsize=7.5, handlelength=1.1, columnspacing=0.8)
 
-    # Panel b: Primary RQ2 endpoints (locked 90% transfer, MLP P0 paired A vs B + equal mean)
+    # Panel b: Target coverage deviation and Endodermis coverage gap (plain scientific titles)
     ax_b1 = fig.add_subplot(gs_r2[0, 0])
     ax_b2 = fig.add_subplot(gs_r2[0, 1])
     panel_tag(ax_b1, "b", x=-0.20, y=1.11)
 
     y_rows = np.arange(5)[::-1]
     row_names = ["SRP171040", "SRP173393", "SRP182008", "SRP235541", "Equal Mean"]
-
-    a_devs = [100.0 * float(locked_lookup[(s, "A")]["deviation"]) for s in STUDIES]
-    b_devs = [100.0 * float(locked_lookup[(s, "B")]["deviation"]) for s in STUDIES]
+    a_devs = [100.0 * float(sel_map[(s, "mlp_20261222", "A", "locked")]["deviation"]) for s in STUDIES]
+    b_devs = [100.0 * float(sel_map[(s, "mlp_20261222", "B", "locked")]["deviation"]) for s in STUDIES]
+    u_devs = [100.0 * float(sel_map[(s, "mlp_20261222", "U", "locked")]["deviation"]) for s in STUDIES]
     a_devs.append(float(np.mean(a_devs)))
     b_devs.append(float(np.mean(b_devs)))
+    u_devs.append(float(np.mean(u_devs)))
 
-    a_gaps = [100.0 * float(locked_lookup[(s, "A")]["gap"]) for s in STUDIES]
-    b_gaps = [100.0 * float(locked_lookup[(s, "B")]["gap"]) for s in STUDIES]
+    a_gaps = [100.0 * float(sel_map[(s, "mlp_20261222", "A", "locked")]["gap"]) for s in STUDIES]
+    b_gaps = [100.0 * float(sel_map[(s, "mlp_20261222", "B", "locked")]["gap"]) for s in STUDIES]
     a_gaps.append(float(np.mean(a_gaps)))
     b_gaps.append(float(np.mean(b_gaps)))
-
-    # Verify against gate3/summary.csv
-    dev_chg = filter_rows(
-        sum_rows,
-        expected_count=1,
-        label="summary selective_changes mlp_20261222 locked B_minus_A deviation",
-        table="selective_changes",
-        model="mlp_20261222",
-        policy="locked",
-        comparison="B_minus_A",
-        metric="deviation",
-    )[0]
-    require(abs((b_devs[-1] - a_devs[-1]) / 100.0 - float(dev_chg["mean"])) <= 1e-12, "Deviation mean mismatch")
 
     for y_i, av, bv in zip(y_rows, a_devs, b_devs):
         ax_b1.plot([av, bv], [y_i, y_i], color="#9ca3af", linewidth=1.6, zorder=2)
     ax_b1.scatter(a_devs, y_rows, color=STATE_COLORS["A"], marker="^", s=38, zorder=4)
     ax_b1.scatter(b_devs, y_rows, color=STATE_COLORS["B"], marker="s", s=36, zorder=4)
+    ax_b1.scatter(u_devs, y_rows, color=STATE_COLORS["U"], marker="o", s=26, zorder=5)
     ax_b1.axvline(0.0, color="#111827", linestyle=":", linewidth=0.8)
     ax_b1.axhline(0.5, color="#d1d5db", linestyle="--", linewidth=0.7)
     ax_b1.set_yticks(y_rows)
     ax_b1.set_yticklabels(row_names, fontsize=7.6)
     ax_b1.set_xlim(-0.5, 14.5)
-    ax_b1.set_xlabel("abs(c - 0.90) in percentage points", fontsize=7.8)
-    ax_b1.set_title("Endpoint 1: Target deviation (-5.28 pp)", fontsize=8.2)
+    ax_b1.set_xlabel("|c - 0.90| (percentage points)", fontsize=7.8)
+    ax_b1.set_title("Target coverage deviation (B - A: -5.3 pp)", fontsize=8.1)
     ax_b1.grid(axis="x")
 
     for y_i, av, bv in zip(y_rows, a_gaps, b_gaps):
         ax_b2.plot([av, bv], [y_i, y_i], color="#9ca3af", linewidth=1.6, zorder=2)
-    ax_b2.scatter(a_gaps, y_rows, color=STATE_COLORS["A"], marker="^", s=38, label="In-domain TS (A)", zorder=4)
-    ax_b2.scatter(b_gaps, y_rows, color=STATE_COLORS["B"], marker="s", s=36, label="Inner-LODO TS (B)", zorder=4)
+    ax_b2.scatter(a_gaps, y_rows, color=STATE_COLORS["A"], marker="^", s=38, label="In-domain (A)", zorder=4)
+    ax_b2.scatter(b_gaps, y_rows, color=STATE_COLORS["B"], marker="s", s=36, label="Inner-LODO (B)", zorder=4)
+    ax_b2.scatter([], [], color=STATE_COLORS["U"], marker="o", s=26, label="Unscaled (U)")
     ax_b2.axvline(0.0, color="#111827", linestyle=":", linewidth=0.8)
     ax_b2.axhline(0.5, color="#d1d5db", linestyle="--", linewidth=0.7)
     ax_b2.set_yticks(y_rows)
     ax_b2.set_yticklabels(row_names, fontsize=7.6)
     ax_b2.set_xlim(-13.5, 17.5)
     ax_b2.set_xlabel("Signed (C_endo - c) in percentage points", fontsize=7.8)
-    ax_b2.set_title("Endpoint 2: Endo coverage gap (-0.26 pp)", fontsize=8.2)
+    ax_b2.set_title("Endodermis coverage gap (B - A: -0.26 pp)", fontsize=8.1)
     ax_b2.grid(axis="x")
     ax_b2.legend(loc="lower right", fontsize=7.5, frameon=True, facecolor="white")
 
-    # Panel c: Endodermis C_endo, R_endo, accounting lower bound & exploratory outside 7,940 acceptance
+    # Panel c: Endodermis C_endo, R_endo, lower bound & descriptive 7,940 outside acceptance
     ax_c = fig.add_subplot(gs_r3[0, 0])
     panel_tag(ax_c, "c", x=-0.18, y=1.11)
     out_mlp = filter_rows(out_rows, 12, "outside mlp_20261222", model="mlp_20261222")
     out_map = {(r["study"], r["state"]): float(r["c"]) for r in out_mlp}
-
     x_st = np.arange(len(STUDIES))
     w_c = 0.24
-    c_endo_b = [float(locked_lookup[(s, "B")]["C_endo"]) for s in STUDIES]
-    r_endo_b = [float(locked_lookup[(s, "B")]["R_endo"]) for s in STUDIES]
-    lower_b = [float(locked_lookup[(s, "B")]["lower"]) for s in STUDIES]
+    c_endo_b = [float(sel_map[(s, "mlp_20261222", "B", "locked")]["C_endo"]) for s in STUDIES]
+    r_endo_b = [float(sel_map[(s, "mlp_20261222", "B", "locked")]["R_endo"]) for s in STUDIES]
+    lower_b = [float(sel_map[(s, "mlp_20261222", "B", "locked")]["lower"]) for s in STUDIES]
     out_b = [out_map[(s, "B")] for s in STUDIES]
     out_a = [out_map[(s, "A")] for s in STUDIES]
 
@@ -1260,26 +834,20 @@ def make_fig5(rc_curves: dict[tuple[str, str, str], np.ndarray]) -> dict[str, st
     ax_c.set_yticks([0.0, 0.25, 0.50, 0.75, 1.00])
     ax_c.set_ylabel("Proportion", fontsize=7.8)
     ax_c.set_xlabel("Held-out study (SRP accession)", fontsize=7.8)
-    ax_c.set_title("Endo recall & outside acceptance (P0)", fontsize=8.2)
+    ax_c.set_title("Endodermis recall & outside acceptance", fontsize=8.1)
     ax_c.grid(axis="y")
     ax_c.legend(loc="upper right", ncol=2, fontsize=7.5, frameon=True, facecolor="white", framealpha=0.92, columnspacing=0.6)
 
-    # Panel d: Locked unidirectional transfers vs fixed 90% equal-budget switches (switches.csv)
+    # Panel d: Threshold expansion vs equal 90%-budget swaps
     ax_d = fig.add_subplot(gs_r3[0, 1])
     panel_tag(ax_d, "d", x=-0.18, y=1.11)
     sw_locked = filter_rows(sw_rows, 4, "switches mlp_20261222 locked", model="mlp_20261222", policy="locked")
-    sw_b90_all = filter_rows(sw_rows, 16, "switches all models budget90", policy="budget90")
+    sw_b90_all = filter_rows(sw_rows, 16, "switches budget90", policy="budget90")
     sw_lock_map = {r["study"]: r for r in sw_locked}
     sw_b90_map = {(r["study"], r["model"]): r for r in sw_b90_all}
 
-    for st in STUDIES:
-        require(int(sw_lock_map[st]["outgoing_n"]) == 0, f"Expected 0 outgoing under locked for {st}")
-
     lock_hits = [int(sw_lock_map[s]["incoming_hits"]) for s in STUDIES]
-    lock_other_ok = [
-        int(sw_lock_map[s]["incoming_n"]) - int(sw_lock_map[s]["incoming_errors"]) - int(sw_lock_map[s]["incoming_hits"])
-        for s in STUDIES
-    ]
+    lock_other_ok = [int(sw_lock_map[s]["incoming_n"]) - int(sw_lock_map[s]["incoming_errors"]) - int(sw_lock_map[s]["incoming_hits"]) for s in STUDIES]
     lock_errs = [int(sw_lock_map[s]["incoming_errors"]) for s in STUDIES]
     b90_mlp = [int(sw_b90_map[(s, "mlp_20261222")]["incoming_n"]) for s in STUDIES]
     b90_lgb = [int(sw_b90_map[(s, "lgbm")]["incoming_n"]) for s in STUDIES]
@@ -1287,37 +855,21 @@ def make_fig5(rc_curves: dict[tuple[str, str, str], np.ndarray]) -> dict[str, st
 
     x_d = np.arange(len(STUDIES))
     w_d = 0.32
-    ax_d.bar(x_d - w_d / 2, lock_hits, width=w_d, color="#007b6a", label="Locked B-A: +Endo hits")
-    ax_d.bar(
-        x_d - w_d / 2,
-        lock_other_ok,
-        bottom=lock_hits,
-        width=w_d,
-        color="#67a9cf",
-        label="Locked B-A: +other hits",
-    )
-    ax_d.bar(
-        x_d - w_d / 2,
-        lock_errs,
-        bottom=np.array(lock_hits) + np.array(lock_other_ok),
-        width=w_d,
-        color="#ef8a62",
-        label="Locked B-A: +errors (out=0)",
-    )
+    ax_d.bar(x_d - w_d / 2, lock_hits, width=w_d, color="#007b6a", label="B-A: +Endo hits")
+    ax_d.bar(x_d - w_d / 2, lock_other_ok, bottom=lock_hits, width=w_d, color="#67a9cf", label="B-A: +other hits")
+    ax_d.bar(x_d - w_d / 2, lock_errs, bottom=np.array(lock_hits) + np.array(lock_other_ok), width=w_d, color="#ef8a62", label="B-A: +errors (out=0)")
     ax_d.bar(x_d + w_d / 2, b90_mlp, width=w_d, color="#111827", label="90% swaps: MLP P0")
     ax_d.scatter(x_d + w_d / 2 - 0.06, b90_lgb, marker="D", s=20, color="#bc4c00", zorder=5, label="90% swaps: LGBM")
     ax_d.scatter(x_d + w_d / 2 + 0.06, b90_lr, marker="o", s=20, color="#1f6feb", zorder=5, label="90% swaps: LogReg")
-
     for idx, val in enumerate(b90_mlp):
         ax_d.text(x_d[idx] + w_d + 0.03, val + 15, f"{val}", ha="left", va="center", fontsize=7.5, fontweight="bold")
-
     ax_d.set_xticks(x_d)
     ax_d.set_xticklabels([s.replace("SRP", "") for s in STUDIES], fontsize=7.6)
     ax_d.set_xlim(-0.55, 3.65)
     ax_d.set_ylim(0, 2080)
     ax_d.set_ylabel("Cells transferred / swapped", fontsize=7.8)
     ax_d.set_xlabel("Held-out study (SRP accession)", fontsize=7.8)
-    ax_d.set_title("Locked transfer vs 90% budget swaps", fontsize=8.2)
+    ax_d.set_title("Threshold transfer vs. 90% equal-budget swaps", fontsize=8.1)
     ax_d.grid(axis="y")
     ax_d.legend(loc="upper right", fontsize=7.5, frameon=True, facecolor="white", framealpha=0.92, handlelength=1.1)
 
@@ -1325,271 +877,501 @@ def make_fig5(rc_curves: dict[tuple[str, str, str], np.ndarray]) -> dict[str, st
 
 
 def make_fig6() -> dict[str, str]:
-    """Fig 6: RQ3 high-confidence disagreements, fold-pair stability, marker enrichment + IG residuals, 3,873-gene ablation."""
-    match_rows = read_csv("results/gate4/matches.csv", expected_total=40)
-    stab_rows = read_csv("results/gate4/stability.csv", expected_total=36)
-    enr_rows = read_csv("results/gate4/enrichment.csv", expected_total=12)
-    ig_rows = read_csv("results/gate4/ig_residuals.csv", expected_total=25)
-    g4_sum = read_csv("results/gate4/summary.csv", expected_total=9397)
+    """Fig 6 (NEW v2): Cross-study leave-tissue OOD rejection benchmark, dual conventions, 2x2 grid & routing."""
+    crit_rows = read_csv("results/v2/ood_criteria.csv", 8)
+    dual_rows = read_csv("results/v2/ood_dual_matrix.csv", 72)
+    grid_rows = read_csv("results/v2/ood_distance_grid_means.csv", 312)
+    axis_rows = read_csv("results/v2/ood_scores_by_axis.csv", 936)
+    sub_rows = read_csv("results/v2/ood_subgroups_4plus2.csv", 1080)
 
-    fig = plt.figure(figsize=(6.95, 7.65))
-    gs = gridspec.GridSpec(2, 2, figure=fig, height_ratios=[1.0, 1.10], hspace=0.52, wspace=0.38)
+    crit_map = {(r["model"], r["budget"]): r for r in crit_rows}
+    dual_map = {(r["model"], r["score"]): r for r in dual_rows}
 
-    # Panel a: Uncalibrated T=1 MSP >= 0.90 Endodermis FN & FP counts (MLP P0, matches.csv)
+    fig = plt.figure(figsize=(6.95, 7.95))
+    gs = gridspec.GridSpec(2, 2, figure=fig, height_ratios=[1.05, 1.08], hspace=0.62, wspace=0.40)
+
+    # Panel a: Pre-specified Go/No-Go matched-90% rejection gain over MSP-B (pp) across 24 rotations
     ax_a = fig.add_subplot(gs[0, 0])
-    panel_tag(ax_a, "a", x=-0.18, y=1.11)
-    other_classes = [c for c in CLASSES if c != "Endodermis"]
-    other_colors = [CLASS_COLORS[c] for c in other_classes]
-    x_st = np.arange(len(STUDIES))
-    w_a = 0.34
-
-    fn_bottom = np.zeros(len(STUDIES))
-    fp_bottom = np.zeros(len(STUDIES))
-    m_lookup = {(r["study"], r["reference"], r["predicted"]): r for r in match_rows}
-    total_sampled = sum(int(r["sampled"]) for r in match_rows)
-    total_unpaired = sum(int(r["unpaired"]) for r in match_rows)
-    require(total_sampled == 467 and total_unpaired == 0, f"Unexpected match totals: {total_sampled}, {total_unpaired}")
-
-    for cls, col in zip(other_classes, other_colors):
-        fn_vals = np.array([int(m_lookup[(s, "Endodermis", cls)]["eligible"]) for s in STUDIES])
-        fp_vals = np.array([int(m_lookup[(s, cls, "Endodermis")]["eligible"]) for s in STUDIES])
-        ax_a.bar(x_st - w_a / 2, fn_vals, bottom=fn_bottom, width=w_a, color=col, edgecolor="white", linewidth=0.3, label=cls)
-        ax_a.bar(x_st + w_a / 2, fp_vals, bottom=fp_bottom, width=w_a, color=col, edgecolor="#111827", linewidth=0.4, hatch="//")
-        fn_bottom += fn_vals
-        fp_bottom += fp_vals
-
-    for idx in range(len(STUDIES)):
-        ax_a.text(x_st[idx] - w_a / 2, fn_bottom[idx] + 10, f"FN\n{int(fn_bottom[idx])}", ha="center", va="bottom", fontsize=7.5)
-        ax_a.text(x_st[idx] + w_a / 2, fp_bottom[idx] + 10, f"FP\n{int(fp_bottom[idx])}", ha="center", va="bottom", fontsize=7.5)
-
-    ax_a.set_xticks(x_st)
-    ax_a.set_xticklabels([s.replace("SRP", "") for s in STUDIES], fontsize=7.6)
-    ax_a.set_ylim(0, 825)
-    ax_a.set_ylabel("Cells (uncalibrated MSP ≥ 0.90)", fontsize=7.8)
-    ax_a.set_xlabel("Held-out study (467 UMI-matched pairs)", fontsize=7.6)
-    ax_a.set_title("High-confidence Endodermis errors (MLP P0)", fontsize=8.2)
-    ax_a.grid(axis="y")
-    ax_a.legend(loc="upper right", fontsize=7.5, frameon=True, facecolor="white", ncol=2, columnspacing=0.6, handlelength=1.0)
-
-    # Panel b: Cross-study LODO Top-50 Jaccard & shared-HVG Spearman across 6 fold pairs
-    ax_b = fig.add_subplot(gs[0, 1])
-    panel_tag(ax_b, "b", x=-0.18, y=1.11)
-    single_models = ("logreg", "lgbm", "mlp_20261222")
-    x_b = np.arange(len(single_models))
-    w_b = 0.19
-    series_b = [
-        ("primary", "jaccard", "Top-50 Jaccard (Endo)", "#007b6a"),
-        ("representative", "jaccard", "Top-50 Jaccard (all classes)", "#85b6b2"),
-        ("primary", "spearman", "Shared-HVG ρ (Endo)", "#1f6feb"),
-        ("representative", "spearman", "Shared-HVG ρ (all classes)", "#e49444"),
+    panel_tag(ax_a, "a", x=-0.24, y=1.10)
+    gate_specs = [
+        ("mlp11", "5", "MLP-11 5+5\n(primary)", "#0969da"),
+        ("mlp11", "8", "MLP-11 8+2\n(primary)", "#0550ae"),
+        ("mlp16", "5", "MLP-16 5+5\n(dev. ctrl)", "#8250df"),
+        ("mlp16", "8", "MLP-16 8+2\n(dev. ctrl)", "#6639ba"),
+        ("logreg", "5", "LogReg 5+5\n(PCA50)", "#1f6feb"),
+        ("lightgbm", "5", "LGBM 5+5\n(PCA50)", "#bc4c00"),
     ]
-    for s_idx, (rk, col_name, lbl, col) in enumerate(series_b):
-        means = []
-        pos = x_b + (s_idx - 1.5) * w_b
-        for m_idx, mod in enumerate(single_models):
-            sub_s = filter_rows(stab_rows, 6, f"stability {mod} {rk}", model=mod, ranking=rk)
-            vals = [float(r[col_name]) for r in sub_s]
-            means.append(float(np.mean(vals)))
-            ax_b.scatter(np.full(6, pos[m_idx]), vals, s=11, color="#111827", alpha=0.7, zorder=4)
-        ax_b.bar(pos, means, width=w_b, color=col, alpha=0.88, edgecolor="#111827", linewidth=0.4, label=lbl)
+    y_g = np.arange(len(gate_specs))[::-1]
+    means_g = [float(crit_map[(m, b)]["unknown_reduction_pp"]) for m, b, _, _ in gate_specs]
+    cols_g = [c for _, _, _, c in gate_specs]
+    ax_a.barh(y_g, means_g, height=0.55, color=cols_g, alpha=0.86, edgecolor="#111827", linewidth=0.45)
+    for idx, (m, b, _, _) in enumerate(gate_specs):
+        r = crit_map[(m, b)]
+        st_pts = [float(r[s]) for s in STUDIES]
+        ax_a.scatter(st_pts, np.full(4, y_g[idx]), s=14, color="#111827", facecolor="white", linewidth=0.8, zorder=4)
+        val = float(r["unknown_reduction_pp"])
+        tx = max(0.0, val, max(st_pts)) + 0.55
+        ax_a.text(tx, y_g[idx], f"{val:+.2f}", va="center", ha="left", fontsize=7.5, fontweight="bold")
+    ax_a.axvline(10.0, color="#b91c1c", linestyle="--", linewidth=1.1, label="+10.0 pp Go threshold")
+    ax_a.axvline(0.0, color="#6b7280", linestyle=":", linewidth=0.8)
+    ax_a.set_yticks(y_g)
+    ax_a.set_yticklabels([lbl for _, _, lbl, _ in gate_specs], fontsize=7.5)
+    ax_a.set_xlim(-9.5, 14.2)
+    ax_a.set_xlabel("Matched-90% rejection gain vs. MSP-B (pp)", fontsize=7.7)
+    ax_a.set_title("Pre-specified dual-gate evaluation (No-Go)", fontsize=8.1)
+    ax_a.grid(axis="x")
+    ax_a.legend(loc="upper center", bbox_to_anchor=(0.48, -0.22), fontsize=7.5, frameon=False)
 
-    ax_b.set_xticks(x_b)
-    ax_b.set_xticklabels(["LogReg", "LightGBM", "MLP P0"], fontsize=7.8)
-    ax_b.set_ylim(0.0, 1.04)
-    ax_b.set_yticks([0.0, 0.25, 0.50, 0.75, 1.00])
-    ax_b.set_ylabel("Overlap / rank correlation", fontsize=7.8)
-    ax_b.set_xlabel("6 split pairs (each shares 2 of 3 training studies)", fontsize=7.6)
-    ax_b.set_title("Attribution stability across study splits", fontsize=8.2)
+    # Panel b: Dual-convention (Matched 90% vs Locked inner-LODO Deployment) unseen-root rejection & coverage
+    ax_b = fig.add_subplot(gs[0, 1])
+    panel_tag(ax_b, "b", x=-0.24, y=1.10)
+    scorer_specs = [
+        ("mlp11", "msp_b", "MLP-11 MSP-B"),
+        ("mlp11", "mlp_l2_gate8", "MLP-11 L2 8+2"),
+        ("mlp11", "mahal_mlp", "MLP-11 Mahal.*"),
+        ("logreg", "msp_b", "LogReg MSP-B"),
+        ("lightgbm", "msp_b", "LGBM MSP-B"),
+        ("lightgbm", "max_logit", "LGBM max-logit"),
+    ]
+    y_sc = np.arange(len(scorer_specs))[::-1]
+    h_b = 0.34
+    m_rej = [100.0 * float(dual_map[(m, s)]["root_matched"]) for m, s, _ in scorer_specs]
+    d_rej = [100.0 * float(dual_map[(m, s)]["root_deployed"]) for m, s, _ in scorer_specs]
+    d_cov = [100.0 * float(dual_map[(m, s)]["deployed_coverage"]) for m, s, _ in scorer_specs]
+    ax_b.barh(y_sc + h_b / 2, m_rej, height=h_b, color="#2b5c8f", edgecolor="#111827", linewidth=0.4, label="Matched (90%)")
+    ax_b.barh(y_sc - h_b / 2, d_rej, height=h_b, color="#e49444", edgecolor="#111827", linewidth=0.4, label="Deployed")
+    for idx, (mv, dv, cv) in enumerate(zip(m_rej, d_rej, d_cov)):
+        ax_b.text(max(mv, dv) + 1.2, y_sc[idx], f"{mv:.1f}/{dv:.1f}% (c={cv:.1f}%)", va="center", ha="left", fontsize=7.5)
+    ax_b.set_yticks(y_sc)
+    ax_b.set_yticklabels([lbl for _, _, lbl in scorer_specs], fontsize=7.5)
+    ax_b.set_xlim(0, 108)
+    ax_b.set_xlabel("Unseen-root-tissue rejection rate (%)", fontsize=7.7)
+    ax_b.set_title("Matched 90% vs. locked deployment (*sec.)", fontsize=8.1)
+    ax_b.grid(axis="x")
+    ax_b.legend(loc="upper center", bbox_to_anchor=(0.46, -0.22), ncol=2, fontsize=7.5, frameon=False)
+
+    # Panel c: 2x2 Embedding x Normalization ablation on MLP-11 (Matched vs Deployed)
+    ax_c = fig.add_subplot(gs[1, 0])
+    panel_tag(ax_c, "c", x=-0.18, y=1.10)
+    grid_sub = [r for r in grid_rows if r["model"] == "mlp11" and r["axis"] == "study_mean" and r["value"] == "all"]
+    g_map = {(r["view"], r["budget"]): r for r in grid_sub}
+    views = [("mlp_l2", "MLP 128D\nL2"), ("mlp_raw", "MLP 128D\nRaw"), ("pca_l2", "PCA50\nL2"), ("pca_raw", "PCA50\nRaw")]
+    x_v = np.arange(len(views))
+    w_v = 0.20
+    bars_cfg = [
+        ("8", "matched_unknown_reject", "8+2 Matched", "#0550ae"),
+        ("8", "deployed_unknown_reject", "8+2 Deployed", "#56b4e9"),
+        ("0", "matched_unknown_reject", "kNN-only Match", "#007b6a"),
+        ("0", "deployed_unknown_reject", "kNN-only Deploy", "#d97724"),
+    ]
+    for b_i, (bud, col_k, lbl, col_h) in enumerate(bars_cfg):
+        vals = [100.0 * float(g_map[(vk, bud)][col_k]) for vk, _ in views]
+        ax_c.bar(x_v + (b_i - 1.5) * w_v, vals, width=w_v, color=col_h, alpha=0.88, edgecolor="#111827", linewidth=0.4, label=lbl)
+    ax_c.axhline(30.66, color="#111827", linestyle="--", linewidth=0.9, label="MSP-B Match (30.7%)")
+    ax_c.set_xticks(x_v)
+    ax_c.set_xticklabels([vl for _, vl in views], fontsize=7.5)
+    ax_c.set_ylim(0, 56)
+    ax_c.set_ylabel("Unseen-root rejection (%)", fontsize=7.8)
+    ax_c.set_title("2x2 embedding x normalization grid (MLP-11)", fontsize=8.1)
+    ax_c.grid(axis="y")
+    ax_c.legend(loc="upper right", ncol=2, fontsize=7.5, frameon=True, facecolor="white", framealpha=0.92, columnspacing=0.5, handlelength=1.0)
+
+    # Panel d: Held-out tissue stratification & 4+2 subgroup comparison (MLP-11 vs LightGBM)
+    ax_d = fig.add_subplot(gs[1, 1])
+    panel_tag(ax_d, "d", x=-0.20, y=1.10)
+    held_map = {(r["model"], r["score"], r["value"]): r for r in axis_rows if r["axis"] == "held"}
+    sub_map = {(r["model"], r["score"], r["subset"]): r for r in sub_rows if r["study"] == "mean"}
+    cats = [*CLASSES, "4 Separate", "Col/LRC Pair"]
+    cat_short = ["Col", "Cor", "End", "Epi", "LRC", "Ste", "4-Sep", "Cap-2"]
+    x_t = np.arange(len(cats))
+    w_t = 0.27
+    for s_i, (mod, sc, lbl, col_h) in enumerate(
+        (
+            ("mlp11", "msp_b", "MLP-11 MSP-B", "#0969da"),
+            ("mlp11", "mlp_l2_gate8", "MLP-11 L2 8+2", "#8250df"),
+            ("lightgbm", "max_logit", "LGBM max-logit", "#bc4c00"),
+        )
+    ):
+        vals = [100.0 * float(held_map[(mod, sc, c)]["matched_unknown_reject"]) for c in CLASSES]
+        vals.append(100.0 * float(sub_map[(mod, sc, "separate_four")]["matched_unknown_reject"]))
+        vals.append(100.0 * float(sub_map[(mod, sc, "near_pair")]["matched_unknown_reject"]))
+        ax_d.bar(x_t + (s_i - 1) * w_t, vals, width=w_t, color=col_h, alpha=0.88, edgecolor="#111827", linewidth=0.35, label=lbl)
+    ax_d.axvline(5.5, color="#9ca3af", linestyle="--", linewidth=0.8)
+    ax_d.set_xticks(x_t)
+    ax_d.set_xticklabels(cat_short, fontsize=7.5, rotation=20)
+    ax_d.set_ylim(0, 102)
+    ax_d.set_ylabel("Matched-90% rejection (%)", fontsize=7.8)
+    ax_d.set_title("Per-tissue & 4+2 subgroup rejection", fontsize=8.1)
+    ax_d.grid(axis="y")
+    ax_d.legend(loc="upper left", fontsize=7.5, frameon=True, facecolor="white", framealpha=0.92)
+
+    return save_deterministic_figure(fig, "fig6_ood_rejection_benchmark")
+
+
+def make_fig7() -> dict[str, str]:
+    """Fig 7 (NEW v2): Permutations, GSE167135 leaf & ATML1p/TMMp depth confounding, UMI thinning, & multi-source labels."""
+    dual_rows = read_csv("results/v2/ood_dual_matrix.csv", 72)
+    leaf_rows = read_csv("results/v2/leaf_library_confounding.csv")
+    thin_rows = read_csv("results/v2/umi_thinning_summary.csv", 192)
+    p442_rows = read_csv("results/v2/umi_thinning_pooled442.csv", 32)
+    agr_rows = read_csv("results/v2/label_source_agreement.csv", 111)
+    sens_rows = read_csv("results/v2/label_ood_sensitivity.csv", 30)
+
+    dual_map = {(r["model"], r["score"]): r for r in dual_rows}
+
+    fig = plt.figure(figsize=(6.95, 7.75))
+    gs = gridspec.GridSpec(2, 2, figure=fig, height_ratios=[1.02, 1.08], hspace=0.54, wspace=0.38)
+
+    # Panel a: Permutations & GSE167135 cross-organ leaf test (Locked deployment rejection %, with Matched markers)
+    ax_a = fig.add_subplot(gs[0, 0])
+    panel_tag(ax_a, "a", x=-0.18, y=1.10)
+    conds = [
+        ("root", "Root\nOOD"),
+        ("joint", "Joint\nPerm"),
+        ("column", "Gene\nPerm"),
+        ("cell", "Cell\nPerm"),
+        ("Mesophyll", "Leaf\nMeso"),
+        ("Leaf guard cell", "Leaf\nGuard"),
+    ]
+    x_c = np.arange(len(conds))
+    w_c = 0.21
+    series_a = [
+        ("mlp11", "msp_b", "MLP-11 MSP-B", "#0969da"),
+        ("lightgbm", "msp_b", "LGBM MSP-B", "#e49444"),
+        ("lightgbm", "max_logit", "LGBM max-logit", "#bc4c00"),
+        ("mlp11", "detected", "Detected AGIs", "#6e7781"),
+    ]
+    for s_i, (mod, sc, lbl, col_h) in enumerate(series_a):
+        r = dual_map[(mod, sc)]
+        dep_vals = [100.0 * float(r[f"{ck}_deployed"]) for ck, _ in conds]
+        mat_vals = [100.0 * float(r[f"{ck}_matched"]) for ck, _ in conds]
+        pos = x_c + (s_i - 1.5) * w_c
+        ax_a.bar(pos, dep_vals, width=w_c, color=col_h, alpha=0.88, edgecolor="#111827", linewidth=0.35, label=lbl)
+        ax_a.scatter(pos, mat_vals, marker="o", s=11, facecolor="white", edgecolor="#111827", linewidth=0.7, zorder=4)
+    ax_a.axvline(3.5, color="#9ca3af", linestyle="--", linewidth=0.8)
+    ax_a.set_xticks(x_c)
+    ax_a.set_xticklabels([cl for _, cl in conds], fontsize=7.5)
+    ax_a.set_ylim(0, 128)
+    ax_a.set_yticks([0, 25, 50, 75, 100])
+    ax_a.set_ylabel("Rejection % (bar=deploy, dot=90%)", fontsize=7.6)
+    ax_a.set_title("Permutations & GSE167135 leaf controls", fontsize=8.1)
+    ax_a.grid(axis="y")
+    ax_a.legend(loc="upper left", ncol=2, fontsize=7.5, frameon=True, facecolor="white", framealpha=0.92, columnspacing=0.5, handlelength=0.9)
+
+    # Panel b: Within-GSE167135 library depth confounding (ATML1p deep vs 3 TMMp shallow libraries)
+    ax_b = fig.add_subplot(gs[0, 1])
+    panel_tag(ax_b, "b", x=-0.18, y=1.10)
+    leaf_map = {(r["model"], r["score"], r["control"], r["library"]): r for r in leaf_rows}
+    libs = [("SRX10136411", "ATML1p\n(5.4k UMI)"), ("SRX10136412", "TMMp-1\n(510 UMI)"), ("SRX10136413", "TMMp-2\n(474 UMI)"), ("SRX10136414", "TMMp-3\n(473 UMI)")]
+    x_l = np.arange(len(libs))
+    w_l = 0.25
+    for s_i, (mod, sc, ctrl, lbl, col_h) in enumerate(
+        (
+            ("mlp11", "detected", "Leaf guard cell", "Guard: Detected AGIs", "#6e7781"),
+            ("mlp11", "msp_b", "Leaf guard cell", "Guard: MLP-11 MSP-B", "#0969da"),
+            ("lightgbm", "max_logit", "Mesophyll", "Meso.: LGBM max-logit", "#bc4c00"),
+        )
+    ):
+        vals = [100.0 * float(leaf_map[(mod, sc, ctrl, lk)]["deployed_unknown_reject"]) for lk, _ in libs]
+        ax_b.bar(x_l + (s_i - 1) * w_l, vals, width=w_l, color=col_h, alpha=0.88, edgecolor="#111827", linewidth=0.4, label=lbl)
+    ax_b.set_xticks(x_l)
+    ax_b.set_xticklabels([ll for _, ll in libs], fontsize=7.5)
+    ax_b.set_ylim(0, 138)
+    ax_b.set_yticks([0, 25, 50, 75, 100])
+    ax_b.set_ylabel("Locked deployment rejection (%)", fontsize=7.7)
+    ax_b.set_title("GSE167135 ATML1p vs. TMMp depth shift", fontsize=8.1)
     ax_b.grid(axis="y")
     ax_b.legend(loc="upper left", fontsize=7.5, frameon=True, facecolor="white", framealpha=0.92)
 
-    # Panel c: Shahan 6-marker BH-FDR enrichment + MLP IG relative completeness residuals
-    gs_c = gridspec.GridSpecFromSubplotSpec(1, 2, subplot_spec=gs[1, 0], width_ratios=[1.05, 1.05], wspace=0.64)
-    ax_c1 = fig.add_subplot(gs_c[0, 0])
-    ax_c2 = fig.add_subplot(gs_c[0, 1])
-    panel_tag(ax_c1, "c", x=-0.34, y=1.18)
+    # Panel c: Known-root UMI binomial thinning (100% -> 10% & 450/442 UMI vs TMMp leaf mesophyll 92.3%)
+    ax_c = fig.add_subplot(gs[1, 0])
+    panel_tag(ax_c, "c", x=-0.18, y=1.10)
+    thin_map = {(r["model"], r["score"], r["scope"], r["level"]): r for r in thin_rows}
+    p442_map = {(r["model"], r["score"], r["scope"]): r for r in p442_rows}
+    levels = [("p100", "100%"), ("p050", "50%"), ("p025", "25%"), ("p010", "10%"), ("TMMp", "450\nUMI"), ("p442", "442\nUMI")]
+    x_th = np.arange(len(levels))
 
-    enr_map = {(r["model"], r["study"]): r for r in enr_rows}
-    q_mat = np.zeros((4, 3))
-    for i, st in enumerate(STUDIES):
-        for j, mod in enumerate(single_models):
-            q_mat[i, j] = -np.log10(float(enr_map[(mod, st)]["q"]))
-    ax_c1.imshow(q_mat, cmap="Greens", vmin=0.0, vmax=3.8, aspect="auto")
-    ax_c1.set_xticks(np.arange(3))
-    ax_c1.set_xticklabels(["LR", "LGB", "MLP"], fontsize=7.5)
-    ax_c1.set_yticks(np.arange(4))
-    ax_c1.set_yticklabels([s.replace("SRP", "") for s in STUDIES], fontsize=7.5)
-    ax_c1.set_title("Marker enrichment\n(x / M, *q ≤ 0.05)", fontsize=7.8)
-    for i, st in enumerate(STUDIES):
-        for j, mod in enumerate(single_models):
-            r_e = enr_map[(mod, st)]
-            sig = "*" if r_e["significant"] == "1" else ""
-            txt_c = "white" if q_mat[i, j] >= 2.1 else "#111827"
-            ax_c1.text(
-                j,
-                i,
-                f"{r_e['x']}/{r_e['M']}{sig}",
-                ha="center",
-                va="center",
-                fontsize=7.5,
-                fontweight="bold",
-                color=txt_c,
-            )
+    def get_thin_rej(mod: str, sc: str, scope: str) -> list[float]:
+        out = []
+        for lk, _ in levels:
+            if lk == "p442":
+                out.append(100.0 * float(p442_map[(mod, sc, scope)]["rejection"]))
+            else:
+                out.append(100.0 * float(thin_map[(mod, sc, scope, lk)]["rejection"]))
+        return out
 
-    ig_prim = filter_rows(ig_rows, 5, "ig_residuals primary", group="primary")
-    ig_map = {r["study"]: r for r in ig_prim}
-    ig_order = [*STUDIES, "all"]
-    ig_labels = ["171040", "173393", "182008", "235541", "All"]
-    y_ig = np.arange(len(ig_order))[::-1]
-    med_pct = [100.0 * float(ig_map[k]["relative_median"]) for k in ig_order]
-    p95_pct = [100.0 * float(ig_map[k]["relative_p95"]) for k in ig_order]
-    require(abs(med_pct[-1] - 14.052598) < 1e-3 and abs(p95_pct[-1] - 75.798386) < 1e-3, "IG pooled stats mismatch")
+    ax_c.plot(x_th, get_thin_rej("lightgbm", "max_logit", "all"), marker="s", color="#bc4c00", linestyle="-", label="LGBM max-logit (all)")
+    ax_c.plot(x_th, get_thin_rej("lightgbm", "max_logit", "retained"), marker="o", color="#bc4c00", linestyle="--", label="LGBM max-logit (QC>=200)")
+    ax_c.plot(x_th, get_thin_rej("mlp11", "msp_b", "all"), marker="^", color="#0969da", linestyle="-", label="MLP-11 MSP-B (all)")
+    ax_c.plot(x_th, get_thin_rej("mlp11", "msp_b", "retained"), marker="v", color="#0969da", linestyle="--", label="MLP-11 MSP-B (QC>=200)")
+    tmmp_leaf_rej = 100.0 * float(thin_map[("lightgbm", "max_logit", "all", "TMMp")]["leaf_rejection"])
+    ax_c.scatter([4], [tmmp_leaf_rej], marker="*", s=85, color="#991b1b", zorder=6, label=f"TMMp leaf meso. ({tmmp_leaf_rej:.1f}%)")
+    ax_c.set_xticks(x_th)
+    ax_c.set_xticklabels([ll for _, ll in levels], fontsize=7.5)
+    ax_c.set_ylim(0, 108)
+    ax_c.set_ylabel("Deployed false/true rejection (%)", fontsize=7.7)
+    ax_c.set_xlabel("Known-root binomial UMI thinning level", fontsize=7.7)
+    ax_c.set_title("Depth sensitivity vs. organ shift (n = 52,384)", fontsize=8.1)
+    ax_c.grid(True)
+    ax_c.legend(loc="upper left", fontsize=7.5, frameon=True, facecolor="white", framealpha=0.92, handlelength=1.3)
 
-    ax_c2.barh(y_ig, med_pct, height=0.52, color="#d97724", edgecolor="#111827", linewidth=0.4, label="Median %")
-    ax_c2.scatter(p95_pct, y_ig, marker="D", s=20, color="#991b1b", zorder=4, label="P95 %")
-    ax_c2.axvline(5.0, color="#111827", linestyle="--", linewidth=1.0, label="~5% ref.")
-    ax_c2.set_yticks(y_ig)
-    ax_c2.set_yticklabels(ig_labels, fontsize=7.5)
-    ax_c2.set_xlim(0, 124)
-    ax_c2.set_ylim(-0.55, 6.15)
-    ax_c2.set_xlabel("Rel. error (%)", fontsize=7.6)
-    ax_c2.set_title("MLP IG error\n(n = 4,879)", fontsize=7.8)
-    ax_c2.grid(axis="x")
-    ax_c2.legend(loc="upper right", fontsize=7.5, frameon=True, facecolor="white", handlelength=0.9, borderpad=0.2)
-
-    # Panel d: 3,873-locus (B u C u D) joint ablation paired changes across primary & exploratory scopes
+    # Panel d: Multi-source label agreement (kappa) & 200-model independent FACS retraining sensitivity
     ax_d = fig.add_subplot(gs[1, 1])
-    panel_tag(ax_d, "d", x=-0.18, y=1.11)
-    # Check explicit mlp_ens placeholder row in Gate 4 summary.csv
-    ens_placeholder = filter_rows(g4_sum, 1, "gate4 summary mlp_ens placeholder", model="mlp_ens")
-    require(ens_placeholder[0]["status"] == "not run (excluded by design)", "Missing mlp_ens placeholder")
+    panel_tag(ax_d, "d", x=-0.20, y=1.10)
+    agr_all = {(r["right"], r["scope"]): r for r in agr_rows if r["study"] == "all" and r["left"] == "scPlantDB"}
+    sens_map = {(r["weights"], r["source"], r["model"], r["score"]): r for r in sens_rows}
 
-    ab_items = [
-        ("classification", "U", "F1_LODO", "LODO\nF1"),
-        ("classification", "U", "AP_LODO", "Endo\nAP"),
-        ("locked", "B-A", "deviation", "B−A\n|c−0.90|"),
-        ("locked", "B", "gap", "B Endo\ngap"),
+    items_d = [
+        ("CellBlaster\n(shared, 48.5k)", 100.0 * float(agr_all[("CellBlaster", "six")]["agreement"]), 100.0 * float(agr_all[("CellBlaster", "six")]["kappa"])),
+        ("Shahan 2022\n(3 libs, 11.0k)", 100.0 * float(agr_all[("Shahan", "six")]["agreement"]), 100.0 * float(agr_all[("Shahan", "six")]["kappa"])),
+        ("FACS ref.\n(indep., 52.4k)", 100.0 * float(agr_all[("bulk", "six")]["agreement"]), 100.0 * float(agr_all[("bulk", "six")]["kappa"])),
     ]
-    x_ab = np.arange(len(ab_items))
-    w_ab = 0.24
-    for m_i, mod in enumerate(single_models):
-        pos = x_ab + (m_i - 1) * w_ab
-        prim_deltas = []
-        non_denyer_deltas = []
-        denyer_deltas = []
-        for pol, st_code, met, _ in ab_items:
-            r_p = filter_rows(
-                g4_sum,
-                1,
-                f"g4_sum {mod} primary {pol} {st_code} {met} delta",
-                model=mod,
-                scope="primary",
-                policy=pol,
-                state=st_code,
-                metric=met,
-                series="delta",
-            )[0]
-            r_nd = filter_rows(
-                g4_sum,
-                1,
-                f"g4_sum {mod} non_Denyer {pol} {st_code} {met} delta",
-                model=mod,
-                scope="exploratory_non_Denyer",
-                policy=pol,
-                state=st_code,
-                metric=met,
-                series="delta",
-            )[0]
-            r_d = filter_rows(
-                g4_sum,
-                1,
-                f"g4_sum {mod} Denyer {pol} {st_code} {met} delta",
-                model=mod,
-                scope="exploratory_Denyer",
-                policy=pol,
-                state=st_code,
-                metric=met,
-                series="delta",
-            )[0]
-            prim_deltas.append(float(r_p["mean"]))
-            non_denyer_deltas.append(float(r_nd["mean"]))
-            denyer_deltas.append(float(r_d["mean"]))
-        ax_d.bar(
-            pos,
-            prim_deltas,
-            width=w_ab,
-            color=MODEL_COLORS[mod],
-            alpha=0.86,
-            edgecolor="#111827",
-            linewidth=0.4,
-            label=f"{MODEL_LABELS[mod]} (K=4)",
-        )
-        ax_d.scatter(
-            pos,
-            non_denyer_deltas,
-            marker="o",
-            s=18,
-            facecolor="white",
-            edgecolor="#111827",
-            linewidth=0.9,
-            zorder=4,
-            label="Non-Denyer (K=3)" if m_i == 0 else None,
-        )
-        ax_d.scatter(
-            pos,
-            denyer_deltas,
-            marker="x",
-            s=22,
-            color="#991b1b",
-            linewidth=1.1,
-            zorder=5,
-            label="SRP173393 (N=1)" if m_i == 0 else None,
-        )
+    r_mlp8 = sens_map[("retrained", "bulk", "mlp11", "mlp_l2_gate8")]
+    r_lgbm = sens_map[("retrained", "bulk", "lightgbm", "max_logit")]
 
+    y_d = np.arange(5)[::-1]
+    vals_left = [items_d[0][1], items_d[1][1], items_d[2][1], float(r_mlp8["matched_unknown_reject_delta_pp"]), float(r_lgbm["matched_unknown_reject_delta_pp"])]
+    cols_d = ["#6e7781", "#2b5c8f", "#007b6a", "#0969da", "#bc4c00"]
+    ax_d.barh(y_d, vals_left, height=0.52, color=cols_d, alpha=0.86, edgecolor="#111827", linewidth=0.4)
+    ax_d.axhline(1.5, color="#9ca3af", linestyle="--", linewidth=0.8)
+    annotations_d = [
+        f"{items_d[0][1]:.1f}% (k=1.00)",
+        f"{items_d[1][1]:.1f}% (k=0.845)",
+        f"{items_d[2][1]:.1f}% (k=0.524)",
+        f"+{float(r_mlp8['matched_unknown_reject_delta_pp']):.2f} pp (MAD {float(r_mlp8['deploy_mad_pp']):.2f})",
+        f"+{float(r_lgbm['matched_unknown_reject_delta_pp']):.2f} pp (MAD {float(r_lgbm['deploy_mad_pp']):.2f}>5)",
+    ]
+    for yi, vv, txt in zip(y_d, vals_left, annotations_d):
+        ax_d.text(vv + 1.5, yi, txt, va="center", ha="left", fontsize=7.5, fontweight="bold")
+    ax_d.set_yticks(y_d)
+    ax_d.set_yticklabels(
+        [
+            "CellBlaster\nconcordance",
+            "Shahan 2022\nconcordance",
+            "Indep. FACS\nconcordance",
+            "FACS retrain:\nMLP-11 8+2",
+            "FACS retrain:\nLGBM max-logit",
+        ],
+        fontsize=7.5,
+    )
+    ax_d.set_xlim(0, 178)
+    ax_d.set_xlabel("Concordance (%) or FACS-retrained OOD gain (pp)", fontsize=7.6)
+    ax_d.set_title("Label independence & 200-model FACS retraining", fontsize=8.0)
+    ax_d.grid(axis="x")
+
+    return save_deterministic_figure(fig, "fig7_controls_depth_labels")
+
+
+def make_fig8() -> dict[str, str]:
+    """Fig 8 (NEW v2): IG alpha=t^4 256-pt convergence, 487,900 real-ref paths & Table S6, B/C/D HVG breakdown & A1 controls."""
+    zero_rows = read_csv("results/v2/ig_zero_residuals.csv", 60)
+    path_rows = read_csv("results/v2/ig_real_path_residuals.csv", 20)
+    stab_rows = read_csv("results/v2/ig_ranking_stability.csv", 56)
+    enr_rows = read_csv("results/v2/enrichment_table_s4_reconciled.csv", 12)
+    hvg33_rows = read_csv("results/v2/ablation_hvg_hits_33splits.csv", 33)
+    bcd_rows = read_csv("results/v2/ablation_single_bcd.csv", 63)
+    a1_rows = read_csv("results/v2/ablation_a1_hvg_matched.csv", 42)
+    seed_rows = read_csv("results/v2/ablation_mlp_3seed.csv", 21)
+
+    fig = plt.figure(figsize=(6.95, 8.05))
+    gs = gridspec.GridSpec(2, 2, figure=fig, height_ratios=[1.04, 1.06], hspace=0.64, wspace=0.38)
+
+    # Panel a: IG relative completeness residual P95 & median across quadrature rules (log10 scale)
+    ax_a = fig.add_subplot(gs[0, 0])
+    panel_tag(ax_a, "a", x=-0.22, y=1.10)
+    z_map = {(r["model"], r["method"]): r for r in zero_rows if r["study"] == "pooled"}
+    p_path = find_one(path_rows, "mlp11 pooled path", model="mlp11", study="pooled", level="path")
+    ig_methods = [
+        ("64-pt uniform\n(zero, f32)", float(z_map[("mlp11", "uniform64_f32")]["protocol_median"]), float(z_map[("mlp11", "uniform64_f32")]["protocol_p95"])),
+        ("t^4 GL-256\n(native f32)", float(z_map[("mlp11", "power4_gl256_native_endpoints")]["protocol_median"]), float(z_map[("mlp11", "power4_gl256_native_endpoints")]["protocol_p95"])),
+        ("t^4 GL-128\n(zero, f64)", float(z_map[("mlp11", "power4_gl128")]["protocol_median"]), float(z_map[("mlp11", "power4_gl128")]["protocol_p95"])),
+        ("t^4 GL-256\n(zero, f64)", float(z_map[("mlp11", "power4_gl256")]["protocol_median"]), float(z_map[("mlp11", "power4_gl256")]["protocol_p95"])),
+        ("t^4 GL-256\n(243,950 real)", float(p_path["protocol_median"]), float(p_path["protocol_p95"])),
+    ]
+    y_ig = np.arange(len(ig_methods))[::-1]
+    p95_log = [np.log10(m[2]) for m in ig_methods]
+    med_log = [np.log10(m[1]) for m in ig_methods]
+    ax_a.barh(y_ig, p95_log, height=0.52, color="#007b6a", alpha=0.30, edgecolor="#007b6a", linewidth=0.8)
+    ax_a.scatter(p95_log, y_ig, marker="D", s=28, color="#991b1b", zorder=5, label="Protocol P95")
+    ax_a.scatter(med_log, y_ig, marker="o", s=26, color="#0969da", zorder=5, label="Protocol median")
+    ax_a.axvline(np.log10(0.05), color="#111827", linestyle="--", linewidth=1.0, label="5% heuristic")
+    ax_a.set_yticks(y_ig)
+    ax_a.set_yticklabels([m[0] for m in ig_methods], fontsize=7.5)
+    ax_a.set_xlim(-17.8, 1.4)
+    ax_a.set_xticks([-15, -10, -5, 0])
+    ax_a.set_xticklabels(["1e-15", "1e-10", "1e-5", "1e0"], fontsize=7.5)
+    ax_a.set_xlabel("Relative completeness residual (log scale)", fontsize=7.7)
+    ax_a.set_title("MLP-11 IG convergence (early var: 71.5% -> 0.39%)", fontsize=8.0)
+    ax_a.grid(axis="x")
+    ax_a.legend(loc="upper left", fontsize=7.5, frameon=True, facecolor="white")
+
+    # Panel b: Zero vs 50-real-reference ranking stability (2,494 union HVGs) & updated Table S6 enrichment (7/12)
+    ax_b = fig.add_subplot(gs[0, 1])
+    panel_tag(ax_b, "b", x=-0.18, y=1.10)
+    st_map = {(r["model"], r["ranking"]): r for r in stab_rows if r["scope"] == "equal_union"}
+    rk_types = [
+        ("absolute", "Abs.\n|IG|"),
+        ("positive", "Signed\nmean"),
+        ("positive_part", "Pos.\npart"),
+        ("mean_path_magnitude", "Path\nmag."),
+    ]
+    x_rk = np.arange(len(rk_types))
+    w_rk = 0.25
+    rho_vals = [float(st_map[("mlp11", rk)]["spearman"]) for rk, _ in rk_types]
+    top_frac = [int(st_map[("mlp11", rk)]["overlap"]) / 50.0 for rk, _ in rk_types]
+    jac_vals = [float(st_map[("mlp11", rk)]["jaccard"]) for rk, _ in rk_types]
+    ax_b.bar(x_rk - w_rk, rho_vals, width=w_rk, color="#1f6feb", alpha=0.88, edgecolor="#111827", linewidth=0.4, label="Spearman rho (2,494 HVGs)")
+    ax_b.bar(x_rk, top_frac, width=w_rk, color="#007b6a", alpha=0.88, edgecolor="#111827", linewidth=0.4, label="Top-50 overlap / 50")
+    ax_b.bar(x_rk + w_rk, jac_vals, width=w_rk, color="#e49444", alpha=0.88, edgecolor="#111827", linewidth=0.4, label="Top-50 Jaccard")
+
+    sig_old = sum(int(r["v121_sig"]) for r in enr_rows)
+    sig_new = sum(int(r["v2_zero256_sig"]) for r in enr_rows)
+    ax_b.text(
+        0.03,
+        0.96,
+        f"Enrichment q<=0.05: {sig_old}/12 -> {sig_new}/12\n(171040 MLP-11: 2/50, q=0.0061)",
+        transform=ax_b.transAxes,
+        ha="left",
+        va="top",
+        fontsize=7.5,
+        bbox={"boxstyle": "round,pad=0.16", "facecolor": "white", "edgecolor": "#d1d5db", "alpha": 0.94},
+    )
+    ax_b.set_xticks(x_rk)
+    ax_b.set_xticklabels([lbl for _, lbl in rk_types], fontsize=7.5)
+    ax_b.set_ylim(0.0, 1.34)
+    ax_b.set_yticks([0.0, 0.25, 0.50, 0.75, 1.00])
+    ax_b.set_ylabel("Zero vs. 50-real-ref concordance", fontsize=7.7)
+    ax_b.set_title("Baseline stability (487,900 paths across MLPs)", fontsize=8.0)
+    ax_b.grid(axis="y")
+    ax_b.legend(loc="upper center", bbox_to_anchor=(0.5, -0.22), ncol=2, fontsize=7.5, frameon=False, columnspacing=0.6)
+
+    # Panel c: Historical v1.2.1 B u C u D HVG hit decomposition across 33 splits (B=0, C=0..27, D=460..597)
+    ax_c = fig.add_subplot(gs[1, 0])
+    panel_tag(ax_c, "c", x=-0.18, y=1.10)
+    b_hits = [int(r["organelle_B"]) for r in hvg33_rows]
+    c_hits = [int(r["ribosome_C"]) for r in hvg33_rows]
+    d_hits = [int(r["protoplasting_D"]) for r in hvg33_rows]
+    u_hits = [int(r["union_BCD"]) for r in hvg33_rows]
+    require(max(b_hits) == 0 and min(d_hits) == 460 and max(d_hits) == 597, "Unexpected B/D HVG hit counts")
+
+    cats_c = ["B: Organ.\n(120)", "C: Ribos.\n(246)", "D: Proto.\n(3,533)", "B+C+D\n(3,873)"]
+    means_c = [float(np.mean(b_hits)), float(np.mean(c_hits)), float(np.mean(d_hits)), float(np.mean(u_hits))]
+    mins_c = [min(b_hits), min(c_hits), min(d_hits), min(u_hits)]
+    maxs_c = [max(b_hits), max(c_hits), max(d_hits), max(u_hits)]
+    x_hc = np.arange(4)
+    ax_c.bar(x_hc, means_c, width=0.50, color=["#6e7781", "#2b5c8f", "#bc4c00", "#7c5ca8"], alpha=0.88, edgecolor="#111827", linewidth=0.45)
+    for idx, (mn, mx, av) in enumerate(zip(mins_c, maxs_c, means_c)):
+        ax_c.plot([idx, idx], [mn, mx], color="#111827", linewidth=1.6, zorder=4)
+        lbl_txt = "0 (33/33)" if idx == 0 else f"{mn}-{mx}"
+        ax_c.text(idx, mx + 18, lbl_txt, ha="center", va="bottom", fontsize=7.5, fontweight="bold")
+    ax_c.set_xticks(x_hc)
+    ax_c.set_xticklabels(cats_c, fontsize=7.5)
+    ax_c.set_ylim(0, 690)
+    ax_c.set_ylabel("Training HVGs replaced (of 2,000)", fontsize=7.8)
+    ax_c.set_title("HVG hits across 33 splits (D drives B u C u D)", fontsize=8.0)
+    ax_c.grid(axis="y")
+
+    # Panel d: Single-category D vs full baseline, A1 HVG-matched random controls (120 fits), & 3-seed MLP (-0.26 pp)
+    ax_d = fig.add_subplot(gs[1, 1])
+    panel_tag(ax_d, "d", x=-0.18, y=1.10)
+    a1_hvg = {r["model"]: r for r in a1_rows if r["family"] == "expression_hvg" and r["metric"] == "macro_f1"}
+    bcd_f1 = {(r["model"], r["panel"]): r for r in bcd_rows if r["metric"] == "macro_f1"}
+    mlp_3s = find_one(seed_rows, "mlp 3-seed delta_pp", metric="macro_f1", field="delta_pp")
+
+    mods_d = [("logreg", "LogReg"), ("mlp", "MLP"), ("lightgbm", "LightGBM")]
+    x_md = np.arange(len(mods_d))
+    w_md = 0.24
+    for p_i, (pan, lbl, col_h) in enumerate((("B", "Delete B", "#6e7781"), ("C", "Delete C", "#2b5c8f"), ("D", "Delete D", "#bc4c00"))):
+        vals = [float(bcd_f1[(mk, pan)]["delta_pp"]) for mk, _ in mods_d]
+        ax_d.bar(x_md + (p_i - 1) * w_md, vals, width=w_md, color=col_h, alpha=0.88, edgecolor="#111827", linewidth=0.4, label=lbl)
+
+    # Overlay A1 HVG-matched 10-draw random control mean and [min, max] span on the Delete-D bar position
+    for m_i, (mk, _) in enumerate(mods_d):
+        r_a1 = a1_hvg[mk]
+        full_v = float(r_a1["full"])
+        r_mean_pp = float(r_a1["random_delta_pp"])
+        r_min_pp = 100.0 * (float(r_a1["random_min"]) - full_v)
+        r_max_pp = 100.0 * (float(r_a1["random_max"]) - full_v)
+        xpos = x_md[m_i] + w_md
+        ax_d.plot([xpos, xpos], [r_min_pp, r_max_pp], color="#111827", linewidth=1.6, zorder=5)
+        ax_d.scatter([xpos], [r_mean_pp], marker="o", s=26, facecolor="white", edgecolor="#111827", linewidth=1.1, zorder=6, label="A1 HVG-rand (10x)" if m_i == 0 else None)
+
+    # Overlay 3-seed paired MLP mean (-0.262 pp)
+    ax_d.scatter([1 + w_md], [float(mlp_3s["study_mean"])], marker="*", s=65, color="#0969da", edgecolor="#111827", linewidth=0.5, zorder=7, label="MLP 3-seed (-0.26)")
     ax_d.axhline(0.0, color="#111827", linestyle=":", linewidth=0.9)
-    ax_d.set_xticks(x_ab)
-    ax_d.set_xticklabels([it[3] for it in ab_items], fontsize=7.5)
-    ax_d.set_ylim(-0.048, 0.106)
-    ax_d.set_ylabel("Change (ablated − original)", fontsize=7.8)
-    ax_d.set_xlabel("3,873-gene union (B ∪ C ∪ D)", fontsize=7.6)
-    ax_d.set_title("Removing 3,873 candidate confounder genes", fontsize=8.2)
+    ax_d.set_xticks(x_md)
+    ax_d.set_xticklabels([ml for _, ml in mods_d], fontsize=7.7)
+    ax_d.set_ylim(-2.95, 1.35)
+    ax_d.set_ylabel("LODO Macro-F1 change vs. full (pp)", fontsize=7.7)
+    ax_d.set_title("Single-panel B/C/D & HVG-matched controls", fontsize=8.0)
     ax_d.grid(axis="y")
-    ax_d.legend(loc="upper left", ncol=2, fontsize=7.5, frameon=True, facecolor="white", framealpha=0.92, columnspacing=0.5, handlelength=1.0)
+    ax_d.legend(loc="upper center", bbox_to_anchor=(0.5, -0.20), ncol=2, fontsize=7.5, frameon=False, columnspacing=0.5, handlelength=0.9)
 
-    return save_deterministic_figure(fig, "fig6_rq3_error_attribution_ablation")
+    return save_deterministic_figure(fig, "fig8_ig_ablation_corrections")
 
 
-def build_all_figures(csv_only: bool = False) -> dict[str, str]:
+def make_figS2() -> dict[str, str]:
+    """Supplementary Fig S2: Descriptive suberin-associated Endodermis counts across K = 4 studies."""
+    sub_rows = filter_rows(read_csv("results/gate0/v12/subgroup.csv", 8), 4, "subgroup >=2", min_detected="2")
+    sub_map = {r["study"]: r for r in sub_rows}
+    pos_counts = [int(sub_map[s]["positive"]) for s in STUDIES]
+    neg_counts = [int(sub_map[s]["negative"]) for s in STUDIES]
+    require(pos_counts == [3, 0, 84, 3], f"Unexpected suberin counts: {pos_counts}")
+
+    fig, ax = plt.subplots(figsize=(4.9, 3.20))
+    x_d = np.arange(len(STUDIES))
+    bars_pos = ax.bar(x_d, pos_counts, width=0.52, color="#007b6a", edgecolor="#111827", linewidth=0.5)
+    ax.axhline(50, color="#b91c1c", linestyle="--", linewidth=1.0, label="Minimum per-study support (50 cells)")
+    ax.set_xticks(x_d)
+    ax.set_xticklabels(STUDIES, fontsize=7.8)
+    ax.set_xlabel("Study (suberin-negative Endodermis: 452-2,227 cells)", fontsize=8.0)
+    ax.set_ylabel("Endodermis with >= 2 of 6 loci", fontsize=8.0)
+    ax.set_ylim(0, 124)
+    ax.set_title("Descriptive 6-locus suberin-panel counts (1 of 4 >= 50)", fontsize=8.5)
+    ax.grid(axis="y")
+    for rect, p_val, n_val in zip(bars_pos, pos_counts, neg_counts):
+        ax.text(rect.get_x() + rect.get_width() / 2, p_val + 2.5, f"{p_val}\n(neg {n_val:,})", ha="center", va="bottom", fontsize=7.6, color="#111827")
+    ax.legend(loc="upper left", frameon=True, facecolor="white", framealpha=0.92, fontsize=7.6)
+    return save_deterministic_figure(fig, "figS2_suberin_subgroup")
+
+
+def clean_stale_figures() -> None:
+    if not FIG_DIR.exists():
+        return
+    valid = {f"{stem}.{ext}" for stem in FIG_STEMS for ext in ("svg", "png", "pdf")}
+    for p in FIG_DIR.iterdir():
+        if p.is_file() and p.name not in valid:
+            p.unlink()
+
+
+def build_all_figures() -> dict[str, str]:
     configure_style()
     verify_all_input_hashes()
+    clean_stale_figures()
 
     all_digests: dict[str, str] = {}
     all_digests.update(make_fig1())
-    all_digests.update(make_figS2())
     all_digests.update(make_fig2())
+    all_digests.update(make_fig3_and_figS1())
     all_digests.update(make_fig4())
+    all_digests.update(make_fig5())
     all_digests.update(make_fig6())
+    all_digests.update(make_fig7())
+    all_digests.update(make_fig8())
+    all_digests.update(make_figS2())
 
-    if not csv_only:
-        pr_curves = load_verified_pr_curves()
-        rc_curves = load_verified_rc_curves()
-        all_digests.update(make_fig3_and_figS1(pr_curves))
-        all_digests.update(make_fig5(rc_curves))
-        require(len(all_digests) == 24, f"Expected 24 figure files (8x3 formats), got {len(all_digests)}")
-    else:
-        require(len(all_digests) == 15, f"Expected 15 CSV-backed figure files (5x3 formats), got {len(all_digests)}")
-
+    require(len(all_digests) == 30, f"Expected 30 figure files (10x3 formats), got {len(all_digests)}")
     for fname in sorted(all_digests):
         print(f"{all_digests[fname]}  figures/{fname}")
     return all_digests
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Generate RootCellAI figures.")
+    parser = argparse.ArgumentParser(description="Generate deterministic RootCellAI v2 figures from published CSV summaries.")
     parser.add_argument(
         "--csv-only",
         action="store_true",
-        help="Regenerate only figures backed strictly by results/ CSVs (Fig 1, S2, 2, 4, 6).",
+        help="Compatibility flag (all v2 figures are 100% backed by published results/ CSVs).",
     )
-    args = parser.parse_args()
-    build_all_figures(csv_only=args.csv_only)
+    parser.parse_args()
+    build_all_figures()

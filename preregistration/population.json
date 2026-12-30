@@ -1,0 +1,57 @@
+{
+  "aggregate_appendices": {
+    "samples_prereg.csv": "68e8c5c9792dda5d368ac268ed2c4ebba09c1e37e9cc999d27cc07f20797e322",
+    "samples_prereg_k9.csv": "4bb964d91652e002101670e840bb9df0eead8af155feb0d718e47f89053e0220",
+    "scplantdb_ontology.csv": "54475ad03c72a693b77fe3ec6e2110d6ae21fe9da986522620b8d755ecdab91d",
+    "support_k9.csv": "7b61bc21f67534f107cc3b89de24e8eef52dbe99bf61b7e7279a7158be40a585"
+  },
+  "all_six": 261139,
+  "enabled": false,
+  "fits_on_new_studies": 0,
+  "manifest_sha256": "f7a62adc9402e4294ecbdb50a45bd85bab83c7227f3d47be3913fe1d0ff0ab85",
+  "new_libraries": 31,
+  "new_runs": 100,
+  "new_six": 208755,
+  "new_studies": [
+    "SRP166333",
+    "SRP169576",
+    "SRP267870",
+    "SRP285817",
+    "SRP394711"
+  ],
+  "ordered_cells_sha256": "aed3e99057a27a42f7f20500d7529637136190669bf6e063ec0cc65bb4de1e8f",
+  "outer_evaluations_on_new_studies": 0,
+  "overlap_sha256": "67f9dc614c4ee8d9f6b52259e3fb5cfbc19250fc6966d9d54649e8bf8c1810ca",
+  "preregistration_version": "1.0",
+  "primary_endo_applicable": 23,
+  "primary_rotations": 28,
+  "raw_agi_order_sha256": "ee888846f7c35dd3d3034be43636dee2caaa19ee463f6bdba08d76ab592ccd3c",
+  "registered_classes": [
+    "Columella",
+    "Cortex",
+    "Endodermis",
+    "Epidermis",
+    "LRC",
+    "Stele"
+  ],
+  "sample_table_unit": "physical library",
+  "samples_prereg_sha256": "68e8c5c9792dda5d368ac268ed2c4ebba09c1e37e9cc999d27cc07f20797e322",
+  "schema": "public-population-summary-v1.0",
+  "sensitivity_masks_sha256": {
+    "SRP169576": "2af069bd117152df07ec36d5024684a17ff1e0bea1173609b37bd64f6106509c",
+    "SRP267870": "eee650b527c4924c0b45ad823b860c5f8f11e73344db046564853bc44f0f8733",
+    "SRP394711": "cf68793f0018f62f4814c2fe4cdeca233cbda5cf55e227f9c9322faed475ee62"
+  },
+  "structural_missing_sha256": "3ac58059a546dc98d376bb70ac5efaf8517a7513aa46a9af8628bf606171060e",
+  "study_order": [
+    "SRP171040",
+    "SRP173393",
+    "SRP182008",
+    "SRP235541",
+    "SRP166333",
+    "SRP169576",
+    "SRP267870",
+    "SRP285817",
+    "SRP394711"
+  ]
+}

@@ -1,0 +1,100 @@
+{
+  "checks": [
+    "Validate the full packet in memory before writing.",
+    "Read a numeric compressed NPZ from disk and compare every field byte for byte.",
+    "Discard live heads and all feature and reference arrays before replay.",
+    "Read raw integers again (from SHA-256-verified H5AD sources or the 261,139-row verified unlabeled integer sparse count cache) and reconstruct from only the retained preprocessing state and heads.",
+    "Require original and regenerated SHA-256, dtype and shape on both views and all distances.",
+    "Commit by rename and write the bound receipt last. Stop on any failed comparison."
+  ],
+  "complete_heads": {
+    "lightgbm": [
+      "booster"
+    ],
+    "logreg": [
+      "coef",
+      "intercept"
+    ],
+    "mlp11": [
+      "stem.0.weight",
+      "stem.0.bias",
+      "stem.1.weight",
+      "stem.1.bias",
+      "main.weight",
+      "main.bias",
+      "skip.weight",
+      "head.0.weight",
+      "head.0.bias",
+      "head.3.weight",
+      "head.3.bias"
+    ]
+  },
+  "enabled": false,
+  "evidence": [
+    "model_sha256",
+    "dataset_sha256",
+    "ordered_rows_sha256",
+    "preprocessor_sha256",
+    "environment_sha256",
+    "recipe_sha256",
+    "input_sha256",
+    "original_sha256",
+    "regenerated_sha256",
+    "dtype",
+    "shape",
+    "reload_logits_match",
+    "distance_match"
+  ],
+  "fits_on_new_studies": 0,
+  "manifest_sha256": "f7a62adc9402e4294ecbdb50a45bd85bab83c7227f3d47be3913fe1d0ff0ab85",
+  "omit_only_after_replay": {
+    "lightgbm": [
+      "reference_pca",
+      "query_pca"
+    ],
+    "logreg": [
+      "reference_pca",
+      "query_pca"
+    ],
+    "mlp11": [
+      "reference_embedding",
+      "embedding"
+    ]
+  },
+  "outer_evaluations_on_new_studies": 0,
+  "permanent": {
+    "lightgbm": [
+      "pca_components",
+      "pca_mean",
+      "pca_singular",
+      "pca_variance",
+      "pca_variance_ratio",
+      "pca_noise",
+      "pca_raw"
+    ],
+    "logreg": [
+      "pca_components",
+      "pca_mean",
+      "pca_singular",
+      "pca_variance",
+      "pca_variance_ratio",
+      "pca_noise",
+      "pca_raw"
+    ],
+    "mlp11": [
+      "mahal_center",
+      "mahal_precision",
+      "mahal_mlp",
+      "mlp_l2"
+    ]
+  },
+  "policies": "retain all 156 directed inner OOF policy records once formal queue runs after target-host gate",
+  "preregistration_version": "1.0",
+  "roster_sha256": "aed3e99057a27a42f7f20500d7529637136190669bf6e063ec0cc65bb4de1e8f",
+  "schema": "rootcellai-expansion-compact-v1.0",
+  "storage_spec_canonical_sha256": "0b12535e370510b41205f04332692e19587e340f53a76ea6dd245953dd634d7f",
+  "target_host_gate_required": [
+    "environment_host.json",
+    "bitwise_receipt_host.json"
+  ]
+}

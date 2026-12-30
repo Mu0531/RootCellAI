@@ -1,59 +1,34 @@
 # RootCellAI
 
-**Do plant cell-type classifiers still work on data from another lab?**
+**Cross-Study Calibration, Unseen-Tissue Rejection Failure, and Multi-Source Label Sensitivity in Plant Single-Cell Annotation**
 
-Single-cell RNA sequencing measures gene activity cell by cell, and machine-learning models are increasingly used to identify each cell's type. These models are often tested on random splits, where training and test cells come from the same studies. RootCellAI asks what happens when the test study has never been seen, using 52,384 *Arabidopsis* root cells from four independent studies (labels from scPlantDB).
+Single-cell RNA sequencing (scRNA-seq) classifiers for plants are routinely evaluated on within-study random splits, where training and test cells share laboratory protocols, developmental sampling, and annotation pipelines. **RootCellAI (v2.0)** diagnoses how plant cell-type classifiers behave under progressively realistic cross-laboratory shifts across **52,384 closed-set *Arabidopsis thaliana* root cells** (`K = 4` diagnostic studies on `32,241` shared TAIR10/Araport11 AGI loci, plus `7,940` outside-closed-set cells), audits reference label provenance across four annotation sources including 200 independent FACS-retrained models, corrects three methodological interpretations from `v1.2.1`, and publishes a cryptographically locked preregistration (`v1.0`) for prospective nine-study validation (`K = 9`, `261,139` six-class cells; `0` outer-fold evaluations executed on the five expansion studies as of this release).
 
-- **Technical Report**: [report/RootCellAI_Report.pdf](report/RootCellAI_Report.pdf) ([Markdown](report/RootCellAI_Report.md) · [LaTeX](report/RootCellAI_Report.tex))
-- **Code & Data Guide**: [Reproducibility & Structure](#reproducibility-and-repository-structure) · [DATA.md](DATA.md) · [LICENSE](LICENSE)
-
----
-
-## Core Findings
-
-- **Random splits are optimistic.** Average Macro-F1 is 0.83–0.95 across models on random splits, but only 0.73–0.76 on unseen studies.
-- **Complex models lose most of their edge.** LightGBM beats a nearest-centroid baseline by 0.12 on random splits, but by only 0.04 on unseen studies.
-- **Set the confidence cutoff on held-out studies.** When aiming to accept 90% of cells, an MLP cutoff tuned on random folds accepts only 82% in a new study; one tuned on held-out training studies accepts 90–91%.
-- **The root cap is a weak spot.** Columella and lateral root cap cells are often confused, and the direction of the error differs between studies.
-
-![Figure 2: Random splits vs. unseen-study (LODO) Macro-F1, performance drop, and per-class LODO F1](figures/fig2_rq1_generalization.png)
+- **Technical Report (v2.0)**: [report/RootCellAI_Report.pdf](report/RootCellAI_Report.pdf) ([Markdown](report/RootCellAI_Report.md) · [LaTeX](report/RootCellAI_Report.tex))
+- **Locked `K = 9` Preregistration (`v1.0`)**: [preregistration/PROTOCOL_v2_EXPANSION_v1.0_PREREG_EN.md](preregistration/PROTOCOL_v2_EXPANSION_v1.0_PREREG_EN.md) · [preregistration/RootCellAI_v2_PREREG_v1.0_EN.zip](preregistration/RootCellAI_v2_PREREG_v1.0_EN.zip) ([Guide](preregistration/README.md))
+- **Data Governance & Reproducibility**: [DATA.md](DATA.md) · [Reproducibility & Repository Layout](#reproducibility-and-repository-layout) · [LICENSE](LICENSE)
 
 ---
 
-## Data and Experimental Design
+## Headline Findings (`v1.2.1` → `v2.0`)
 
-Five candidate *A. thaliana* root droplet scRNA-seq studies in scPlantDB (He et al., 2024) were audited before modeling; SRP330542 (Graeff et al., 2021) contained only brassinosteroid-perturbed libraries with no untreated wild-type controls and was excluded. Across the remaining four studies (9 Col-0 wild-type or developmental reporter libraries across 19 sequencing runs), 88,520 H5AD records were deduplicated and filtered (removing 14,764 mutant rows, 316 conflicting rows, and 13,116 consistent duplicates) to 60,324 QC-passing cells across 32,241 shared TAIR10/Araport11 AGI genes:
+1. **Within-study random splits inflate Macro-F1 by +0.105 to +0.191 (`RQ1`, `v1.2.1` GPU weights).** Four-study equal-mean Macro-F1 drops from `0.833–0.955` on 5-fold random splits to `0.728–0.764` under leave-one-study-out (LODO) evaluation (`MLP P0`: `0.940 → 0.755`; `LightGBM`: `0.955 → 0.764`). Cross-study errors concentrate in bidirectional `Columella ↔ LRC` confusion that reverses dominant direction across studies, while nearest-centroid matching leads unseen-study `Endodermis` F1 (`0.90`).
+2. **Held-out-study threshold selection stabilizes coverage; temperature scaling improves probability calibration (`RQ2`, `v1.2.1` GPU weights).** At a 90% coverage target, mean `|c − 0.90|` in percentage points across in-domain (`A`), inner-LODO scaled (`B`), and unscaled inner-LODO (`U`, `T = 1`) cutoffs is `4.6 / 3.1 / 1.9` (`LogReg`), `15.6 / 3.4 / 3.5` (`LightGBM`), `7.7 / 2.4 / 2.2` (`MLP P0`), and `9.4 / 2.8 / 2.4` (`MLP ensemble`). Inner-LODO temperature scaling (`B`) reduces `MLP P0` NLL from `1.66` (`U`) and `0.79` (`A`) to `0.63` (`B`) and 15-bin ECE from `0.17` (`0.166`) to `0.075`.
+3. **Neural softmax and L2-kNN dual gates fail to reject unseen root tissues across laboratories (`RQ3`, `v2` CPU-retrained exact 11-tensor `ResidualMLP`).** Across 24 leave-one-tissue × leave-one-study rotations (96 fits per model family), `MLP-11 MSP-B` rejects only **30.66%** of held-out unseen root tissue cells at matched 90% known-tissue acceptance (**26.09%** under locked inner-LODO deployment at **91.46%** known acceptance), misaccepting **69.34%** of unseen-tissue cells. Pre-specified L2-kNN + MSP dual gates `5+5` and `8+2` improve matched rejection by only **+1.07 pp** and **+2.84 pp** (`< +10.0 pp` decision threshold; **No-Go**; 16-tensor sensitivity control: `+0.46 / +1.58 pp`).
+4. **Dual-convention reporting, depth thinning, and multi-source label retraining expose hidden deployment risks (`RQ3`–`RQ4`).**
+   - Secondary `MLP-11 Mahalanobis` shrinks from `45.42%` matched rejection (`+14.77 pp`) to `34.63%` under locked deployment (`+8.53 pp`, known coverage `92.91%`) while widening matched `Endodermis` absolute coverage gap by `+2.32 pp > 2.0 pp` (not promoted).
+   - In external `GSE167135` leaf controls (`5,349` cells), the trivial `Detected AGIs` baseline alone rejects **58.27%** of guard cells under deployment (`2.90%` in deep `ATML1p` vs. `92.71%–96.42%` in shallow `TMMp`), warning against unstratified single-study cross-organ claims.
+   - Binomial UMI thinning of all `52,384` known-root cells to `10%` UMI induces **+20.91 pp** deployed false-rejection drift on `LightGBM -max(raw_logits)` (**+7.22 pp** on QC-retained `≥ 200`-gene cells), whereas at `TMMp` mesophyll median depth (`450` / `442` UMI) thinned root rejection is **19.47%** / **19.63%** vs. **92.31%** on same-depth `TMMp` leaf mesophyll.
+   - Multi-source auditing shows `CellBlaster` is **100.00% identical (`κ = 1.000`)** to `scPlantDB` on `48,532` shared 6-class cells (non-independent), `Shahan 2022` agrees on **87.75% (`κ = 0.845`)** across three reused libraries, and cluster-free FACS references (`PRJNA323955` + `GSE7631`) agree on **60.42% (`κ = 0.524`)**; across 200 FACS-retrained models, `MLP-11` dual gates remain No-Go (`+1.94 / +3.75 pp`), while `LightGBM -max(raw_logits)` retains `+13.59 pp` matched gain but breaches deployment coverage stability (`MAD = 7.86 pp > 5.0 pp`).
+5. **Three historical `v1.2.1` corrections.** (i) In `v1.2.1`'s 3,873-gene `B ∪ C ∪ D` deletion (`−0.0039` on `MLP P0`), organelle loci (`B`, 120) hit **0 HVGs in all 33/33 splits**, ribosomal loci (`C`, 246) hit `0–27` HVGs, and Denyer protoplasting loci (`D`, 3,533) hit `460–597` HVGs; single-panel `D` deletion beats 10/10 HVG-matched random deletions (`A1`) yet still changes 3-seed `MLP` LODO Macro-F1 by **−0.26 pp** relative to the unablated baseline (`LogReg −0.91 pp`, `LightGBM +0.41 pp`), showing no consistent cross-study gain over full features. (ii) Sparse 6-locus suberin-panel counts (`3 / 0 / 84 / 3`) are reported strictly descriptively without causal protoplasting claims. (iii) Replacing 64-step uniform midpoint IG (`14.1%` median / `75.8%` GPU [`67.2%` CPU] P95 residual) with `α = t^4` + 256-point Gauss–Legendre `float64` quadrature lowers `MLP-11` protocol residual P95 to **2.17 × 10⁻¹⁵** across `4,879` `Endodermis` cells (`3.81 × 10⁻⁷` native `float32` endpoint check) and `9.52 × 10⁻¹⁶` across `243,950` real-reference paths (`487,900` total paths across `MLP-11` and `MLP-16`; early `α ≤ 0.01` variation share `71.53% → 0.39%`; zero vs. real-reference Spearman `0.915` absolute / `0.601` signed, `40/50` Top-50 overlap), updating primary marker enrichment from `6/12` to **7/12** (`SRP171040` `MLP-11`: `2/50` [`AT1G16390`, `AT5G57620`], `q = 0.0061`).
 
-- **52,384 closed-set cells** across 6 major root tissues (`Columella`, `Cortex`, `Endodermis` [4,879 cells], `Epidermis`, `LRC`, `Stele`), evaluated across 33 fold-isolated partitions (5 stratified random folds, 4 outer leave-one-study-out [LODO] folds, 12 inner in-domain folds [A], and 12 inner held-out-study folds [B] with matched validation sizes).
-- **7,940 outside-closed-set cells** held out of training and threshold selection: 3,584 cell-cycle phase labels (`G2/M phase` 1,619, `S phase` 1,425, `G1/G0 phase` 540), 1,795 `Meristematic cell`, 1,393 `Unknow`, 911 unresolved `Root cap`, and 257 `Stem cell niche`.
-- **Suberin-associated Endodermis subgroup**: only 1 of 4 studies reached ≥ 50 positive cells (≥ 2 of 6 suberin genes detected; counts: 3, 0, 84, 3), so subgroup modeling was not run beyond descriptive counts (Supplementary Figure S2 in the report).
-
-| Study | Publication | H5AD Rows | Closed-Set n | Outside n | Ref. Endodermis (%) | Outer LODO Train N | Suberin ≥2/6 (+ / −) |
-|---|---|---:|---:|---:|---:|---:|---:|
-| SRP171040 | Ryu et al. (2019) | 33,956 | 20,631 | 549 | 2,230 (10.8%) | 31,753 | 3 / 2,227 |
-| SRP173393 | Denyer et al. (2019) | 13,252 | 7,750 | 3,514 | 452 (5.8%) | 44,634 | 0 / 452 |
-| SRP182008 | Zhang et al. (2019) | 13,514 | 11,877 | 1,637 | 854 (7.2%) | 40,507 | 84 / 770 |
-| SRP235541 | Wendrich et al. (2020) | 27,798 | 12,126 | 2,240 | 1,343 (11.1%) | 40,258 | 3 / 1,340 |
-| **Total** | **4 studies** | **88,520** | **52,384** | **7,940** | **4,879 (9.3% pooled)** | **33 folds (min 1,306)** | **1/4 ≥ 50 (not modeled)** |
-
-![Figure 1: Cohort selection with parallel closed-set and outside-set branches, tissue mix, and cross-study split sizes](figures/fig1_cohort_splits.png)
-
-*Scope note:* All metrics measure agreement with scPlantDB silver-standard annotations across four independent studies (K = 4).
+![Figure 6: Cross-study unseen-root-tissue OOD rejection benchmark across 24 leave-tissue x leave-study rotations](figures/fig6_ood_rejection_benchmark.png)
 
 ---
 
-## RQ1: Within-Study vs. Cross-Study Generalization
+## Retained Closed-Set Summary (`RQ1`–`RQ2`, `v1.2.1` GPU Weights)
 
-All five model configurations—Centroid, L2-regularized LogReg, LightGBM, single-seed MLP (MLP P0, seed 20261222), and 3-seed MLP ensemble—were trained with fold-isolated preprocessing: training-only top-2,000 HVG selection via Seurat v3 (`batch_key="study"`), CP10K + log1p normalization, and training-fitted z-score standardization clipped to ±10. Higher-capacity models gained the most over Centroid on random splits (+0.12 for LightGBM), yet most of that margin disappeared on unseen studies (+0.04 over Centroid).
-
-Per-class results highlight two contrasting patterns:
-
-- **Bidirectional root-cap confusion (Columella ↔ LRC):** Columella (mean LODO F1 0.42–0.51) and LRC (0.51–0.63) drove cross-study error, reversing dominant direction between studies (75–84% of Columella predicted as LRC in SRP171040 vs. 64–77% of LRC predicted as Columella in SRP173393) while showing mutual confusion in SRP182008 and SRP235541.
-- **Centroid leads Endodermis F1:** Across unseen studies, the nearest-centroid baseline achieved the highest mean Endodermis F1 (**0.90**, vs. 0.82–0.84 for LogReg, LightGBM, and MLP). Probabilistic models still ranked Endodermis well (average precision [AP] 0.90–0.94), with study-specific misclassification into Epidermis (13.5% in SRP173393), Cortex (13.3% in SRP182008), and Stele (22.0% in SRP235541) for MLP P0.
-
-*(Per-study confusion matrices and Endodermis precision–recall curves are in Figure 3 and Supplementary Figure S1 of the [technical report](report/RootCellAI_Report.pdf).)*
-
-| Model | Random F1 | LODO F1 | Drop (R−L) | LODO Endo AP | A \|c−0.90\| (pp) | B \|c−0.90\| (pp) | U \|c−0.90\| (pp) | B−A Endo Gap (pp) | B−A Sel. Risk (pp) |
+| Model (`v1.2.1` GPU provenance) | Random F1 | LODO F1 | Drop (R−L) | LODO Endo AP | A \|c−0.90\| (pp) | B \|c−0.90\| (pp) | U \|c−0.90\| (pp) | B−A Endo Gap (pp) | B−A Sel. Risk (pp) |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | Centroid | 0.833 | 0.728 | +0.105 | NA | NA | NA | NA | NA | NA |
 | LogReg | 0.920 | 0.753 | +0.167 | 0.900 | 4.6 | 3.1 | 1.9 | −1.5 | +2.6 |
@@ -61,102 +36,78 @@ Per-class results highlight two contrasting patterns:
 | MLP P0 (seed 20261222) | 0.940 | 0.755 | +0.185 | 0.909 | 7.7 | 2.4 | 2.2 | −0.26 | +3.0 |
 | MLP ensemble | 0.944 | 0.760 | +0.184 | 0.916 | 9.4 | 2.8 | 2.4 | −0.90 | +3.2 |
 
-*Note:* B − A was the original primary comparison. Mean `|c − 0.90|` is reported in percentage points (pp) across the 4 held-out studies (`results/gate3/locked.csv`).
+![Figure 2: Within-study random splits vs. unseen-study (LODO) Macro-F1, paired drop, and per-class LODO F1](figures/fig2_rq1_generalization.png)
 
 ---
 
-## RQ2: Calibration and Selective Threshold Transfer
+## Cross-Study Unseen-Tissue OOD Rejection & Controls (`RQ3`–`RQ4`, `v2` CPU Weights)
 
-For identical outer-LODO classifiers, we compared three calibration states using maximum softmax probability (MSP) cutoffs targeting 90% coverage:
+All OOD rejection metrics across the 24 leave-one-tissue × leave-one-study rotations are reported side by side under **Matched 90% known-tissue acceptance** and **Locked inner-LODO deployment**:
 
-- **In-domain scaling (A):** temperature $T$ and 90%-target MSP cutoff $\tau$ fitted on 3-fold stratified in-domain out-of-fold predictions of the 3 training studies.
-- **Held-out-study scaling (B):** $T$ and $\tau$ fitted on inner-LODO (leave-one-training-study-out) predictions of the same 3 training studies.
-- **Uncalibrated (U):** no temperature scaling ($T = 1$), with $\tau$ selected on the same held-out training studies (inner-LODO out-of-fold predictions, per `src/calibrate.py`).
+| Model & OOD Scorer (`24` rotations) | Role | AUROC | Matched-90% Rej. (%) | Δ vs. Own MSP-B (pp) | Deployed Known Acc. (%) | Deploy MAD (pp) | Deployed Rej. (%) | Status |
+|---|---|---:|---:|---:|---:|---:|---:|---|
+| `MLP-11 MSP-B` (exact `v1.2.1` arch.) | Baseline | 0.729 | 30.66 | +0.00 | 91.46 | 2.40 | 26.09 | Reference |
+| `MLP-11 L2-kNN + MSP (5+5)` | Primary gate | 0.734 | 31.72 | +1.07 | 91.32 | 2.32 | 27.08 | **No-Go** |
+| `MLP-11 L2-kNN + MSP (8+2)` | Primary gate | 0.740 | 33.50 | +2.84 | 91.05 | 2.35 | 29.61 | **No-Go** |
+| `MLP-16 L2-kNN + MSP (5+5 / 8+2)` | Arch. dev. ctrl | 0.741 / 0.743 | 31.68 / 32.80 | +0.46 / +1.58 | 90.71 / 90.32 | 2.58 / 2.55 | 27.74 / 30.16 | **No-Go** |
+| `MLP-11 Mahalanobis (128D)` | Secondary* | 0.791 | 45.42 | +14.77 | 92.91 | 3.96 | 34.63 | Not promoted* |
+| `LogReg MSP-B` | Aux. baseline | 0.755 | 34.28 | +0.00 | 93.16 | 3.16 | 24.26 | Reference |
+| `LightGBM MSP-B` | Aux. baseline | 0.798 | 47.48 | +0.00 | 87.44 | 4.10 | 51.03 | Reference |
+| `LightGBM -max(raw_logits)` | Exploratory** | 0.790 | 54.17 | +6.69 (+23.51 vs. MLP-11) | 89.71 | 3.01 | 55.24 | **Prereg. `K = 9`** |
 
-Comparing all three states separates two distinct effects:
+*\*Pre-specified secondary diagnostic score; shrinks under deployment and widens matched `Endodermis` absolute coverage gap by `+2.32 pp > 2.0 pp`.*  
+*\*\*Exploratory post-No-Go lead locked as the single confirmatory candidate in `preregistration/PROTOCOL_v2_EXPANSION_v1.0_PREREG_EN.md`.*
 
-1. **Coverage accuracy comes from choosing the cutoff on held-out studies, not from temperature scaling.** In-domain tuning (A) produced overly strict cutoffs (MLP P0 mean $\tau_A = 0.92$) and under-covered 4 of 4 unseen studies (mean coverage 82%, mean $|c - 0.90| = 7.7$ pp). Choosing $\tau$ on held-out training studies brought mean coverage error down to **2.4 pp under B** (mean coverage 91%) and **2.2 pp under U** (mean coverage 90%)—with the same pattern across every model (A / B / U: LogReg 4.6 / 3.1 / 1.9 pp, LightGBM 15.6 / 3.4 / 3.5 pp, MLP P0 7.7 / 2.4 / 2.2 pp, MLP ensemble 9.4 / 2.8 / 2.4 pp).
-2. **Temperature scaling improves probability calibration (NLL and ECE), not coverage error.** On MLP P0, held-out-study temperature scaling (B) reduced NLL from 1.66 (U) and 0.79 (A) to 0.63 (B), and reduced 15-bin ECE from 0.17 (U) and 0.13 (A) to 0.075 (B).
+![Figure 7: Permutations, GSE167135 ATML1p/TMMp depth confounding, known-root UMI thinning, and multi-source label audit](figures/fig7_controls_depth_labels.png)
 
-At a fixed equal 90% acceptance rate, B vs. A swapped only 51–66 cells per study in MLP P0 (< 0.75% of accepted cells), confirming that selective-acceptance differences stem mainly from threshold placement rather than score reordering. However, held-out-study calibration did not eliminate study-specific Endodermis coverage gaps (−8.8 to +6.5 pp under B; see Figure 5 in the [technical report](report/RootCellAI_Report.pdf)).
-
-![Figure 4: Reliability diagrams for MLP P0 and four-model U/A/B NLL, ECE, and Brier score comparison](figures/fig4_calibration_reliability.png)
-
----
-
-## RQ3: Error Modes, Attribution Limits, and Candidate Confounder Ablation
-
-Uncalibrated high confidence ($T = 1$, MSP ≥ 0.90) covered 92.8%–94.7% of closed-set cells in MLP P0 and included concentrated Endodermis disagreements (642 FP in SRP171040; 276 FN in SRP235541; 467 nearest-UMI matched pairs). Positive Top-50 Endodermis attribution lists met BH-FDR $q \le 0.05$ against the 6-gene Shahan et al. (2022) marker panel (A) in 6 of 12 tests. Because the marker panel and labels share sources, this is not independent validation. While native LightGBM TreeSHAP satisfied additive completeness within $1.0 \times 10^{-11}$, 64-step zero-baseline Integrated Gradients on MLP P0 had large completeness residuals (14.1% median, 75.8% P95 relative residual), so MLP attributions are reported only as qualitative reference.
-
-Deleting the 3,873-gene candidate confounder union (B ∪ C ∪ D: 120 organelle, 246 cytosolic 80S ribosomal, and 3,533 Denyer bulk protoplasting-induced genes) across all 33 folds (99 fits) lowered random-split F1 without consistently improving LODO Macro-F1, and the effect cannot be attributed to any single gene category.
-
-| Model | LODO Macro-F1 (orig → abl (Δ)) | LODO Endo AP (orig → abl (Δ)) | B−A \|c−0.90\| (orig → abl (Δ)) | B Endo Gap (orig → abl (Δ)) |
-|---|---|---|---|---|
-| LogReg | 0.753 → 0.744 (−0.0089) | 0.900 → 0.912 (+0.012) | −0.015 → −0.0046 (+0.011) | −0.022 → −0.014 (+0.0077) |
-| LightGBM | 0.764 → 0.764 (+0.00093) | 0.940 → 0.946 (+0.0061) | −0.122 → −0.107 (+0.015) | −0.067 → −0.050 (+0.017) |
-| MLP P0 (seed 20261222) | 0.755 → 0.751 (−0.0039) | 0.909 → 0.904 (−0.0047) | −0.053 → −0.029 (+0.023) | −0.021 → −0.0082 (+0.013) |
-| MLP ensemble | Not run | — | — | — |
-
-![Figure 6: High-confidence Endodermis errors, cross-split attribution stability, marker enrichment and IG error, and 3,873-gene confounder ablation](figures/fig6_rq3_error_attribution_ablation.png)
+![Figure 8: Converged MLP-11 Integrated Gradients (487,900 real-reference paths) and single-category B/C/D HVG-matched ablations](figures/fig8_ig_ablation_corrections.png)
 
 ---
 
-## Reproducibility and Repository Structure
+## Locked `K = 9` Study-Expansion Preregistration (`v1.0`)
 
-### What Is Directly Reproducible Here
+To evaluate `LightGBM -max(raw_logits)` vs. `MLP-11 MSP-B` prospectively without post-hoc selection, [`preregistration/`](preregistration/README.md) locks the cohort, preprocessing, single primary hypothesis, four simultaneous pass gates (`+10.0 pp` equal-study matched rejection gain across `S_new`, `≥ 4/5` `S_new` studies positive, risk `Δ ≤ +1.0 pp` and `Endodermis` abs. gap `Δ ≤ +2.0 pp`, and 7-fold inner-LODO deployed `MAD ≤ 5.0 pp`), and Target-Host Bitwise Parity Gate (`53/53` `AB/BA` permanent arrays `bitwise_equal == True` on `SRP171040 ↔ SRP173393` prior to unlocking `K = 9`):
 
-Because raw expression matrices (`data/`) and cell-level prediction/model arrays (`artifacts/`) are not redistributed (see [DATA.md](DATA.md)), this public repository directly supports:
+- **Protocol (`v1.0`)**: [`preregistration/PROTOCOL_v2_EXPANSION_v1.0_PREREG_EN.md`](preregistration/PROTOCOL_v2_EXPANSION_v1.0_PREREG_EN.md) (`SHA-256: 089766c5498219dd0d32ed7f5f5f6fc78a0eb2322ec910d70c14c73283cf6cc1`)
+- **Self-verifying bundle**: [`preregistration/RootCellAI_v2_PREREG_v1.0_EN.zip`](preregistration/RootCellAI_v2_PREREG_v1.0_EN.zip) (`SHA-256: 9d69e5581c16759d68f67ae7480ba686a50d2f745738bd0eb904cddd8b6372db`)
+- **Prior `S_new` exposure**: **0 outer-fold fits and 0 outer-fold metric evaluations** across `SRP166333`, `SRP169576`, `SRP267870`, `SRP285817`, and `SRP394711` (`31` libraries, `208,755` six-class cells; `28` primary rotations, `23` `Endodermis`-applicable rotations).
 
-1. **Release & summary-table verification** (Python 3.12 standard library only):
+---
+
+## Reproducibility and Repository Layout
+
+Because raw expression matrices (`data/`) and cell-level prediction/label tables (`artifacts/`) are not redistributed (see [DATA.md](DATA.md)), this repository directly supports:
+
+1. **Release, numerical, hygiene, and preregistration verification** (Python 3.12 standard library only):
    ```sh
    python -B scripts/check_release.py
-   # or via GNU Make:
-   make verify
    ```
-2. **Deterministic technical report rebuild** (Python 3.12 standard library + [Tectonic](https://tectonic-typesetting.github.io/) on `PATH` or via `TECTONIC=/path/to/tectonic`):
+2. **Deterministic regeneration of all 10 figure sets (`30` `.svg`/`.png`/`.pdf` files from published CSVs)**:
+   ```sh
+   python -B scripts/make_figures.py
+   ```
+3. **Deterministic technical report rebuild** (Python 3.12 standard library + [Tectonic](https://tectonic-typesetting.github.io/) on `PATH` or via `TECTONIC=/path/to/tectonic`):
    ```sh
    python -B scripts/build_report.py
-   # or via GNU Make:
-   make report
    ```
-3. **CSV-backed figure regeneration** (Figures 1, 2, 4, 6, and S2):
+4. **Synthetic unit & preregistered decision-engine tests**:
    ```sh
-   python -B scripts/make_figures.py --csv-only
-   ```
-4. **Synthetic unit & negative-control tests** (cross-platform Linux/Windows CPU; CUDA tests skip automatically without a GPU):
-   ```sh
+   python -B preregistration/test_decision.py
    python -B -m pytest tests -v -ra -p no:cacheprovider
    ```
 
-### Full Retraining & Curve-Based Figure Regeneration
+### Directory Overview
 
-Full end-to-end retraining and regeneration of Figures 3, 5, and S1 (`scripts/make_figures.py`, which reads local PR and risk-coverage curve arrays) require:
-
-1. Acquiring the four *A. thaliana* root H5AD matrices and marker tables from scPlantDB per [DATA.md](DATA.md) and exporting AGI sparse matrices with R (`src/data/export_agi.R`).
-2. Installing the Python environment from `pyproject.toml` / `uv.lock` (or using `Dockerfile` for CPU baselines; GPU MLP runs used PyTorch with CUDA).
-3. **Optional workspace provenance checks**: The training/calibration runners (`run_gate1.py`, `run_gate2.py`, `run_gate3.py`, `run_gate4_fits.py`, `src/tasks.py`) warn and skip checksum assertions when optional original-workspace files (such as `results/gate1/environment.json` or an original local Git history directory) are absent.
-
-### Repository Layout
-
-- **`report/`** — Technical report in PDF (`RootCellAI_Report.pdf`), Markdown, and LaTeX.
-- **`figures/`** — All 8 figure sets (`fig1`–`fig6`, `figS1`, and `figS2`) in `.svg`, 300 DPI `.png`, and vector `.pdf` (24 files).
-- **`results/`** — Published aggregate CSV summary tables across cohort auditing, classification, calibration/abstention, error review, attribution, and ablation.
-- **`configs/`** — Study manifests, ontology mapping (`cell_ontology_map.csv`), and marker/confounder gene lists.
-- **`data/metadata/samples.csv`** — Public GEO/SRA sample accession table (no raw counts or cell-level data).
-- **`src/`** — Core preprocessing, modeling, calibration, attribution, and evaluation modules.
-- **`scripts/`** — Report builder (`build_report.py`), release checker (`check_release.py`), figure generator (`make_figures.py`), and stage analysis scripts.
-- **`tests/`** — Synthetic unit and negative-control tests (no private data required).
-- **Root-level stage entrypoints** (kept at original paths for script compatibility):
-  - *Cohort audit & checks*: `gate0.py`, `gate0.cmd`, `check_counts.py`, `check_identity.py`, `check_duplicates.py`, `verify_gate0.py`
-  - *Classification, calibration & ablation runners*: `gate1.cmd`, `benchmark_gate1.py`, `run_gate1.py`, `run_gate2.py`, `run_gate3.py`, `run_gate4_fits.py`
+- **`report/`** — v2.0 technical report in PDF (`RootCellAI_Report.pdf`), Markdown, and LaTeX.
+- **`figures/`** — All 10 deterministic figure sets (`fig1`–`fig8`, `figS1`, `figS2`) in `.svg`, 300-DPI `.png`, and vector `.pdf` (`30` files, all text `≥ 7.5 pt`).
+- **`results/`** — Published aggregate CSV summaries: retained `v1.2.1` tables (`results/gate0..gate4/`) and `v2.0` OOD, permutation, leaf-depth, UMI-thinning, multi-source label, IG-quadrature, and controlled-ablation summaries (`results/v2/`, with `SHA256SUMS`).
+- **`preregistration/`** — Formal `v1.0` `K = 9` study-expansion preregistration protocol, 14 companion manifests/scripts, and self-verifying `RootCellAI_v2_PREREG_v1.0_EN.zip`.
+- **`configs/` & `data/metadata/`** — Study manifests, ontology map, verified AGI gene sets, and public SRA/GEO sample accessions.
+- **`src/`, `scripts/`, & `tests/`** — Core modeling/calibration/attribution modules, report/figure/release builders, and synthetic unit tests.
 
 ---
 
 ## Citation and License
 
-If you use this benchmark code or report, please cite:
-
-- **RootCellAI** — Mu Liang (2026). *Cross-Study Calibration and Cell-Type-Specific Reliability of Plant Single-Cell Annotation.*
-- **Source datasets & harmonization** — Ryu et al. (2019), Denyer et al. (2019), Zhang et al. (2019), Wendrich et al. (2020), and scPlantDB (He et al., 2024, *Nucleic Acids Research* 52(D1):D1629–D1638). Full bibliography in [report/RootCellAI_Report.pdf](report/RootCellAI_Report.pdf).
-
-Code and documentation in this repository are released under the **MIT License** ([LICENSE](LICENSE)). Underlying single-cell datasets and scPlantDB annotations remain subject to their original authors' and database terms and are not redistributed here; see [DATA.md](DATA.md).
+- **RootCellAI (v2.0)** — Mu Liang (2026). *Cross-Study Calibration, Unseen-Tissue Rejection Failure, and Multi-Source Label Sensitivity in Plant Single-Cell Annotation.*
+- **Code & Documentation License**: MIT License ([LICENSE](LICENSE)). Source scRNA-seq matrices and third-party annotations remain subject to original study and scPlantDB terms and are not redistributed; see [DATA.md](DATA.md).

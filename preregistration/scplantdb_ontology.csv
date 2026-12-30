@@ -1,0 +1,29 @@
+raw,tissue,scope
+Columella root cap,Columella,six
+Companion cell,Stele,six
+Lateral root cap,LRC,six
+Metaxylem,Stele,six
+Non-hair,Epidermis,six
+Pericycle,Stele,six
+Phloem,Stele,six
+Phloem parenchyma,Stele,six
+Phloem pole pericycle,Stele,six
+Phloem/Pericycle,Stele,six
+Protoxylem,Stele,six
+Root cortex,Cortex,six
+Root endodermis,Endodermis,six
+Root epidermis,Epidermis,six
+Root hair,Epidermis,six
+Root procambium,Stele,six
+Root stele,Stele,six
+Sieve element,Stele,six
+Xylem,Stele,six
+Xylem pole pericycle,Stele,six
+G1/G0 phase,,cycle
+G2/M phase,,cycle
+Lateral root primordia,,outside
+Meristematic cell,,transition
+Root cap,,parent
+S phase,,cycle
+Stem cell niche,,niche
+Unknow,,unmapped
