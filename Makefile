@@ -12,7 +12,7 @@ help:
 	@echo "RootCellAI targets:"
 	@echo "  make verify   Run standard-library release integrity, link, number, hygiene, and prereg checks"
 	@echo "  make report   Rebuild report/RootCellAI_Report.{md,tex,pdf} from published CSV summaries"
-	@echo "  make figs     Regenerate all 11 figure sets (33 files: fig1..fig9, figS1 & figS2) from CSVs"
+	@echo "  make figs     Regenerate all 12 figure sets (36 files: fig1..fig8, figS1..figS4) from CSVs"
 	@echo "  make data     Verify public sample metadata and print data acquisition guide"
 	@echo "  make test     Run synthetic unit/negative-control suite (requires ALLOW_SYNTHETIC_PYTEST=1)"
 

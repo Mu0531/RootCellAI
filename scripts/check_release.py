@@ -1,7 +1,7 @@
 """Standard-library release, numerical, hygiene, protocol, and K=9 checker for RootCellAI v2.0.0.
 
 Verifies using Python 3.12 standard library only:
-1. All 33 figure deliverables (11 stems x svg/png/pdf) exist with valid headers/dimensions and zero stale figures.
+1. All 36 figure deliverables (12 stems x svg/png/pdf) exist with valid headers/dimensions and zero stale figures.
 2. report/RootCellAI_Report.pdf exists, starts with %PDF-, and has an expected page count (15..24 pages).
 3. Every Python source file (.py) across the repository compiles cleanly without syntax errors.
 4. All relative Markdown links resolve across README.md, DATA.md, report/RootCellAI_Report.md,
@@ -46,14 +46,17 @@ FIG_STEMS = (
     "fig5_rq2_selective_transfer",
     "fig6_ood_rejection_benchmark",
     "fig7_controls_depth_labels",
-    "fig8_ig_ablation_corrections",
-    "fig9_k9_validation",
+    "fig8_k9_validation",
     "figS1_lgbm_confusion",
     "figS2_suberin_subgroup",
+    "figS3_threshold_switches",
+    "figS4_ig_ablation",
 )
 
 STALE_FIG_STEMS = (
     "fig6_rq3_error_attribution_ablation",
+    "fig8_ig_ablation_corrections",
+    "fig9_k9_validation",
 )
 
 MARKDOWN_LINK_DOCS = (
@@ -325,6 +328,7 @@ def check_core_numbers(errors: list[str]) -> None:
     sup_k9 = read_csv("preregistration/support_k9.csv")
 
     k9_dec = read_json("results/k9/decision.json")
+    k9_sens = read_json("results/k9/sensitivities.json")
     k9_a1 = read_json("preregistration/amendment1/amendment1_check.json")
 
     closed_total = sum(int(r["closed"]) for r in flow)
@@ -389,28 +393,28 @@ def check_core_numbers(errors: list[str]) -> None:
         "mlp_dev_b": dev_pp("mlp_20261222", "B"),
         "mlp_dev_u": dev_pp("mlp_20261222", "U"),
         "ens_dev_u": dev_pp("mlp_ens", "U"),
-        "mlp11_msp_matched": f"{100.0 * float(mlp11_msp['root_matched']):.2f}%",
-        "mlp11_msp_deployed": f"{100.0 * float(mlp11_msp['root_deployed']):.2f}%",
-        "mlp11_msp_dep_cov": f"{100.0 * float(mlp11_msp['deployed_coverage']):.2f}%",
-        "mlp11_gate5_gain": f"{float(mlp11_g5['unknown_reduction_pp']):+.2f}",
-        "mlp11_gate8_gain": f"{float(mlp11_g8['unknown_reduction_pp']):+.2f}",
-        "mlp11_mahal_matched": f"{100.0 * float(mlp11_mahal['root_matched']):.2f}",
-        "mlp11_mahal_deployed": f"{100.0 * float(mlp11_mahal['root_deployed']):.2f}",
-        "lgb_msp_matched": f"{100.0 * float(lgb_msp['root_matched']):.2f}",
-        "lgb_msp_deployed": f"{100.0 * float(lgb_msp['root_deployed']):.2f}",
-        "lgb_maxlogit_matched": f"{100.0 * float(lgb_mx['root_matched']):.2f}",
-        "lgb_maxlogit_deployed": f"{100.0 * float(lgb_mx['root_deployed']):.2f}",
-        "leaf_guard_detected_dep": f"{100.0 * float(det_leaf['Leaf guard cell_deployed']):.2f}%",
-        "thin_p010_all_drift": f"{float(thin_10_all['drift_pp']):+.2f}",
-        "thin_p010_ret_drift": f"{float(thin_10_ret['drift_pp']):+.2f}",
-        "thin_450_rej": f"{100.0 * float(thin_450['rejection']):.2f}%",
-        "thin_442_rej": f"{100.0 * float(thin_442['rejection']):.2f}%",
-        "tmmp_leaf_meso_rej": f"{100.0 * float(thin_450['leaf_rejection']):.2f}%",
-        "cellblaster_agree": f"{100.0 * float(ag_cb['agreement']):.2f}%",
-        "shahan_agree": f"{100.0 * float(ag_sh['agreement']):.2f}%",
-        "facs_agree": f"{100.0 * float(ag_bk['agreement']):.2f}%",
-        "facs_lgb_gain": f"{float(facs_lgb['matched_unknown_reject_delta_pp']):+.2f}",
-        "facs_lgb_mad": f"{float(facs_lgb['deploy_mad_pp']):.2f}",
+        "mlp11_msp_matched": f"{100.0 * float(mlp11_msp['root_matched']):.1f}%",
+        "mlp11_msp_deployed": f"{100.0 * float(mlp11_msp['root_deployed']):.1f}%",
+        "mlp11_msp_dep_cov": f"{100.0 * float(mlp11_msp['deployed_coverage']):.1f}",
+        "mlp11_gate5_gain": f"{float(mlp11_g5['unknown_reduction_pp']):+.1f}",
+        "mlp11_gate8_gain": f"{float(mlp11_g8['unknown_reduction_pp']):+.1f}",
+        "mlp11_mahal_matched": f"{100.0 * float(mlp11_mahal['root_matched']):.1f}",
+        "mlp11_mahal_deployed": f"{100.0 * float(mlp11_mahal['root_deployed']):.1f}",
+        "lgb_msp_matched": f"{100.0 * float(lgb_msp['root_matched']):.1f}",
+        "lgb_msp_deployed": f"{100.0 * float(lgb_msp['root_deployed']):.1f}",
+        "lgb_maxlogit_matched": f"{100.0 * float(lgb_mx['root_matched']):.1f}",
+        "lgb_maxlogit_deployed": f"{100.0 * float(lgb_mx['root_deployed']):.1f}",
+        "leaf_guard_detected_dep": f"{100.0 * float(det_leaf['Leaf guard cell_deployed']):.1f}%",
+        "thin_p010_all_drift": f"{float(thin_10_all['drift_pp']):+.1f}",
+        "thin_p010_ret_drift": f"{float(thin_10_ret['drift_pp']):+.1f}",
+        "thin_450_rej": f"{100.0 * float(thin_450['rejection']):.1f}%",
+        "thin_442_rej": f"{100.0 * float(thin_442['rejection']):.1f}%",
+        "tmmp_leaf_meso_rej": f"{100.0 * float(thin_450['leaf_rejection']):.1f}%",
+        "cellblaster_agree": f"{100.0 * float(ag_cb['agreement']):.1f}%",
+        "shahan_agree": f"{100.0 * float(ag_sh['agreement']):.1f}%",
+        "facs_agree": f"{100.0 * float(ag_bk['agreement']):.1f}%",
+        "facs_lgb_gain": f"{float(facs_lgb['matched_unknown_reject_delta_pp']):+.1f}",
+        "facs_lgb_mad": f"{float(facs_lgb['deploy_mad_pp']):.1f}",
         "mlp_3seed_d_delta": f"{float(mlp_3s_d['study_mean']):+.2f}",
         "ig_real_paths": "487,900",
         "enrichment_7_12": f"{sig_new}/12",
@@ -422,6 +426,10 @@ def check_core_numbers(errors: list[str]) -> None:
         "k9_c3_gap": f"{float(k9_dec['gap_delta_pp']):+.3f}",
         "k9_c4_mad": f"{float(k9_dec['locked_mad_pp']):.3f}",
         "k9_amend1_diff": f"{float(k9_a1['difference_pp']):+.3f}",
+        "k9_lab_cluster_gain": f"{float(k9_sens['laboratory_clusters']['rejection_improvement_pp']):+.3f}",
+        "k9_lab_cluster_gap": f"{float(k9_sens['laboratory_clusters']['gap_delta_pp']):+.3f}",
+        "k9_lab_cluster_mad": f"{float(k9_sens['laboratory_clusters']['locked_mad_pp']):.3f}",
+        "merged_rootcap_lgb_f1": "0.887",
         "k9_verdict": "unconfirmed",
         "prereg_md_sha_prefix": prereg_md_sha[:8],
         "prereg_zip_sha_prefix": prereg_zip_sha[:8],
@@ -438,13 +446,27 @@ def check_core_numbers(errors: list[str]) -> None:
         for name, token in expected_tokens.items():
             if token.lower() not in norm.lower():
                 errors.append(f"Core number '{name}' ({token}) missing in {rel}")
-        hex_stripped = re.sub(r"\\texttt\{|\}|\\allowbreak|\{|\}", "", norm)
+        hex_stripped = re.sub(r"\\texttt\{|\\allowbreak\s*|\{|\}", "", norm)
         if prereg_md_sha not in hex_stripped:
             errors.append(f"Full preregistration protocol SHA-256 missing in {rel}")
         if prereg_zip_sha not in hex_stripped:
             errors.append(f"Full preregistration zip SHA-256 missing in {rel}")
         if a1_zip_sha not in hex_stripped:
             errors.append(f"Full Amendment 1 zip SHA-256 missing in {rel}")
+
+    tex_path = ROOT / "report/RootCellAI_Report.tex"
+    if tex_path.exists():
+        tex_raw = tex_path.read_text(encoding="utf-8")
+        bibs = set(re.findall(r"\\bibitem\{([^}]+)\}", tex_raw))
+        cites: set[str] = set()
+        for grp in re.findall(r"\\cite\{([^}]+)\}", tex_raw):
+            cites.update(k.strip() for k in grp.split(",") if k.strip())
+        if len(bibs) != 38:
+            errors.append(f"Expected 38 bibliography entries in report/RootCellAI_Report.tex, found {len(bibs)}")
+        if bibs - cites:
+            errors.append(f"Uncited bibliography entries in report/RootCellAI_Report.tex: {sorted(bibs - cites)}")
+        if cites - bibs:
+            errors.append(f"Undefined citations in report/RootCellAI_Report.tex: {sorted(cites - bibs)}")
 
 
 def check_public_hygiene_and_csv_governance(errors: list[str]) -> tuple[int, int]:
@@ -480,6 +502,14 @@ def check_public_hygiene_and_csv_governance(errors: list[str]) -> tuple[int, int
         "31,910",
         "2,581",
         "+ +2.32",
+        "0.803–0.894",
+        "0.803--0.894",
+        "brassinosteroid-treated",
+        "300 trees",
+        "class_weight",
+        "public preregistration",
+        "prospective validation",
+        "AI Usage",
     )
 
     self_hygiene_scripts = {
