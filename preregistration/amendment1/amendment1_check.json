@@ -1,0 +1,61 @@
+{
+  "K_new": 5,
+  "amended_confirmed": false,
+  "contrast": "lightgbm:max_logit minus lightgbm:msp_b",
+  "difference_pp": 4.875102124125449,
+  "metric": "matched_unknown_reject",
+  "n_rotations": 28,
+  "per_study_pp": {
+    "SRP166333": 0.37555362482839033,
+    "SRP169576": 4.11607219325879,
+    "SRP267870": 5.668959316640662,
+    "SRP285817": 5.486720743967107,
+    "SRP394711": 8.728204741932295
+  },
+  "rounding_bound_pp": 0.0,
+  "strictly_greater_than_3pp": true,
+  "v1_0_confirmed": false,
+  "v1_0_criteria": [
+    true,
+    true,
+    false,
+    true
+  ],
+  "v1_0": {
+    "K_new": 5,
+    "confirmed": false,
+    "criteria": [
+      true,
+      true,
+      false,
+      true
+    ],
+    "gap_delta_pp": 2.0169536032657014,
+    "locked_mad_pp": 4.640287224643717,
+    "n_endo_applicable": 23,
+    "n_rotations": 28,
+    "per_study_pp": {
+      "SRP166333": 8.587001175122795,
+      "SRP169576": 15.815249808116349,
+      "SRP267870": 17.048793465575244,
+      "SRP285817": 17.395449125901948,
+      "SRP394711": 23.114297946620717
+    },
+    "positive": 5,
+    "rejection_improvement_pp": 16.39215830426741,
+    "required": 4,
+    "risk_delta_pp": -0.24024902230838446,
+    "secondary_study_equal_gap_pp": 2.061777393586885
+  },
+  "exact_difference_pp_fraction": "124961333113460371078535487642282680159586751113125578234864926619/25632557007383175029913234984425723319957340109073593599428334800",
+  "difference_pp_decimal_35_digits": "4.8751021241254486943076144360724735",
+  "adapter_used": false,
+  "strict_threshold_pp": 3,
+  "checker_sha256": "2ecacd4223ce6bd963df110bf946404b4aaf16c9189f4306b599a25dceec8cd7",
+  "timestamped_zip_sha256": "0a902e86bcc2166d0764226a321886e894141e0e3c688b5918765d078cc45af0",
+  "input_sha256": {
+    "rotations.csv": "13f254077d67e5d6b9a9415e6c6668f6d4506f593b06da00e162b14d420be78f",
+    "primary_exact.csv": "321eca592d58b73a61d76facec022d6ab710a0c53642fd653b3c8b96f3b5b962",
+    "decision.json": "5079c26cee0279d930da659e1bccc32855fce9daa48d31612a211d1e70510d5a"
+  }
+}

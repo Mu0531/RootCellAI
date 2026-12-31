@@ -1,3 +1,12 @@
 *.html linguist-generated=true
+preregistration/** text eol=lf
+results/v2/** text eol=lf
+results/k9/** text eol=lf
+report/*.md text eol=lf
+report/*.tex text eol=lf
+*.svg text eol=lf
 *.pdf binary
 *.png binary
+*.zip binary
+*.tsq binary
+*.tsr binary
