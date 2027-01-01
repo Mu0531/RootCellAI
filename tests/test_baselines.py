@@ -1,17 +1,41 @@
 """Test the baseline classifiers with synthetic counts."""
+from importlib.metadata import version
+import os
+import platform
+
 import numpy as np
 import pytest
 
+from src import tasks
 from src.evaluate import check_probabilities, classify, probabilities
 from src.fold_data import check_scope, preprocess, read_counts, read_packet
 from src.baselines_inputs import save_packet
-from src.records import CLASSES, key, read_json
-from src.runtime import cuda_available, digest
+from src.records import CLASSES, key, read_json, save
+from src.runtime import ROOT, THREAD_ENV, cuda_available, digest
 from src.tasks import dispatch
 from src.verify_results import verify_classification
 
 WIDTH = 2140
 SIZE = 96
+
+
+@pytest.fixture
+def synthetic_environment(tmp_path, monkeypatch):
+    """Keep synthetic run records separate from data analysis and test the real lock check."""
+    path = tmp_path / "environment.json"
+    record = {
+        "scope": "synthetic tests",
+        "python": platform.python_version(),
+        "packages": {name: version(name) for name in
+                     ("numpy", "scipy", "scikit-learn", "scikit-misc", "lightgbm")},
+        "threads": {key: os.getenv(key) for key in THREAD_ENV},
+        "lock_sha256": digest(ROOT / "uv.lock"),
+    }
+    save(path, record)
+    monkeypatch.setattr(tasks, "ENVIRONMENT_PATH", path)
+    monkeypatch.setattr(tasks, "WORKER_LOGS", tmp_path / "logs")
+    monkeypatch.setattr(tasks, "DISPATCH_LOCK", tmp_path / "dispatch.lock")
+    return record
 
 
 def make_fixture(root, perturb="original"):
@@ -121,14 +145,24 @@ def test_metrics_edge_cases():
         verify_classification(dict(report, macro_f1=5), ids, y, ids, raw, CLASSES, "logreg")
 
 
+def test_rejects_changed_environment_lock(tmp_path, synthetic_environment):
+    source, data = make_fixture(tmp_path)
+    kwargs, _ = prepare(tmp_path, source, data, "centroid")
+    save(tasks.ENVIRONMENT_PATH, dict(synthetic_environment, lock_sha256="0" * 64))
+    with pytest.raises(ValueError, match="Environment lock changed"):
+        dispatch(**kwargs)
+    assert not kwargs["directory"].exists()
+
+
 @pytest.mark.parametrize("model", ["centroid", "logreg", "lgbm", "mlp"])
-def test_pipeline_and_restart(tmp_path, model):
+def test_pipeline_and_restart(tmp_path, model, synthetic_environment):
     if model == "mlp" and not cuda_available():
         pytest.skip("CUDA GPU not available")
     source, data = make_fixture(tmp_path)
     kwargs, q = prepare(tmp_path, source, data, model)
     folder, action = dispatch(**kwargs)
     assert action == "ran"
+    assert read_json(folder / "metadata.json")["environment"] == synthetic_environment
     fitted = load_fit(folder)
     report = classify(fitted["ids"], fitted["scores"], data["ids"][q], data["y"][q], model)
     verify_classification(report, fitted["ids"], data["y"][q], data["ids"][q],
@@ -152,7 +186,7 @@ def test_pipeline_and_restart(tmp_path, model):
               for k in fitted if k.startswith("model_") or k == "scores"))
 
 
-def test_blind_holdout_perturbation_and_inner_oof(tmp_path):
+def test_blind_holdout_perturbation_and_inner_oof(tmp_path, synthetic_environment):
     runs = []
     for variant in ("original", "labels", "expression"):
         root = tmp_path / str(variant)

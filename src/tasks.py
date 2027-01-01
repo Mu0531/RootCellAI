@@ -16,6 +16,10 @@ from .baselines_models import PARAMS
 from .records import completed, key, now, read_json, save, validate_arrays
 from .runtime import ROOT, SEED, check_env, digest, peak_memory_bytes, require
 
+ENVIRONMENT_PATH = ROOT / "results/baselines/environment.json"
+WORKER_LOGS = ROOT / "logs"
+DISPATCH_LOCK = ROOT / "artifacts/baselines.lock"
+
 
 def revision():
     git = shutil.which("git")
@@ -45,9 +49,8 @@ def resources(benchmark):
 @contextmanager
 def serial():
     # A second launcher cannot enter while a worker is alive.
-    lock_path = ROOT / "artifacts/baselines.lock"
-    lock_path.parent.mkdir(parents=True, exist_ok=True)
-    with lock_path.open("a+b") as stream:
+    DISPATCH_LOCK.parent.mkdir(parents=True, exist_ok=True)
+    with DISPATCH_LOCK.open("a+b") as stream:
         if os.name == "nt":
             import msvcrt
             stream.seek(0)
@@ -78,10 +81,9 @@ def _dispatch(directory, model, source, train, inputs, design, outer,
     check_env()
     bench = design == "benchmark"
     require(bench == (query is None), "Benchmark cannot receive a held-out query")
-    env_path = ROOT / "results/baselines/environment.json"
     lock_path = ROOT / "uv.lock"
-    if env_path.exists():
-        baseline = read_json(env_path)
+    if ENVIRONMENT_PATH.exists():
+        baseline = read_json(ENVIRONMENT_PATH)
         if lock_path.exists():
             require(baseline["lock_sha256"] == digest(lock_path), "Environment lock changed")
         else:
@@ -123,7 +125,7 @@ def _dispatch(directory, model, source, train, inputs, design, outer,
         require(not (folder / "fit.npz").exists(), "Uncertified ablation fit")
     request = folder / f"request-{attempt}.json"
     cmd = [sys.executable, "-m", "src.train", str(request)]
-    log = ROOT / "logs" / f"{label}-{attempt}.log"
+    log = WORKER_LOGS / f"{label}-{attempt}.log"
     log.parent.mkdir(parents=True, exist_ok=True)
     job = dict(task=task, config=config, environment=baseline, source=str(source.resolve()),
                train=str(train.resolve()), query=str(query.resolve()) if query else None,
