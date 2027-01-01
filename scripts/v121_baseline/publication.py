@@ -1,4 +1,4 @@
-"""Build every private report table and narrative value from authenticated local outputs."""
+"""Reconstruct the four-study diagnostic tables using the original report templates."""
 from statistics import fmean
 from pathlib import Path
 from collections import defaultdict
@@ -12,8 +12,8 @@ from rootcellai.cohort import STUDIES,LABELS
 
 SOURCE=OUT/"report_source"
 REPORT=OUT/"report_v2"
-PREFIX="PHASE1_BENCHMARK_v2"
-TEXT=read(SOURCE/"zh.json")
+PREFIX="FourStudyBenchmark"
+TEXT=read(SOURCE/"labels.json")
 COPY=read(SOURCE/"phrases.json")
 MODELS=("mlp11","mlp16","lightgbm","logreg")
 MLPS=MODELS[:2]
@@ -548,7 +548,7 @@ class Report:
     def build(self):
         for step in (self.overview,self.roots,self.controls,self.integrals,self.stability,self.verification):
             step()
-        text=(SOURCE/"report.zh.md.in").read_text("utf8")
+        text=(SOURCE/"report.md.in").read_text("utf8")
         tokens=set(re.findall(r"\{\{([a-z0-9_]+)\}\}",text))
         require(tokens==set(self.fields)|set(self.tables)|{"cards"},
                ("Template inventory",tokens.symmetric_difference(set(self.fields)|set(self.tables)|{"cards"})))

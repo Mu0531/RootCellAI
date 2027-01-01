@@ -95,14 +95,14 @@ def migration():
     with ThreadPoolExecutor(max_workers=4) as pool:
         list(pool.map(verify,rows))
     m=validate_anchor()
-    verify0=ROOT/"artifacts/phase1b_stage0b/verification.json"
+    verify0=ROOT/"artifacts/sensitivity_cohort/verification.json"
     sig=load(verify0)["sha256"]
-    require(len(sig)==93,"Stage 0B")
+    require(len(sig)==93,"Cohort verification")
     check(sig)
     sums=prereg()
     require(m["K9_rotations"]==52 and m["n_new_six"]==208755,"Population")
-    return dict(files=737,verified=737,migration_sha256=sha(MIG),stage0b_verified=93,
-        stage0b_index=sha(verify0),manifest=MAN_SHA,overlap=OVER_SHA,ordered_cells=ROW_SHA,
+    return dict(files=737,verified=737,migration_sha256=sha(MIG),cohort_verified=93,
+        cohort_index=sha(verify0),manifest=MAN_SHA,overlap=OVER_SHA,ordered_cells=ROW_SHA,
         prereg=sums,sha256sums=sha(PUB/"SHA256SUMS"))
 
 def validate_host():

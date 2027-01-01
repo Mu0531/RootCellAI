@@ -109,7 +109,7 @@ def union(i):
     counts=dataset(c,np.flatnonzero(c.study!=i))
     with (ROOT/"configs/agi_features.csv").open() as f:
         axis={r["h5ad_id"]:int(r["agi_col0"]) for r in csv.DictReader(f)}
-    with (PUBLIC/"configs/gate4/union.csv").open() as f:
+    with (PUBLIC/"configs/attribution/union.csv").open() as f:
         exclude=[axis[r["agi"]] for r in csv.DictReader(f)]
     assert len(set(exclude))==3873
     return dict(genes=legacy.select_features(counts,counts.ids,exclude=exclude))

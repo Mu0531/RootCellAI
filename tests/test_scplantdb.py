@@ -1,4 +1,4 @@
-"""Gate 0 checks for the scPlantDB-only cohort. No expression fitting."""
+"""Check eligibility and barcode handling in the scPlantDB cohort."""
 import unittest
 
 import pandas as pd

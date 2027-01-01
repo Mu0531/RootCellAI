@@ -1,4 +1,4 @@
-"""Native raw-score attribution, fixed ranking and D36 enrichment."""
+"""Native raw-score attribution, fixed ranking and marker enrichment."""
 import numpy as np
 from scipy.stats import hypergeom, spearmanr
 

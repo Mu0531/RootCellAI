@@ -1,25 +1,4 @@
-"""Standard-library release, numerical, hygiene, protocol, and K=9 checker for RootCellAI v2.2.0.
-
-Verifies using Python 3.12 standard library only:
-1. All 42 figure deliverables (14 stems x svg/png/pdf) exist with valid headers/dimensions and zero stale figures.
-2. report/RootCellAI_Report.pdf exists, starts with %PDF-, and has an expected page count (15..24 pages).
-3. Every Python source file (.py) across the repository compiles cleanly without syntax errors.
-4. All relative Markdown links resolve across README.md, DATA.md, report/RootCellAI_Report.md,
-   preregistration/README.md, preregistration/PROTOCOL_v2_EXPANSION_v1.0_PREREG_EN.md,
-   preregistration/amendment1/README.md, and preregistration/amendment1/AMENDMENT_1_2026-12-30.md.
-5. Core headline numbers across K=4 (generalization, calibration, OOD, positive controls, GSE167135 leaf
-   depth confounding, UMI thinning, multi-source label audit + 200-model FACS retraining, B/C/D HVG
-   decomposition, converged 256-pt IG across 487,900 real paths) and K=9 (four primary criteria,
-   Amendment 1 +4.875 pp, 30,766 shared loci, unconfirmed verdict, and frozen SHA-256 digests) match CSVs/JSONs.
-6. Repository-wide public hygiene & non-redistribution governance: zero Chinese characters, zero private
-   usernames or local drive paths/URIs, zero internal handoff doc names, zero hand-written gene symbols
-   bracketed after AGI IDs, zero cell-level tables/columns across all CSVs, zero obsolete P0/P2/P3 errors,
-   and clean zip-member scanning of both preregistration ZIP archives.
-7. Cryptographic SHA-256 verification of results/v2/SHA256SUMS, results/k9/SHA256SUMS (confirming excluded
-   private/Chinese files are absent), preregistration/SHA256SUMS, preregistration/RootCellAI_v2_PREREG_v1.0_EN.zip
-   (all 15 members), preregistration/amendment1/SHA256SUMS, preregistration/amendment1/amendment1_bundle.zip,
-   plus execution of preregistration/test_decision.py and preregistration/amendment1/amendment1_check.py.
-"""
+"""Verify the published summaries, figures, tables, analyses and protocol with Python 3.12."""
 from __future__ import annotations
 
 import csv
@@ -37,6 +16,8 @@ import zipfile
 import zlib
 
 ROOT = Path(__file__).resolve().parents[1]
+if __name__ == "__main__" and str(ROOT / "scripts") not in sys.path:
+    sys.path.insert(0, str(ROOT / "scripts"))
 
 FIG_STEMS = (
     "fig1_lgbm_confusion",
@@ -76,7 +57,13 @@ STALE_FIG_STEMS = (
 
 MARKDOWN_LINK_DOCS = (
     "README.md",
+    "RESULTS.md",
+    "ANALYSIS.md",
     "DATA.md",
+    "protocols/four-study.md",
+    "rootcell-annotate/README.md",
+    "scripts/exploratory_v1/README.md",
+    "tables/README.md",
     "report/RootCellAI_Report.md",
     "preregistration/README.md",
     "preregistration/PROTOCOL_v2_EXPANSION_v1.0_PREREG_EN.md",
@@ -86,6 +73,8 @@ MARKDOWN_LINK_DOCS = (
 
 PUBLIC_PROSE_DOCS = (
     "README.md",
+    "RESULTS.md",
+    "ANALYSIS.md",
     "DATA.md",
     "LICENSE",
     "Makefile",
@@ -101,6 +90,8 @@ PUBLIC_PROSE_DOCS = (
 
 UPDATED_V2_PROSE_DOCS = (
     "README.md",
+    "RESULTS.md",
+    "ANALYSIS.md",
     "DATA.md",
     "report/RootCellAI_Report.md",
     "report/RootCellAI_Report.tex",
@@ -124,12 +115,6 @@ EXPECTED_PREREG_ZIP_MEMBERS = (
     "score_lock.py",
     "test_decision.py",
     "bitwise_receipt.json",
-)
-
-EXPECTED_K9_EXCLUDED = (
-    "verification.json",
-    "FINAL_K9_REPORT_CN.md",
-    "ENGINEERING_TURBO_NOTE.md",
 )
 
 EXPECTED_AMENDMENT1_ZIP_SHA256 = "0a902e86bcc2166d0764226a321886e894141e0e3c688b5918765d078cc45af0"
@@ -171,11 +156,21 @@ TEXT_EXTENSIONS = {
     ".toml",
     ".txt",
     ".sh",
+    ".cmd",
+    ".ps1",
+    ".cpp",
+    ".cu",
+    ".r",
+    ".svg",
+    ".lock",
 }
 
 TEXT_FILENAMES = {
     "Makefile",
     "Dockerfile",
+    ".gitattributes",
+    ".dockerignore",
+    ".gitignore",
     "LICENSE",
     "SHA256SUMS",
 }
@@ -197,7 +192,7 @@ def read_csv(rel_path: str) -> list[dict[str, str]]:
         return list(csv.DictReader(handle))
 
 
-def read_json(rel_path: str) -> dict:
+def read_json(rel_path: str) -> dict | list:
     path = ROOT / rel_path
     if not path.exists():
         raise FileNotFoundError(f"Missing JSON: {rel_path}")
@@ -314,25 +309,30 @@ def check_markdown_links(errors: list[str]) -> int:
         text = md_path.read_text(encoding="utf-8")
         for match in link_re.finditer(text):
             raw_target = match.group(1).strip()
-            if raw_target.startswith(("http://", "https://", "mailto:", "#")):
+            if raw_target.startswith(("http://", "https://", "mailto:")):
                 continue
-            target_no_anchor = raw_target.split("#", 1)[0].strip()
-            if not target_no_anchor:
-                continue
-            resolved = (md_path.parent / target_no_anchor).resolve()
+            target, _, anchor = raw_target.partition("#")
+            resolved = (md_path.parent / target).resolve() if target else md_path
             checked += 1
-            if not resolved.exists():
+            if not resolved.is_relative_to(ROOT) or not resolved.exists():
                 errors.append(f"Broken link in {rel}: {raw_target}")
+                continue
+            if anchor and resolved.suffix == ".md":
+                source = resolved.read_text(encoding="utf-8")
+                headings = re.findall(r"^#{1,6}\s+(.+)$", source, re.M)
+                slugs = {re.sub(r"[^\w -]", "", h.lower()).replace(" ", "-") for h in headings}
+                if anchor not in slugs and f'id="{anchor}"' not in source:
+                    errors.append(f"Missing heading in {rel}: {raw_target}")
     return checked
 
 
 def check_core_numbers(errors: list[str]) -> None:
-    flow = read_csv("results/gate0/v12/flow.csv")
-    g0_cls = read_csv("results/gate0/v12/classes.csv")
-    g2_study = read_csv("results/gate2/classification/study.csv")
-    g2_class = read_csv("results/gate2/classification/class.csv")
-    g3_locked = read_csv("results/gate3/locked.csv")
-    g3_sum = read_csv("results/gate3/summary.csv")
+    flow = read_csv("results/cohort_audit/v12/flow.csv")
+    cohort_counts = read_csv("results/cohort_audit/v12/classes.csv")
+    classification_by_study = read_csv("results/neural_models/classification/study.csv")
+    classification_by_class = read_csv("results/neural_models/classification/class.csv")
+    fixed_thresholds = read_csv("results/calibration/locked.csv")
+    calibration_summary = read_csv("results/calibration/summary.csv")
 
     v2_crit = read_csv("results/v2/ood_criteria.csv")
     v2_dual = read_csv("results/v2/ood_dual_matrix.csv")
@@ -350,21 +350,21 @@ def check_core_numbers(errors: list[str]) -> None:
 
     closed_total = sum(int(r["closed"]) for r in flow)
     outside_total = sum(int(r["outside_closed"]) for r in flow)
-    endo_total = sum(int(r["Endodermis"]) for r in g0_cls)
+    endo_total = sum(int(r["Endodermis"]) for r in cohort_counts)
 
-    mlp_s = find_one(g2_study, study="equal_mean", model="mlp_20261222")
-    lgb_s = find_one(g2_study, study="equal_mean", model="lgbm")
+    mlp_s = find_one(classification_by_study, study="equal_mean", model="mlp_20261222")
+    lgb_s = find_one(classification_by_study, study="equal_mean", model="lgbm")
     studies = ("SRP171040", "SRP173393", "SRP182008", "SRP235541")
     centroid_endo = statistics.mean(
         float(r["f1"])
-        for r in g2_class
+        for r in classification_by_class
         if r["model"] == "centroid" and r["design"] == "LODO" and r["study"] in studies and r["label"] == "Endodermis"
     )
-    mlp_nll_a = find_one(g3_sum, table="calibration", model="mlp_20261222", state="A", metric="nll")
-    mlp_nll_b = find_one(g3_sum, table="calibration", model="mlp_20261222", state="B", metric="nll")
+    mlp_nll_a = find_one(calibration_summary, table="calibration", model="mlp_20261222", state="A", metric="nll")
+    mlp_nll_b = find_one(calibration_summary, table="calibration", model="mlp_20261222", state="B", metric="nll")
 
     def dev_pp(model: str, state: str) -> str:
-        vals = [float(r["deviation"]) for r in g3_locked if r["model"] == model and r["state"] == state]
+        vals = [float(r["deviation"]) for r in fixed_thresholds if r["model"] == model and r["state"] == state]
         return f"{100.0 * statistics.mean(vals):.1f}"
 
     mlp11_msp = find_one(v2_dual, model="mlp11", score="msp_b")
@@ -453,7 +453,11 @@ def check_core_numbers(errors: list[str]) -> None:
         "a1_zip_sha_prefix": a1_zip_sha[:8],
     }
 
-    for rel in ("README.md", "report/RootCellAI_Report.md", "report/RootCellAI_Report.tex"):
+    review = (ROOT / "README.md").read_text(encoding="utf-8").replace("−", "-")
+    for name in ("snew_total_cells", "k9_c1_gain", "k9_c2_risk", "k9_c3_gap", "k9_c4_mad", "k9_verdict"):
+        if expected_tokens[name] not in review:
+            errors.append(f"README.md does not match the primary analysis for {name}")
+    for rel in ("RESULTS.md", "report/RootCellAI_Report.md", "report/RootCellAI_Report.tex"):
         path = ROOT / rel
         if not path.exists():
             errors.append(f"Missing core report file: {rel}")
@@ -511,7 +515,7 @@ def check_article(errors: list[str]) -> str:
     # Permit the named models and distance measure in the corrected abstract.
     tools = ("ResidualMLP", "LightGBM", "Mahalanobis")
     if any(name in abstract for name in ("Seurat", "SingleR", "CellTypist")):
-        errors.append("Tool comparisons belong in the exploratory results")
+        errors.append("Exploratory methods appear in the archived report abstract")
     if not all(name in abstract for name in tools):
         errors.append("Missing model attribution in abstract")
     for token in tokens:
@@ -535,7 +539,7 @@ def check_article(errors: list[str]) -> str:
     if "unconfirmed" not in abstract or "unconfirmed" not in md.split("## Results")[1].split("## References")[0]:
         errors.append("Missing primary outcome")
     if re.search(r"\b(?:first|collapse)\b", md, re.I):
-        errors.append("Unwanted wording")
+        errors.append("Report terminology differs from the archived analysis")
     if any(w in md.split("## References")[0] for w in ("k-means", "RFC 3161", "fold 113", "blockwise")):
         errors.append("Implementation details in main text")
     if not all(w in article.PIPELINE for w in ("scripted pipelines", "hardware", "library versions")):
@@ -561,7 +565,7 @@ def check_article(errors: list[str]) -> str:
         visible = re.sub(r"(?m)^(?:% |<!-- )[0-9a-f]{64}.*$", "", prose + "\n" + after)
         if re.search(r"preregist|\bv1\b|v2\.0\.0|prior preprint|this revision|appendix B|sparse64|identity\.json|"
                      r"MLP-11|MSP-B|S_?new|cap2000|2-layer var\.|\b[0-9a-f]{64}\b|one-sentence summary", visible, re.I):
-            errors.append("Internal or obsolete terminology in " + ext)
+            errors.append("Unexplained abbreviation or obsolete wording in " + ext)
     if re.search(r"(?<![A-Za-z0-9])-\d", md_body + md.split("## Tables\n")[1]):
         errors.append("ASCII minus sign in results")
     entries = re.findall(r"\\hypertarget\{ref(\w+)\}\{\}", tex)
@@ -616,8 +620,8 @@ def check_article(errors: list[str]) -> str:
             errors.append("Report differs from the verified aggregate reconstruction")
     except Exception as exc:
         errors.append(f"Reconstruction failed: {exc}")
-    return (f"v2.2.0 | title {len(title[0]) if title else 0}, abstract {len(abstract.split())}, main {words}, "
-            "43 author-year references, 4 alt descriptions, 24 tables, synchronized sources, 24 exploratory hashes, offline verification and 45 output hashes")
+    return (f"v2.2.0 report | {words} words in the main text, "
+            "43 references, 24 tables and 45 output hashes verified.")
 
 
 
@@ -629,17 +633,10 @@ def check_public_hygiene_and_csv_governance(errors: list[str]) -> tuple[int, int
     drive_re = re.compile(r"\b[A-Za-z]:[\\/]")
     agi_symbol_re = re.compile(r"\bAT[1-5MC]G\d{5}\b\}?`?\s*[\(\[]\s*[A-Za-z0-9/-]{2,12}\s*[\)\]]")
 
-    forbidden_user = os.environ.get("USERNAME", "").lower()
-    file_uri_tok = "file:" + "///"
-    local_dir_slash = "." + "local/"
-    local_dir_bslash = "." + "local\\"
-    internal_docs = (
-        "ORIGINALITY" + ".md",
-        "PROJECT_SPEC_FINAL" + ".md",
-        "PROTOCOL_v2" + ".md",
-        "RECONCILIATION_v121_to_v2" + ".md",
-        "gate4_receipt" + ".json",
-        "check_gate5_delivery" + ".py",
+    sensitive = re.compile(
+        r"(?i)-----BEGIN (?:[A-Z ]+ )?PRIVATE KEY-----|(?:gh[pousr]_|github_pat_)[\w-]{25,}"
+        r"|https?://[^/\s:@]+:[^/\s@]+@|(?:AKIA|ASIA)[A-Z0-9]{16}"
+        r"|(?:access_token|api_key|password)\s*=\s*['\"][a-z0-9_./+=-]{12,}['\"]"
     )
     obsolete_v2_tokens = (
         "GSE89340",
@@ -659,18 +656,6 @@ def check_public_hygiene_and_csv_governance(errors: list[str]) -> tuple[int, int
         "prospective validation",
     )
 
-    self_hygiene_scripts = {
-        "scripts/check_release.py",
-        "scripts/build_report.py",
-    }
-    legacy_v121_provenance_scripts = {
-        "run_gate2.py",
-        "run_gate3.py",
-        "scripts/report_gate2.py",
-        "scripts/report_gate3.py",
-        "scripts/review_gate4.py",
-        "src/tasks.py",
-    }
     gene_universe_config_csvs = {
         "configs/agi_features.csv",
         "configs/excluded_features.csv",
@@ -690,18 +675,17 @@ def check_public_hygiene_and_csv_governance(errors: list[str]) -> tuple[int, int
                 errors.append(f"Non-UTF8 text file: {rel}")
                 continue
             if cn_re.search(txt):
-                errors.append(f"Chinese characters found in {rel}")
-            if rel not in self_hygiene_scripts:
-                if (len(forbidden_user) >= 5 and re.search(r"(?<![\w-])" + re.escape(forbidden_user) + r"(?![\w-])", txt.lower())) or re.search(r"/(?:home|users)/[^/]+/", txt, re.I):
-                    errors.append(f"Private username or home path found in {rel}")
-                if drive_re.search(txt) or file_uri_tok in txt.lower():
-                    errors.append(f"Local drive path or file URI leaked in {rel}")
-                if rel != ".gitignore" and rel not in legacy_v121_provenance_scripts:
-                    if local_dir_slash in txt or local_dir_bslash in txt:
-                        errors.append(f"Local directory path leaked in {rel}")
-                    for idoc in internal_docs:
-                        if idoc in txt:
-                            errors.append(f"Internal handoff filename '{idoc}' referenced in {rel}")
+                errors.append(f"Unexpected script in English text: {rel}")
+            if sensitive.search(txt):
+                errors.append(f"Possible credential in {rel}")
+            if re.search(r"(?<!\w)/(?:home|users)/[\w.-]+/", txt, re.I):
+                errors.append(f"Home directory in {rel}")
+            if drive_re.search(txt) or re.search(r"file:/{3}", txt, re.I):
+                errors.append(f"Machine-specific path in {rel}")
+            if rel != ".gitignore" and re.search(r"\.local[\\/]", txt):
+                errors.append(f"Local directory reference in {rel}")
+            if re.search(r"[\u200b\u202a-\u202e\u2066-\u2069\ufffd]", txt):
+                errors.append(f"Unexpected formatting character in {rel}")
 
         if fpath.suffix.lower() == ".csv":
             scanned_csv += 1
@@ -723,9 +707,9 @@ def check_public_hygiene_and_csv_governance(errors: list[str]) -> tuple[int, int
             continue
         txt = path.read_text(encoding="utf-8")
         if gate_prose_re.search(txt):
-            errors.append(f"Internal Gate label found in {rel}: {gate_prose_re.findall(txt)[:3]}")
+            errors.append(f"Undefined workflow label in {rel}: {gate_prose_re.findall(txt)[:3]}")
         if d_code_re.search(txt):
-            errors.append(f"Internal D-code found in {rel}: {d_code_re.findall(txt)[:3]}")
+            errors.append(f"Undefined reference code in {rel}: {d_code_re.findall(txt)[:3]}")
         bad_ts = sorted(set(ts_re.findall(txt)) - ALLOWED_RFC3161_TIMESTAMPS)
         if bad_ts:
             errors.append(f"Disallowed second-level timestamp found in {rel}: {bad_ts[:3]}")
@@ -755,11 +739,16 @@ def verify_sha256sums_file(sums_path: Path, expected_dir: Path, errors: list[str
         if len(parts) != 2:
             errors.append(f"Malformed line in {sums_path.relative_to(ROOT)}: {line}")
             continue
-        recorded[parts[1].lstrip("*")] = parts[0].lower()
+        name = parts[1].lstrip("*")
+        if (name in recorded or name in {".", ".."} or Path(name).name != name
+                or "\\" in name or not re.fullmatch(r"[a-fA-F0-9]{64}", parts[0])):
+            errors.append(f"Invalid or duplicate manifest entry in {sums_path.relative_to(ROOT)}: {name}")
+            continue
+        recorded[name] = parts[0].lower()
 
     for fname, exp_sha in sorted(recorded.items()):
         target = expected_dir / fname
-        if not target.exists():
+        if not target.is_file() or target.is_symlink():
             errors.append(f"{sums_path.relative_to(ROOT)} references missing file: {fname}")
             continue
         actual = sha256_file(target)
@@ -777,7 +766,6 @@ def verify_sha256sums_file(sums_path: Path, expected_dir: Path, errors: list[str
 def scan_zip_hygiene(zip_path: Path, errors: list[str]) -> None:
     cn_re = re.compile(r"[\u4e00-\u9fff]")
     drive_re = re.compile(r"\b[A-Za-z]:[\\/]")
-    forbidden_user = os.environ.get("USERNAME", "").lower()
     with zipfile.ZipFile(zip_path, "r") as zf:
         for member in zf.namelist():
             if member.endswith("/"):
@@ -788,10 +776,10 @@ def scan_zip_hygiene(zip_path: Path, errors: list[str]) -> None:
             except UnicodeDecodeError:
                 continue
             if cn_re.search(txt):
-                errors.append(f"Chinese characters found inside {zip_path.name}:{member}")
-            if (len(forbidden_user) >= 5 and re.search(r"(?<![\w-])" + re.escape(forbidden_user) + r"(?![\w-])", txt.lower())) or re.search(r"/(?:home|users)/[^/]+/", txt, re.I):
-                errors.append(f"Private username/home path inside {zip_path.name}:{member}")
-            if drive_re.search(txt) or ("file:" + "///") in txt.lower():
+                errors.append(f"Unexpected script in English text: {zip_path.name}:{member}")
+            if re.search(r"(?<!\w)/(?:home|users)/[\w.-]+/", txt, re.I):
+                errors.append(f"Home directory in {zip_path.name}:{member}")
+            if drive_re.search(txt) or re.search(r"file:/{3}", txt, re.I):
                 errors.append(f"Local drive path/URI inside {zip_path.name}:{member}")
 
 
@@ -799,10 +787,11 @@ def check_preregistration_k9_and_hashes(errors: list[str]) -> tuple[int, int, in
     v2_count = verify_sha256sums_file(ROOT / "results/v2/SHA256SUMS", ROOT / "results/v2", errors)
 
     k9_dir = ROOT / "results/k9"
-    for excl in EXPECTED_K9_EXCLUDED:
-        if (k9_dir / excl).exists():
-            errors.append(f"Excluded private/Chinese file present in results/k9/: {excl}")
     k9_count = verify_sha256sums_file(k9_dir / "SHA256SUMS", k9_dir, errors)
+    if k9_count != 17 or any(not p.is_file() for p in k9_dir.iterdir()):
+        errors.append("Expected exactly 17 aggregate files and one manifest in results/k9")
+    if v2_count != 27:
+        errors.append("Expected 27 four-study summaries")
 
     prereg_dir = ROOT / "preregistration"
     prereg_count = verify_sha256sums_file(
@@ -863,7 +852,7 @@ def check_preregistration_k9_and_hashes(errors: list[str]) -> tuple[int, int, in
                 elif (a1_dir / member).read_bytes() != zf.read(member):
                     errors.append(f"Extracted {member} differs from amendment1_bundle.zip")
 
-    if a1_zip.exists():
+    if a1_zip.exists() and actual_a1_sha == EXPECTED_AMENDMENT1_ZIP_SHA256:
         with tempfile.TemporaryDirectory() as tmpdir:
             with zipfile.ZipFile(a1_zip, "r") as zf:
                 zf.extractall(tmpdir)
@@ -888,6 +877,38 @@ def check_preregistration_k9_and_hashes(errors: list[str]) -> tuple[int, int, in
     return v2_count, k9_count, prereg_count, a1_count
 
 
+def check_decision_and_inputs(errors: list[str]) -> None:
+    """Check the numerical screen, study totals, and tissue classifier settings offline."""
+    from score_audit import audit
+
+    scores = audit()
+    decision = read_json("results/k9/decision.json")
+    primary = scores["lightgbm:max_logit"]
+    if len(scores) != 21 or list(primary["criteria"]) != decision["criteria"] or decision["confirmed"]:
+        errors.append("Score inventory or prespecified decision changed")
+    for field, key in (("gain", "rejection_improvement_pp"), ("risk", "risk_delta_pp"),
+                       ("gap", "gap_delta_pp"), ("mad", "locked_mad_pp")):
+        if abs(primary[field] - decision[key]) > 1e-10:
+            errors.append(f"Score contrast disagrees with the primary decision for {key}")
+
+    settings = "rootcell-annotate/src/rootcell_annotate/settings/"
+    studies = read_json(settings + "studies.json")
+    rule = read_json(settings + "rule.json")
+    counts = {study["study"]: sum(study["libraries"].values()) for study in studies}
+    if (len(studies) != 9 or len(counts) != 9 or sum(counts.values()) != 261139
+            or sum(len(study["libraries"]) for study in studies) != 40 or counts != rule["study_counts"]):
+        errors.append("Inconsistent study or library totals for the annotation utility")
+    for study in studies:
+        if not study["url"].endswith("/" + study["study"] + ".h5ad.gz"):
+            errors.append(f"Archive name mismatch for {study['study']}")
+        for key in ("sha256", "h5ad_sha256"):
+            if not re.fullmatch(r"[0-9a-f]{64}", study[key]):
+                errors.append(f"Invalid archive digest for {study['study']}")
+    guide = (ROOT / "rootcell-annotate/README.md").read_text(encoding="utf-8")
+    if any(str(rule[k]) not in guide for k in ("threshold", "temperature")):
+        errors.append("Annotation guide differs from the fixed calibration settings")
+
+
 def main() -> int:
     errors: list[str] = []
     check_figures(errors)
@@ -895,6 +916,7 @@ def main() -> int:
     compiled = check_python_compile(errors)
     links = check_markdown_links(errors)
     check_core_numbers(errors)
+    check_decision_and_inputs(errors)
     details = check_article(errors)
     scanned_text, scanned_csv = check_public_hygiene_and_csv_governance(errors)
     v2_hashes, k9_hashes, prereg_hashes, a1_hashes = check_preregistration_k9_and_hashes(errors)
@@ -906,10 +928,14 @@ def main() -> int:
         return 1
 
     print(
-        f"PASS: {details}, {len(FIG_STEMS) * 3} figures verified, PDF={pdf_pages} pages, "
+        f"PASS | Published results verified with Python {sys.version_info.major}.{sys.version_info.minor}\n"
+        f"{details}\n"
+        f"{len(FIG_STEMS) * 3} figure files, PDF={pdf_pages} pages, "
         f"{compiled} Python files compiled, {links} links resolved, "
-        f"{scanned_text} text files & {scanned_csv} CSVs passed hygiene/non-redistribution checks, "
-        f"{v2_hashes} v2 + {k9_hashes} K=9 summary hashes, {prereg_hashes}+1 v1.0 protocol & {a1_hashes} Amendment 1 artifacts verified."
+        f"{scanned_text} text files including {scanned_csv} CSVs checked.\n"
+        f"{v2_hashes} four-study and {k9_hashes} nine-study summary hashes, "
+        f"{prereg_hashes} protocol files, protocol archive and {a1_hashes} amendment files verified.\n"
+        "Primary hypothesis unconfirmed. Three of four prespecified criteria passed."
     )
     return 0
 

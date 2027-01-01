@@ -13,7 +13,7 @@ def _lf_digest(path):
 
 def frozen_columns(expected, catalog):
     axis = ROOT / "configs/agi_features.csv"
-    path = ROOT / "configs/gate4/union.csv"
+    path = ROOT / "configs/attribution/union.csv"
     union_ok = expected == UNION and UNION in (digest(path), _lf_digest(path))
     axis_ok = catalog in (digest(axis), _lf_digest(axis))
     require(union_ok and axis_ok, "Changed deletion inputs")

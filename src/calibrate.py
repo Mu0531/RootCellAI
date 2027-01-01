@@ -5,7 +5,7 @@ import numpy as np
 from scipy.optimize import minimize_scalar
 from scipy.special import softmax
 
-from .gate3_common import (CPU, GPU, ENS, MODELS, STUDIES, checked, index, load_npz,
+from .calibration_common import (CPU, GPU, ENS, MODELS, STUDIES, checked, index, load_npz,
                            lodo_task, manifest, native, validate_scores)
 from .runtime import ROOT, require
 

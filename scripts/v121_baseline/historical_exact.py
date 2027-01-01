@@ -29,7 +29,7 @@ def execute(indices):
     assert Path(sys.executable).resolve()==(ROOT/".venv/Scripts/python.exe").resolve()
     assert Path(legacy.__file__).resolve()==(PUBLIC/"src/fold_data.py").resolve()
     assert sha(Path(legacy.__file__))=="65d9018edfba69eeb0d7123c5138108e87a84cc89598566dc1c239f61f2b8b18"
-    versions=json.loads((ROOT/"results/gate1/environment.json").read_text())["packages"]
+    versions=json.loads((ROOT/"results/baselines/environment.json").read_text())["packages"]
     for lib in ("numpy","scipy","scikit-learn","scikit-misc","scanpy","pandas"):
         assert importlib.metadata.version(lib)==versions[lib],lib
     c=Cohort()

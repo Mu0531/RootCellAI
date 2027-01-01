@@ -8,10 +8,10 @@ RootCellAI analyzes public *Arabidopsis thaliana* root and leaf single-cell RNA 
 
 | Study (SRA) | BioProject / GEO | Original Publication | Status | Notes |
 |---|---|---|---|---|
-| SRP171040 | PRJNA507252 / GSE123013 | Ryu et al. (2019), *Plant Physiology* 179(4):1444–1456 | Included (S_old) | 3 Col-0 / WER-GFP wild-type/reporter libraries (20,631 closed-set, 549 outside); rhd6 and gl2 mutants excluded |
-| SRP173393 | PRJNA509920 / GSE123818 | Denyer et al. (2019), *Developmental Cell* 48(6):840–852.e5 | Included (S_old) | 2 Col-0 / pMIR166A:erGFP libraries (7,750 closed-set, 3,514 outside); shr-3 mutant excluded; bulk Table S1 defines protoplasting-induced panel |
-| SRP182008 | PRJNA517021 | Zhang et al. (2019), *Molecular Plant* 12(5):648–660 | Included (S_old) | 1 Col-0 wild-type library (11,877 closed-set, 1,637 outside); no GEO GSM assigned |
-| SRP235541 | PRJNA594539 / GSE141730 | Wendrich et al. (2020), *Science* 370(6518):eaay4970 | Included (S_old) | 3 Col-0 wild-type libraries (12,126 closed-set, 2,240 outside); consistent duplicate barcodes collapsed to highest UMI, conflicting keys removed |
+| SRP171040 | PRJNA507252 / GSE123013 | Ryu et al. (2019), *Plant Physiology* 179(4):1444–1456 | Included | 3 Col-0 / WER-GFP wild-type/reporter libraries (20,631 closed-set, 549 outside); rhd6 and gl2 mutants excluded |
+| SRP173393 | PRJNA509920 / GSE123818 | Denyer et al. (2019), *Developmental Cell* 48(6):840–852.e5 | Included | 2 Col-0 / pMIR166A:erGFP libraries (7,750 closed-set, 3,514 outside); shr-3 mutant excluded; bulk Table S1 defines protoplasting-induced panel |
+| SRP182008 | PRJNA517021 | Zhang et al. (2019), *Molecular Plant* 12(5):648–660 | Included | 1 Col-0 wild-type library (11,877 closed-set, 1,637 outside); no GEO GSM assigned |
+| SRP235541 | PRJNA594539 / GSE141730 | Wendrich et al. (2020), *Science* 370(6518):eaay4970 | Included | 3 Col-0 wild-type libraries (12,126 closed-set, 2,240 outside); consistent duplicate barcodes collapsed to highest UMI, conflicting keys removed |
 | SRP330542 | PRJNA750934 / GSE181178 | Graeff et al. (2021), *Molecular Plant* 14(12):1985–1999 | Excluded | Brassinosteroid mutant/transgenic lines only (bri TRIPLE, bri T-RESCUE); 0 untreated wild-type controls |
 
 ---
@@ -29,9 +29,9 @@ RootCellAI analyzes public *Arabidopsis thaliana* root and leaf single-cell RNA 
 
 ---
 
-## 3. Nine-Study Expansion Cohort (K = 9; S_new = 208,755 Six-Class Cells)
+## 3. Nine-Study Expansion Cohort (K = 9; 208,755 Test Cells)
 
-Audited for accession disjointness and raw integer count integrity prior to protocol freeze ([`preregistration/PROTOCOL_v2_EXPANSION_v1.0_PREREG_EN.md`](preregistration/PROTOCOL_v2_EXPANSION_v1.0_PREREG_EN.md), [`preregistration/samples_prereg_k9.csv`](preregistration/samples_prereg_k9.csv), [`preregistration/support_k9.csv`](preregistration/support_k9.csv)). Zero outer-fold evaluations had been executed on S_new at v1.0 protocol freeze; the completed K = 9 aggregate summaries are archived in [`results/k9/`](results/k9/SHA256SUMS).
+Audited for accession disjointness and raw integer count integrity prior to protocol freeze ([`preregistration/PROTOCOL_v2_EXPANSION_v1.0_PREREG_EN.md`](preregistration/PROTOCOL_v2_EXPANSION_v1.0_PREREG_EN.md), [`preregistration/samples_prereg_k9.csv`](preregistration/samples_prereg_k9.csv), [`preregistration/support_k9.csv`](preregistration/support_k9.csv)). Zero outer-fold evaluations had been executed on the five additional studies at v1.0 protocol freeze; the completed K = 9 aggregate summaries are archived in [`results/k9/`](results/k9/SHA256SUMS).
 
 | Study (SRA) | GEO / BioProject | Original Publication | Eligible WT Libraries | Six-Class Cells | Evaluable Primary Rotations |
 |---|---|---|---:|---:|---:|
@@ -40,22 +40,23 @@ Audited for accession disjointness and raw integer count integrity prior to prot
 | SRP267870 | GSE152766 / PRJNA640389 | Shahan et al. (2022), *Developmental Cell* 57(4):543–560.e9 | 13 (fresh WT atlas; reused pp1/dc1/dc2 & mutants excluded) | 115,344 | 6 |
 | SRP285817 | GSE158761 / PRJNA666436 | Gala et al. (2021), *The Plant Cell* 33(7):2197–2220 | 2 (unbent 00 h Col-0 controls; 8/20 h & iaa14 excluded) | 5,575 | 6 |
 | SRP394711 | GSE212230 / PRJNA874688 | Nolan et al. (2023), *Science* 379(6639):eadf4721 | 4 (untreated Col-0 sc_122/126/130/134; reused sc_1 & BR/solvents excluded) | 54,421 | 6 |
-| **S_new Total** | **5 expansion studies** | — | **31 libraries (100 SRR runs)** | **208,755** | **28 primary (23 Endo-known)** |
-| **K = 9 Total** | **S_old (4) + S_new (5)** | **30,766 shared loci (32,241 axis)** | **40 libraries (119 SRR runs)** | **261,139** | **52 total (24 S_old + 28 S_new)** |
+| **Additional studies** | **5 expansion studies** | — | **31 libraries (100 SRR runs)** | **208,755** | **28 primary (23 with endodermis represented)** |
+| **K = 9 Total** | **Four diagnostic and five additional studies** | **30,766 shared loci (32,241 axis)** | **40 libraries (119 SRR runs)** | **261,139** | **52 total (24 diagnostic and 28 primary)** |
 
 ---
 
 ## 4. Auxiliary Gene Panels (`configs/`, Verified TAIR10/Araport11 AGI IDs Only)
 
-- **Six-AGI Endodermis marker panel (`configs/gate4/endodermis.csv`)**: Shahan et al. (2022), Datasets 2F/2G (AT1G16390, AT1G30750, AT3G54220, AT4G16270, AT5G46600, AT5G57620).
-- **120-AGI organellar panel (`configs/gate4/organelle.csv`)**: ATMG mitochondrial and ATCG plastid loci in the 32,241-AGI feature axis.
-- **246-AGI cytosolic 80S ribosomal panel (`configs/gate4/ribosome.csv`)**: Salih et al. (2020), *Biochemical Journal* 477(16):3019–3032 (Table S2).
-- **3,533-AGI bulk protoplasting-induced panel (`configs/gate4/protoplasting.csv`)**: Denyer et al. (2019), Table S1 (log2FC ≥ 1, q < 0.05).
+- **Six-locus endodermal marker panel (`configs/attribution/endodermis.csv`)**: Shahan et al. (2022), Datasets 2F/2G (AT1G16390, AT1G30750, AT3G54220, AT4G16270, AT5G46600, AT5G57620).
+- **120-AGI organellar panel (`configs/attribution/organelle.csv`)**: ATMG mitochondrial and ATCG plastid loci in the 32,241-AGI feature axis.
+- **246-AGI cytosolic 80S ribosomal panel (`configs/attribution/ribosome.csv`)**: Salih et al. (2020), *Biochemical Journal* 477(16):3019–3032 (Table S2).
+- **3,533-AGI bulk protoplasting-induced panel (`configs/attribution/protoplasting.csv`)**: Denyer et al. (2019), Table S1 (log2FC ≥ 1, q < 0.05).
 - **Six-AGI suberin-associated panel (`configs/suberin_genes.csv`)**: Serra & Geldner (2022), *New Phytologist* 235(3):848–866 (AT3G11430, AT5G58860, AT5G41040, AT5G22500, AT3G44540, AT3G44550).
 
 ---
 
-## 5. Licensing and Non-Redistribution Governance
+## 5. Access and reuse
 
-- While the scPlantDB article (He et al., 2024) is published under CC BY-NC 4.0, no separate open redistribution license covers the downloadable H5AD archives or third-party cell-level annotations, and underlying sequencing studies remain subject to original authors' and NCBI GEO/SRA/ENA terms.
-- Accordingly, RootCellAI treats all raw/harmonized expression matrices and cell-level annotations as local-analysis-only inputs and never redistributes them in public releases. Code and documentation authored in this repository are licensed under the MIT License ([`LICENSE`](LICENSE)).
+The [source manifest](rootcell-annotate/src/rootcell_annotate/settings/studies.json) records nine archive URLs, compressed and decompressed SHA-256 checksums and eligible libraries. The [annotation guide](rootcell-annotate/README.md) explains automatic download and local verification. The aggregate checks need no downloads.
+
+Obtain expression matrices and cell-level annotations from their providers. Consult the original study and scPlantDB terms for use and redistribution. Code and documentation authored in this repository are licensed under the MIT License ([`LICENSE`](LICENSE)).

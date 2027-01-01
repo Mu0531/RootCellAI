@@ -1,4 +1,4 @@
-"""Execution invariants shared by the device probe and Gate 1 workers."""
+"""Execution invariants shared by the device probe and Baseline workers."""
 import hashlib
 import importlib.metadata
 import json
@@ -176,7 +176,7 @@ def probe():
             math.isfinite(grad) and math.isfinite(delta) and min(grad, delta) > 0, "CUDA update failed")
     info["probe"] = dict(loss=loss.item(), grad_norm=grad, max_weight_change=delta)
     print("CUDA forward/backward/AdamW OK", info["probe"])
-    target_dir = ROOT / "results/gate1"
+    target_dir = ROOT / "results/baselines"
     target_dir.mkdir(parents=True, exist_ok=True)
     path = target_dir / "environment.json"
     tmp = path.with_suffix(".json.part")

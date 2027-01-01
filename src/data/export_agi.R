@@ -1,4 +1,4 @@
-# Gate 0. Export sparse counts from the same object as the IDs and reference labels.
+# Cohort audit. Export sparse counts from the same object as the IDs and reference labels.
 invisible(Sys.setlocale("LC_CTYPE", ".UTF-8"))
 if (nzchar(Sys.getenv("ROOTCELL_R_LIB"))) .libPaths(c(Sys.getenv("ROOTCELL_R_LIB"), .libPaths()))
 suppressPackageStartupMessages(library(rhdf5))

@@ -14,7 +14,7 @@ OUT = ROOT / "artifacts/v121_baseline"
 OLD = ROOT / "artifacts/diagnostics"
 PUBLIC = Path(__file__).resolve().parents[2]
 LEGACY = Path(__file__).resolve().parents[2]
-REG = OUT / "DEVIATION_2026-12-28.md"
+REG = OUT / "protocol-amendment.md"
 REG_SHA = "6d9ddcde655029eca8d017d85216dbd3273073fd24d03f6e4c7ec896a542cc9e"
 OLD_SHA = "67de32881bea6a548f9479100b4aa691fedb9e2e7b511e29a17549677a22e1dc"
 INVENTORY = OUT / "original_files.json"
@@ -124,8 +124,8 @@ def prerequisites():
     require(sha(REG) == REG_SHA == Path(str(REG)+".sha256").read_text().split()[0], "Registration")
     require(REG_SHA in (ROOT/"artifacts/registration/checksums.txt").read_text("utf8"), "Missing dated decision")
     require(sha(OLD / "report/verification.json") == OLD_SHA, "Old seal")
-    for p in (PUBLIC/"src/gate1_models.py", PUBLIC/"src/runtime.py", ROOT/"src/rootcellai/models.py",
-              LEGACY/"results/gate4/hvg.csv", LEGACY/"results/gate2/classification/study.csv",
+    for p in (PUBLIC/"src/baselines_models.py", PUBLIC/"src/runtime.py", ROOT/"src/rootcellai/models.py",
+              LEGACY/"results/attribution/hvg.csv", LEGACY/"results/neural_models/classification/study.csv",
               ROOT/"artifacts/registration/four-study.txt"):
         require(sha(p) in REG.read_text("utf8"), p)
     require(sys.flags.optimize == 0 and sys.dont_write_bytecode, "Use python -B without -O")

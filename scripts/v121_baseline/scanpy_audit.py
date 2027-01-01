@@ -55,7 +55,7 @@ def run():
     import numpy as np
     assert sys.flags.optimize==0 and sys.dont_write_bytecode
     assert Path(sys.executable).resolve()==(ROOT/".venv/Scripts/python.exe").resolve()
-    metadata=json.loads((ROOT/"results/gate1/environment.json").read_text())
+    metadata=json.loads((ROOT/"results/baselines/environment.json").read_text())
     expected=metadata["packages"]
     versions={key:version(key) for key in ("numpy","scipy","scikit-learn","scikit-misc","scanpy")}
     assert all(expected[k]==v for k,v in versions.items()),versions

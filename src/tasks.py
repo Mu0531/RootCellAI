@@ -12,7 +12,7 @@ import warnings
 import psutil
 
 from .fold_data import check_scope, read_packet
-from .gate1_models import PARAMS
+from .baselines_models import PARAMS
 from .records import completed, key, now, read_json, save, validate_arrays
 from .runtime import ROOT, SEED, check_env, digest, peak_memory_bytes, require
 
@@ -20,16 +20,7 @@ from .runtime import ROOT, SEED, check_env, digest, peak_memory_bytes, require
 def revision():
     git = shutil.which("git")
     commit = "unknown"
-    history_dir = ROOT / ".local/rootcellai-history.git"
-    if git and history_dir.exists():
-        try:
-            commit = subprocess.check_output(
-                [git, "--git-dir=.local/rootcellai-history.git", "--work-tree=.", "log", "-1",
-                 "--format=%H", "--", "src", "gate1.cmd", "uv.lock", "benchmark_gate1.py"],
-                cwd=ROOT, text=True).strip()
-        except subprocess.CalledProcessError:
-            warnings.warn("Could not read revision from .local/rootcellai-history.git; skipping git commit pin.", stacklevel=2)
-    elif git and (ROOT / ".git").exists():
+    if git and (ROOT / ".git").exists():
         try:
             commit = subprocess.check_output(
                 [git, "log", "-1", "--format=%H"],
@@ -38,7 +29,7 @@ def revision():
             warnings.warn("Could not read revision from .git; skipping git commit pin.", stacklevel=2)
     else:
         warnings.warn("Missing git executable or repository history; skipping git commit provenance check.", stacklevel=2)
-    candidates = [*sorted((ROOT / "src").rglob("*.py")), ROOT / "gate1.cmd", ROOT / "benchmark_gate1.py"]
+    candidates = [*sorted((ROOT / "src").rglob("*.py")), ROOT / "baselines.cmd", ROOT / "benchmark_baselines.py"]
     code = {p.relative_to(ROOT).as_posix(): digest(p) for p in candidates if p.exists()}
     return {"commit": commit, "tree_sha256": key(code)}
 
@@ -54,7 +45,7 @@ def resources(benchmark):
 @contextmanager
 def serial():
     # A second launcher cannot enter while a worker is alive.
-    lock_path = ROOT / ".local/gate1.lock"
+    lock_path = ROOT / "artifacts/baselines.lock"
     lock_path.parent.mkdir(parents=True, exist_ok=True)
     with lock_path.open("a+b") as stream:
         if os.name == "nt":
@@ -87,7 +78,7 @@ def _dispatch(directory, model, source, train, inputs, design, outer,
     check_env()
     bench = design == "benchmark"
     require(bench == (query is None), "Benchmark cannot receive a held-out query")
-    env_path = ROOT / "results/gate1/environment.json"
+    env_path = ROOT / "results/baselines/environment.json"
     lock_path = ROOT / "uv.lock"
     if env_path.exists():
         baseline = read_json(env_path)
@@ -96,7 +87,7 @@ def _dispatch(directory, model, source, train, inputs, design, outer,
         else:
             warnings.warn("Missing uv.lock; skipping lock provenance check.", stacklevel=2)
     else:
-        warnings.warn("Missing results/gate1/environment.json; skipping baseline provenance check.", stacklevel=2)
+        warnings.warn("Missing results/baselines/environment.json; skipping baseline provenance check.", stacklevel=2)
         baseline = {"lock_sha256": digest(lock_path) if lock_path.exists() else "missing"}
     require(digest(train) == inputs["packet"], "Training packet digest")
     tr = read_packet(train, train=True)

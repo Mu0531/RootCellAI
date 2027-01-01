@@ -6,7 +6,7 @@ import json
 
 import numpy as np
 
-import gate0 as g
+import cohort_audit as g
 from check_counts import CACHE
 from check_identity import PRIVATE, OUT, table, read_table
 from src.data.inspect_inputs import hashes, require

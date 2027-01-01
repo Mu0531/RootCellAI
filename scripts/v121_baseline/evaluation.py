@@ -29,7 +29,7 @@ def shared_sources():
         ROOT/"src/rootcellai/uncertainty/selection.py",ROOT/"scripts/evaluate_ood.py",
         OLD/"ood_summary/audit.json", OLD/"ood_summary/scores.csv", OLD/"ood_summary/policies.json",
         OLD/"ood_cache/identity.json", ROOT/"artifacts/evaluation/primary.json",nested.D/"complete.json",
-        OUT/"SCORING_2026-12-28.md"]
+        OUT/"score-definitions.md"]
 
 
 def close(a,b,msg,eps=1e-11):

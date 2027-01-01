@@ -88,7 +88,7 @@ def verify_classification(report, ids, labels, expected_ids, scores, classes, mo
             raise ValueError(f"Classification mismatch: {name}")
 
 
-# Gate 3 replay uses the original inputs and no production fitting or scoring functions.
+# Calibration replay uses the original inputs and no production fitting or scoring functions.
 def verify_values(actual, expected, path="result"):
     if isinstance(expected, dict):
         if not isinstance(actual, dict) or actual.keys() != expected.keys():

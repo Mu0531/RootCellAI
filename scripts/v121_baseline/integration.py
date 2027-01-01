@@ -19,7 +19,7 @@ def code():
     return [HERE/k for k in ("acceptance.py","reference.py","network.py","original_cpu.py","extract.py",
             "integration.py")] + [ROOT/"scripts/diagnostics"/k for k in ("ig_integrate.py","ig_paths.py",
             "representations.py","check_integrals.py")] + [acceptance.PASS,acceptance.TABLE,OLDIG/"audit.json",
-            OLD/"IG_METHOD_2026-12-27.md",OLD/"ig_checks/native_endpoint.csv",
+            OLD/"attribution-method.md",OLD/"ig_checks/native_endpoint.csv",
             OLD/"ig_paths/checked/samples.csv",ROOT/"configs/agi_features.csv",reference.PANEL/"endodermis.csv",
             *[acceptance.D/f"out{i}.npz" for i in range(4)],
             *[OLDIG/f"out{i}.npz" for i in range(4)],

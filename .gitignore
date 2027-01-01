@@ -59,3 +59,22 @@ booster*
 *SUBMISSION*/
 *review*/
 .*cache*/
+
+# Local environments, credentials, data exports and generated packages
+.env.*
+*.key
+*.pem
+*.pfx
+*.p12
+*.sqlite*
+*.bak
+*.docx
+*.xlsx
+*.pptx
+*.rtf
+*.ipynb
+/dist/
+/build/
+/data/label_audit/
+/data/expansion_intake/
+/rootcell-annotate/dist/

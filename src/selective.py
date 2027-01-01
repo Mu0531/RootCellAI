@@ -3,7 +3,7 @@ import hashlib
 import numpy as np
 from scipy.special import softmax
 
-from .gate3_common import ENS, STATES, native
+from .calibration_common import ENS, STATES, native
 from .runtime import require
 
 

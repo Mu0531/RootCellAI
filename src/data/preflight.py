@@ -1,4 +1,4 @@
-"""Gate 0 only. Audit raw counts, label lineage and design feasibility for v1.2."""
+"""Audit raw counts, label lineage and design feasibility for v1.2."""
 import hashlib
 import itertools
 import json
@@ -12,9 +12,9 @@ from .scplantdb import ROOT, CFG, BASE, LOCAL, KEY, load, decide, check, digest
 from .partitions import SEED, STUDIES, CLASSES, build, study_support
 
 CACHE = ROOT/"data/interim/v12"
-OUT = ROOT/"results/gate0/v12"
+OUT = ROOT/"results/cohort_audit/v12"
 SPLITS = ROOT/"artifacts/splits"
-G0 = ROOT/"results/gate0"
+COHORT_DIR = ROOT/"results/cohort_audit"
 PANEL = CFG/"suberin_genes.csv"
 MAP = CFG/"cell_ontology_map.csv"
 
@@ -51,16 +51,16 @@ def manifest():
     add(PANEL,"6c4a8b99bb5a5bacf42ac114def144cb77fb521a8a0519872862436c384777ac")
     add(CFG/"agi_exports.csv","526a1de4916b664416aa8296c5ce27f4c0b12220dec54fb27334cc434644f607")
     add(LOCAL/"feature_ids.csv","e907f5504672b50db4c781fcdec3d86fec921c730cec0c5f71fa7ac896a6b4da")
-    add(G0/"run_map.csv","0682db9aeb6bfdc335049b78cf9ce75ecf4be69133b3acc19da28ad2ebfd51df")
-    add(G0/"focus/sources.csv","55af003dbd0f7a61f352ff2ec1b43eef199a611cb2529ca4b7452ac121d83f5d")
-    old = json.loads((G0/"scplantdb/audit.json").read_text(encoding="utf8"))
+    add(COHORT_DIR/"run_map.csv","0682db9aeb6bfdc335049b78cf9ce75ecf4be69133b3acc19da28ad2ebfd51df")
+    add(COHORT_DIR/"focus/sources.csv","862503aa01c561bae77f7a39cdcf799f84640481951d58f8fa0706e6a25ea066")
+    old = json.loads((COHORT_DIR/"scplantdb/audit.json").read_text(encoding="utf8"))
     for name in ("scplantdb_sources.csv","scplantdb_libraries.csv","scplantdb_reference.csv"):
         add(CFG/name,old["inputs"][name])
     for r in read(CFG/"agi_exports.csv").itertuples():
         add(CACHE/r.file,r.sha256,r.bytes)
     for r in read(CFG/"scplantdb_reference.csv").itertuples():
         add(LOCAL/r.file,r.sha256,r.bytes)
-    receipts = read(G0/"focus/sources.csv").set_index("local_name")
+    receipts = read(COHORT_DIR/"focus/sources.csv").set_index("local_name")
     for r in read(CFG/"scplantdb_sources.csv").itertuples():
         name = r.study+".h5ad.gz"
         rec = receipts.loc[name]
@@ -105,7 +105,7 @@ def labels_and_features():
 
 def provenance(x):
     libs = x[["study","sample","SRX","physical_library","role","reporter","ACE","Condition"]].drop_duplicates()
-    runs = read(G0/"run_map.csv")
+    runs = read(COHORT_DIR/"run_map.csv")
     check(libs.SRX.is_unique and runs.run.is_unique, "Ambiguous sample or run")
     for k in ["experiment","biosample","alias"]:
         check(runs.groupby(k).study.nunique().max()==1, f"Cross-study {k}")
@@ -160,7 +160,7 @@ def counts(x, markers, cols):
 
 
 def screen(df, markers, cols):
-    """Confirm the R totals, then screen the AGI counts using D09's 64-block heuristic."""
+    """Confirm the R totals, then screen the AGI counts using a 64-block heuristic."""
     data = {s:np.memmap(CACHE/(s+".bin"),dtype="<i4",mode="r").reshape(-1,2) for s in STUDIES}
     def vec(i):
         s,lo,hi = offsets[i]
@@ -306,7 +306,7 @@ def run():
                "folds.csv","composition.csv","training_sizes.csv","split_SHA256SUMS")]
     targets += [CACHE/"dispositions.csv",CACHE/"duplicate_alerts.csv",MAP,PANEL,CFG/"agi_features.csv",
                 CFG/"excluded_features.csv",SPLITS/"SHA256SUMS"]
-    info = dict(protocol="v1.2",stage="Gate 0 data preflight",seed=SEED,studies=STUDIES,
+    info = dict(protocol="v1.2",stage="Cohort input validation",seed=SEED,studies=STUDIES,
                 class_order=CLASSES,closed=len(closed),outside=len(outside),folds=len(folds),
                 training_minimum=int(folds[["train_"+c for c in CLASSES]].min().min()),
                 sha256={f.relative_to(ROOT).as_posix():digest(f) for f in targets})

@@ -31,7 +31,7 @@ def primary_summary(grids):
     env={k:os.environ[k] for k in ("OMP_NUM_THREADS","OPENBLAS_NUM_THREADS","MKL_NUM_THREADS")}
     from evaluate_ood import summarize
     os.environ.update(env)
-    primary={"models":{},"primary":"mlp11","sensitivity":"mlp16","phase2_authorized":False}
+    primary={"models":{},"primary":"mlp11","sensitivity":"mlp16","extend_analysis":False}
     checks=[]
     old=read(ROOT/"artifacts/evaluation/primary.json")
     for m in e.MODELS:
@@ -145,7 +145,7 @@ def execute(job):
 
 def completed(job):
     validate(read(D/"audit.json")["sha256"])
-    require(not read(D/"primary.json")["phase2_authorized"],"Phase boundary")
+    require(not read(D/"primary.json")["extend_analysis"],"Fixed analysis scope")
 
 
 def finish():

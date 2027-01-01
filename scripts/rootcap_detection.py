@@ -20,7 +20,7 @@ def calculate(root):
     catalog = {r["h5ad_id"]: int(r["agi_col0"]) for r in rows(root/"configs/agi_features.csv")}
     genes = np.array([catalog[m] for m in MARKERS])
     cells = rows(root/"data/processed/closed.csv")
-    conf = rows(PUBLIC/"results/gate2/classification/confusion.csv")
+    conf = rows(PUBLIC/"results/neural_models/classification/confusion.csv")
     for i, study in enumerate(("SRP171040", "SRP173393")):
         with np.load(root/f"artifacts/controls/out{i}-full-lightgbm.npz", allow_pickle=False) as saved:
             ids = saved["query"]

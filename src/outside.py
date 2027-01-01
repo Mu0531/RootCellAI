@@ -3,8 +3,8 @@ import numpy as np
 from scipy.special import softmax
 
 from .fold_data import read_counts, transform
-from .gate1_inputs import AUDIT, DATA, SPLITS, rows
-from .gate3_common import (CLASSES, CPU, ENS, MODELS, P0, SEEDS, STUDIES, checked,
+from .baselines_inputs import AUDIT, DATA, SPLITS, rows
+from .calibration_common import (CLASSES, CPU, ENS, MODELS, SINGLE_SEED_MLP, SEEDS, STUDIES, checked,
                            index, lodo_task, load_npz)
 from .runtime import ROOT, THREADS, configure_cuda, require
 from .selective import outside_scores

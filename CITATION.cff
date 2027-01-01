@@ -1,0 +1,13 @@
+cff-version: 1.2.0
+message: "Please cite the version used in your analysis."
+title: "RootCellAI"
+type: software
+authors:
+  - family-names: Liang
+    given-names: Mu
+version: "2.2.0"
+date-released: 2027-01-01
+repository-code: "https://github.com/Mu0531/RootCellAI"
+url: "https://github.com/Mu0531/RootCellAI/tree/v2.2.0"
+commit: "a8dd08ab66ce4da34eb1edd237f4af0b145d4682"
+license: MIT

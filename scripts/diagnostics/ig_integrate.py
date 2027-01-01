@@ -9,7 +9,7 @@ from ig_paths import DEST as PROFILES,CLASS,original_fold,ordering,HISTORIC,STUD
 import numpy as np
 
 DEST=OUT/"ig_integrals"
-METHOD=OUT/"IG_METHOD_2026-12-27.md"
+METHOD=OUT/"attribution-method.md"
 MAIN="power4_gl256"
 LOW="power4_gl128"
 HIGH="power4_gl512"

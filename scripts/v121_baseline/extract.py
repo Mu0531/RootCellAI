@@ -2,7 +2,7 @@
 import ast
 from origin import PUBLIC, HERE, OUT, prerequisites, require, sha, digest, store, put
 
-MODEL = PUBLIC / "src/gate1_models.py"
+MODEL = PUBLIC / "src/baselines_models.py"
 RT = PUBLIC / "src/runtime.py"
 PORT = HERE / "original_cpu.py"
 

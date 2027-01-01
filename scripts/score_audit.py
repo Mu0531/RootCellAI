@@ -44,6 +44,9 @@ def audit():
 
 
 if __name__ == "__main__":
-    for score, r in audit().items():
-        print(score, *(f"{r[k]:+.4f}" for k in ("gain", "positive", "risk", "gap", "mad")),
-              "".join(str(int(v)) for v in r["criteria"]))
+    print("Method and score          Gain (pp)  Positive  Risk (pp)   Gap (pp)  MAD (pp)   Criteria 1-4")
+    for score, row in audit().items():
+        flags = " ".join("pass" if passed else "fail" for passed in row["criteria"])
+        print(f"{score:25} {row['gain']:+9.4f}  {row['positive']:>4}/5   "
+              f"{row['risk']:+9.4f}  {row['gap']:+9.4f}  {row['mad']:8.4f}   {flags}")
+    print("The four-criterion screen is descriptive. Only lightgbm:max_logit is the primary comparison.")

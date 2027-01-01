@@ -9,7 +9,7 @@ import numpy as np
 import psutil
 
 from .fold_data import check_scope, preprocess, read_counts, read_packet, transform
-from .gate1_models import fit, raw_scores
+from .baselines_models import fit, raw_scores
 from .records import CLASSES, key, now, read_json, save, validate_arrays
 from .runtime import ROOT, check_env, configure_cuda, digest, peak_memory_bytes, require
 

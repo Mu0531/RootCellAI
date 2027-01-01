@@ -8,7 +8,7 @@ import json
 import re
 
 import numpy as np
-import gate0 as g
+import cohort_audit as g
 from check_counts import CACHE
 from src.data.counts import TAIR, BARCODE
 from src.data.inspect_inputs import hashes, require, read_runs

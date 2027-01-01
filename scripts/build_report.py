@@ -8,7 +8,6 @@ from __future__ import annotations
 import argparse
 import csv
 from fractions import Fraction
-import getpass
 import hashlib
 import json
 import math
@@ -403,16 +402,16 @@ def load_context() -> dict[str, object]:
         "prereg_md_sha": sha256_file(prereg_md),
         "prereg_zip_sha": sha256_file(prereg_zip),
         "a1_zip_sha": sha256_file(a1_zip),
-        "g0_flow": read_csv("results/gate0/v12/flow.csv", 4),
-        "g0_classes": read_csv("results/gate0/v12/classes.csv", 4),
-        "g0_frac": read_csv("results/gate0/v12/class_fractions.csv", 4),
-        "g0_sub": read_csv("results/gate0/v12/subgroup.csv", 8),
-        "g0_folds": read_csv("results/gate0/v12/folds.csv", 33),
-        "g2_study": read_csv("results/gate2/classification/study.csv", 42),
-        "g2_class": read_csv("results/gate2/classification/class.csv", 420),
-        "g2_conf": read_csv("results/gate2/classification/confusion.csv", 420),
-        "g3_sel": read_csv("results/gate3/selective.csv", 208),
-        "g3_sum": read_csv("results/gate3/summary.csv", 7034),
+        "cohort_flow": read_csv("results/cohort_audit/v12/flow.csv", 4),
+        "cohort_classes": read_csv("results/cohort_audit/v12/classes.csv", 4),
+        "cohort_frac": read_csv("results/cohort_audit/v12/class_fractions.csv", 4),
+        "cohort_sub": read_csv("results/cohort_audit/v12/subgroup.csv", 8),
+        "cohort_folds": read_csv("results/cohort_audit/v12/folds.csv", 33),
+        "classification_study": read_csv("results/neural_models/classification/study.csv", 42),
+        "classification_class": read_csv("results/neural_models/classification/class.csv", 420),
+        "classification_conf": read_csv("results/neural_models/classification/confusion.csv", 420),
+        "calibration_sel": read_csv("results/calibration/selective.csv", 208),
+        "calibration_sum": read_csv("results/calibration/summary.csv", 7034),
         "v2_crit": read_csv("results/v2/ood_criteria.csv", 8),
         "v2_dual": read_csv("results/v2/ood_dual_matrix.csv", 72),
         "v2_grid": read_csv("results/v2/ood_distance_grid_means.csv", 312),
@@ -445,22 +444,22 @@ def load_context() -> dict[str, object]:
 
 
 def build_report_data(ctx: dict[str, object]) -> dict[str, object]:
-    flow = ctx["g0_flow"]
-    g0_cls = {r["study"]: r for r in ctx["g0_classes"]}
-    g0_frac = {r["study"]: r for r in ctx["g0_frac"]}
-    g0_sub = {r["study"]: r for r in filter_rows(ctx["g0_sub"], 4, "sub>=2", min_detected="2")}
-    g0_lodo = {r["outer"]: r for r in filter_rows(ctx["g0_folds"], 4, "lodo folds", design="LODO")}
+    flow = ctx["cohort_flow"]
+    cohort_cls = {r["study"]: r for r in ctx["cohort_classes"]}
+    cohort_frac = {r["study"]: r for r in ctx["cohort_frac"]}
+    cohort_sub = {r["study"]: r for r in filter_rows(ctx["cohort_sub"], 4, "sub>=2", min_detected="2")}
+    cohort_lodo = {r["outer"]: r for r in filter_rows(ctx["cohort_folds"], 4, "lodo folds", design="LODO")}
 
-    g2_s = {(r["study"], r["model"]): r for r in ctx["g2_study"]}
-    g2_c = {(r["study"], r["model"], r["design"], r["label"]): r for r in ctx["g2_class"]}
-    g3_locked = filter_rows(ctx["g3_sel"], 48, "g3 locked", policy="locked")
-    g3_sum = ctx["g3_sum"]
+    classification_s = {(r["study"], r["model"]): r for r in ctx["classification_study"]}
+    classification_c = {(r["study"], r["model"], r["design"], r["label"]): r for r in ctx["classification_class"]}
+    calibration_locked = filter_rows(ctx["calibration_sel"], 48, "fixed calibration thresholds", policy="locked")
+    calibration_sum = ctx["calibration_sum"]
 
     table2_models = ("centroid", "logreg", "lgbm", "mlp_20261222", "mlp_ens")
-    per_study_drops = [float(g2_s[(st, mk)]["delta_f1"]) for st in STUDIES for mk in table2_models]
+    per_study_drops = [float(classification_s[(st, mk)]["delta_f1"]) for st in STUDIES for mk in table2_models]
     pair_drop_min, pair_drop_max = min(per_study_drops), max(per_study_drops)
-    centroid_endo_f1 = statistics.mean(float(g2_c[(st, "centroid", "LODO", "Endodermis")]["f1"]) for st in STUDIES)
-    gpu_3seed_f1s = [float(g2_s[("equal_mean", sm)]["lodo_f1"]) for sm in ("mlp_20261222", "mlp_20261223", "mlp_20261224")]
+    centroid_endo_f1 = statistics.mean(float(classification_c[(st, "centroid", "LODO", "Endodermis")]["f1"]) for st in STUDIES)
+    gpu_3seed_f1s = [float(classification_s[("equal_mean", sm)]["lodo_f1"]) for sm in ("mlp_20261222", "mlp_20261223", "mlp_20261224")]
     gpu_3seed_sd_pp = 100.0 * statistics.stdev(gpu_3seed_f1s)
 
     # Exact 5-class merged root-cap sensitivity (Columella + LRC -> Root cap) from published confusion counts
@@ -473,7 +472,7 @@ def build_report_data(ctx: dict[str, object]) -> dict[str, object]:
             f1s, rcf1s = [], []
             for st in STUDIES:
                 mat = {a: {b: 0 for b in classes5} for a in classes5}
-                for r in ctx["g2_conf"]:
+                for r in ctx["classification_conf"]:
                     if r["model"] == mk and r["study"] == st and r["design"] == des:
                         ta = map5[r["label"]]
                         for c6 in CLASSES:
@@ -502,17 +501,17 @@ def build_report_data(ctx: dict[str, object]) -> dict[str, object]:
                 "h5ad": f"{int(f_r['h5ad_rows']):,}",
                 "closed": f"{int(f_r['closed']):,}",
                 "outside": f"{int(f_r['outside_closed']):,}",
-                "endo_n": f"{int(g0_cls[st]['Endodermis']):,}",
-                "endo_pct": f"{100.0 * float(g0_frac[st]['Endodermis']):.1f}%",
-                "lodo_train": f"{int(g0_lodo[st]['train_n']):,}",
-                "suberin": f"{int(g0_sub[st]['positive'])} / {int(g0_sub[st]['negative']):,}",
+                "endo_n": f"{int(cohort_cls[st]['Endodermis']):,}",
+                "endo_pct": f"{100.0 * float(cohort_frac[st]['Endodermis']):.1f}%",
+                "lodo_train": f"{int(cohort_lodo[st]['train_n']):,}",
+                "suberin": f"{int(cohort_sub[st]['positive'])} / {int(cohort_sub[st]['negative']):,}",
             }
         )
 
     # Transfer summary
     t2_rows = []
     for m_key in table2_models:
-        s_eq = g2_s[("equal_mean", m_key)]
+        s_eq = classification_s[("equal_mean", m_key)]
         if m_key == "centroid":
             t2_rows.append(
                 {
@@ -530,11 +529,11 @@ def build_report_data(ctx: dict[str, object]) -> dict[str, object]:
             )
         else:
             dev_pp = {
-                sc: 100.0 * statistics.mean(float(r["deviation"]) for r in g3_locked if r["model"] == m_key and r["state"] == sc)
+                sc: 100.0 * statistics.mean(float(r["deviation"]) for r in calibration_locked if r["model"] == m_key and r["state"] == sc)
                 for sc in ("A", "B", "U")
             }
-            d_gap = find_one(g3_sum, f"{m_key} gap", table="selective_changes", model=m_key, policy="locked", comparison="B_minus_A", metric="gap")
-            d_risk = find_one(g3_sum, f"{m_key} risk", table="selective_changes", model=m_key, policy="locked", comparison="B_minus_A", metric="risk")
+            d_gap = find_one(calibration_sum, f"{m_key} gap", table="selective_changes", model=m_key, policy="locked", comparison="B_minus_A", metric="gap")
+            d_risk = find_one(calibration_sum, f"{m_key} risk", table="selective_changes", model=m_key, policy="locked", comparison="B_minus_A", metric="risk")
             t2_rows.append(
                 {
                     "model": MODEL_DISPLAY[m_key],
@@ -789,7 +788,7 @@ def build_report_data(ctx: dict[str, object]) -> dict[str, object]:
         "t5_rows": t5_rows,
         "ab_rows": ab_rows,
         "rc5": rc5,
-        "g2_s": g2_s,
+        "classification_s": classification_s,
         "dual_map": dual_map,
         "crit_map": crit_map,
         "mlp_3s_delta": fmt_pp_raw(mlp_3s_d["study_mean"], 2),
@@ -884,7 +883,7 @@ def article_tables(ctx, d, ex):
     scope_lbl = {**{s: s for s in STUDIES}, "equal_mean": "4-study mean", "pooled": "Pooled"}
     for scope in (*STUDIES, "equal_mean", "pooled"):
         for m_key in ("centroid", "logreg", "lgbm", "mlp_20261222", "mlp_20261223", "mlp_20261224", "mlp_ens"):
-            r = d["g2_s"][(scope, m_key)]
+            r = d["classification_s"][(scope, m_key)]
             groups["S2"].append([
                 f"{scope_lbl[scope]}", f"{MODEL_DISPLAY[m_key]}", f"{fmt(r['random_f1'], 3)}",
                 f"{fmt(r['lodo_f1'], 3)}", f"{fmt(r['delta_f1'], 3, signed=True)}", f"{fmt(r['random_ba'], 3)}",
@@ -899,7 +898,7 @@ def article_tables(ctx, d, ex):
                 crit = {"table": tbl, "model": m_key, "state": st_code, "metric": met}
                 if pol:
                     crit["policy"] = pol
-                return float(find_one(ctx["g3_sum"], f"{m_key} {st_code} {met}", **crit)["mean"])
+                return float(find_one(ctx["calibration_sum"], f"{m_key} {st_code} {met}", **crit)["mean"])
 
             groups["S4"].append([
                 f"{MODEL_DISPLAY[m_key]}", f"{state_names[st_code]}", f"{_g3v('calibration', 'T'):.2f}",
@@ -1084,10 +1083,10 @@ def article_tables(ctx, d, ex):
         "Model and score|Root|Swaps|Gene|Cell|Mesophyll|Guard",
         "Thinning|Failed|MLP, all|MLP, retained|Tree, all|Tree, retained",
         "Source|Cells|Agree|κ|MLP|Tree|Gain A|MAD A|Gain B|MAD B|Gain C|MAD C|MSP MAD"]
-    flow = ctx["g0_flow"]
+    flow = ctx["cohort_flow"]
     n = sum(int(r["closed"]) for r in flow)
     outside = sum(int(r["outside_closed"]) for r in flow)
-    endo = sum(int(r["Endodermis"]) for r in ctx["g0_classes"])
+    endo = sum(int(r["Endodermis"]) for r in ctx["cohort_classes"])
     counts = [sum(int(r["suberin"].split(" / ")[j].replace(",", "")) for r in d["t1_rows"]) for j in (0, 1)]
     extra = [[[r["study"], r["author"], r["h5ad"], r["closed"], r["outside"], f"{r['endo_n']} ({r['endo_pct']})", r["lodo_train"], r["suberin"]] for r in d["t1_rows"]]]
     extra[0].append(["Total", "9 libraries", f"{sum(int(r['h5ad_rows']) for r in flow):,}", f"{n:,}", f"{outside:,}", f"{endo:,} ({100*endo/n:.1f}%)", "—", f"{counts[0]} / {counts[1]:,}"])
@@ -1126,12 +1125,12 @@ def manuscript(ctx, d, ex, tables):
     n = {r["study"]: int(r["six"]) for r in support}
     full, extra = sum(n.values()), sum(n[s] for s in S_NEW)
     original = full - extra
-    outside = sum(int(r["outside_closed"]) for r in ctx["g0_flow"])
+    outside = sum(int(r["outside_closed"]) for r in ctx["cohort_flow"])
     genes = int(ex["full"])
     shared = genes - int(ctx["k9_hvg"][0]["absent_total"])
     loci = int(ctx["k9_hvg"][0]["hvg_n"])
-    endo = sum(int(r["Endodermis"]) for r in ctx["g0_classes"])
-    unknowns = read_csv("results/gate0/v12/exclusions.csv")
+    endo = sum(int(r["Endodermis"]) for r in ctx["cohort_classes"])
+    unknowns = read_csv("results/cohort_audit/v12/exclusions.csv")
     niche = sum(int(r["n"]) for r in unknowns if r["population"] == "outside_closed_set" and r["Celltype"] == "Stem cell niche")
     f1 = [float(k["cl_all"][s, "lightgbm"]["macro_F1"]) for s in STUDIES]
     new6 = [float(k["cl_all"][s, "lightgbm"]["macro_F1"]) for s in S_NEW if s != "SRP166333"]
@@ -1157,7 +1156,7 @@ def manuscript(ctx, d, ex, tables):
                     if r["study"] == study and r["stratum"] == subset and r["mode"] == mode
                     and r["method"] == "lightgbm:max_logit")) + "%" for mode in ("matched", "deployed"))
     def confusion(model, idx, label, target):
-        row = next(r for r in ctx["g2_conf"] if r["model"] == model and r["study"] == STUDIES[idx] and r["design"] == "LODO" and r["label"] == label)
+        row = next(r for r in ctx["classification_conf"] if r["model"] == model and r["study"] == STUDIES[idx] and r["design"] == "LODO" and r["label"] == label)
         return fmt_pct(row["fraction_"+target], 0)
     def rejection(model, score, key="root_matched"):
         return fmt_pct(dual[model, score][key])
@@ -1168,7 +1167,7 @@ def manuscript(ctx, d, ex, tables):
     def cap_group(group):
         return fmt_pct(find_one(read_csv("results/v2/ood_subgroups_4plus2.csv"), group, model="lightgbm",
                           score="max_logit", subset=group, study="mean")["matched_unknown_reject"])
-    mlp_gaps = [float(r["gap"]) for r in ctx["g3_sel"] if r["model"] == "mlp_20261222" and r["state"] == "B" and r["policy"] == "locked"]
+    mlp_gaps = [float(r["gap"]) for r in ctx["calibration_sel"] if r["model"] == "mlp_20261222" and r["state"] == "B" and r["policy"] == "locked"]
     sets = [float(r["empty"]) for r in read_csv("results/v2/ood_conformal_sets_means.csv")
             if r["group"] == "unknown" and r["axis"] == "study_mean"]
     def span(v, digits=3):
@@ -1182,7 +1181,7 @@ def manuscript(ctx, d, ex, tables):
             "Secondary comparison inventory changed")
     require(list(screening["lightgbm:max_logit"]["criteria"]) == dec["criteria"], "Primary decision mismatch")
     require(len(screening) == len(rows("S7")), "Incomplete score screening")
-    coverage_gap = {r["study"]: fmt_pp(float(r["gap"]), True) for r in ctx["g3_sel"]
+    coverage_gap = {r["study"]: fmt_pp(float(r["gap"]), True) for r in ctx["calibration_sel"]
                     if r["model"] == "mlp_20261222" and r["state"] == "B" and r["policy"] == "locked"}
     g_ryu, g_den, g_zhang, g_wend = [coverage_gap[s] for s in STUDIES]
     omitted = fmt_pct(1 - float(k["se_new"]["lightgbm:msp_b", "deployed"]["unknown_reject"]))
@@ -1784,15 +1783,12 @@ def metrics(md):
 
 
 def check_text_hygiene(content: str, label: str) -> None:
-    require(not re.search(r"[\u4e00-\u9fff]", content), f"Chinese characters found in {label}")
-    uname = (os.environ.get("USERNAME") or getpass.getuser()).strip().lower()
-    if uname and len(uname) >= 3:
-        require(uname not in content.lower(), f"Local username leaked in {label}")
+    require(not re.search(r"[\u4e00-\u9fff]", content), f"Unexpected script in English text in {label}")
     require(not re.search(r"\b[a-zA-Z]:[\\/]", content), f"Drive path leaked in {label}")
-    require("file:///" not in content.lower(), f"Local file URI leaked in {label}")
-    require(".local/" not in content and ".local\\" not in content, f".local path leaked in {label}")
-    require(not re.search(r"\bGate\s+[0-5]\b", content, flags=re.IGNORECASE), f"Internal Gate label found in {label}")
-    require(not re.search(r"\bD(?:0[1-9]|[1-3][0-9]|4[0-6])\b", content), f"Internal D-code found in {label}")
+    require(not re.search(r"file:/{3}|\.local[\\/]|/(?:home|users)/[\w.-]+/", content, re.I),
+            f"Machine-specific path in {label}")
+    require(not re.search(r"\bGate\s+[0-5]\b", content, flags=re.IGNORECASE), f"Undefined workflow label in {label}")
+    require(not re.search(r"\bD(?:0[1-9]|[1-3][0-9]|4[0-6])\b", content), f"Undefined reference code in {label}")
 
     ts_hits = set(re.findall(r"\b\d{2}:\d{2}:\d{2}\b", content))
     bad_ts = sorted(ts_hits - ALLOWED_RFC3161_TIMESTAMPS)
@@ -1802,15 +1798,6 @@ def check_text_hygiene(content: str, label: str) -> None:
         not re.search(r"\bAT[1-5MC]G\d{5}\b\}?`?\s*[\(\[]\s*[A-Za-z0-9/-]{2,12}\s*[\)\]]", content),
         f"Hand-written gene symbol bracketed after AGI ID in {label}",
     )
-    for internal in (
-        "RECONCILIATION_v121_to_v2.md",
-        "PROTOCOL_v2.md",
-        "PROTOCOL_v2_AMENDMENT",
-        "ENGINEERING_TURBO_NOTE",
-        "FINAL_K9_REPORT_CN",
-    ):
-        require(internal not in content, f"Internal document name '{internal}' leaked in {label}")
-
     for bad_tok in (
         "GSE89340",
         "SRP307271",
@@ -1824,7 +1811,6 @@ def check_text_hygiene(content: str, label: str) -> None:
         "prospective validation",
         "prospective evaluation",
         "prospective nine-study",
-        "AI-assisted",
         "brassinosteroid-treated",
         "0.803–0.894",
         "0.803--0.894",

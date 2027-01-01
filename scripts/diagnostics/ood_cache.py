@@ -18,7 +18,7 @@ import numpy as np
 OOD=base.main.ART
 EVAL=ROOT/"artifacts/evaluation"
 PAIRED=ROOT/"artifacts/controls_hvg/analysis"
-METHODS=OUT/"METHODS_2026-12-27.md"
+METHODS=OUT/"diagnostic-methods.md"
 CACHE=OUT/"ood_cache"
 IDENT=CACHE/"identity.json"
 STATE=CACHE/"state.json"

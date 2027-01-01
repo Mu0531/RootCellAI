@@ -16,7 +16,7 @@ DEST=FIRST/"checked"
 CLASS=LABELS.index("Endodermis")
 REF=Path(__file__).resolve().parents[2]
 RAW=ROOT/"data/processed/closed.csv"
-HISTORIC=REF/"results/gate4/ig_residuals.csv"
+HISTORIC=REF/"results/attribution/ig_residuals.csv"
 
 
 def ordering(ids,mask):
@@ -194,10 +194,10 @@ def main():
     require(normalized=="baee8b8e90cfc36545ad1d2e4fffb3327bb9da4605f87e517629aa5dd0661765",
             "Legacy reference mismatch")
     evidence={p.relative_to(REF).as_posix():sha(p) for p in
-              (HISTORIC,REF/"scripts/explain_gate4.py",REF/"src/attribution.py")}
+              (HISTORIC,REF/"scripts/explain_attribution.py",REF/"src/attribution.py")}
     put(baseline,encode(dict(root=str(REF),sha256=evidence,normalized_residuals_sha256=normalized)))
     sources=[Path(__file__),HERE/"representations.py",HERE/"figures.py",HERE/"outputs.py",
-             OUT/"METHODS_2026-12-27.md",OUT/"ood_summary/audit.json",baseline,
+             OUT/"diagnostic-methods.md",OUT/"ood_summary/audit.json",baseline,
              *(OLD/f"{s}-full-mlp.npz" for s in cc.OUTER),
              *(DEST/(k+ext) for k in ("logit_paths","stem_sensitivity") for ext in (".svg",".png"))]
     repeated={}

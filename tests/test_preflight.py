@@ -1,4 +1,4 @@
-"""Offline protocol fixtures for Gate 0. No model fitting."""
+"""Offline protocol fixtures for the cohort audit. No model fitting."""
 import unittest
 from unittest.mock import patch
 import numpy as np

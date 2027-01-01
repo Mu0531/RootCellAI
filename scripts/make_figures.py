@@ -1,15 +1,4 @@
-"""Deterministic publication figure generator for RootCellAI v2.2.0.
-
-Reads exclusively verified aggregate CSV/JSON summary tables under
-results/gate0..gate4/, results/v2/, and results/k9/ (zero raw count matrices,
-zero cell-level prediction tables). Verifies SHA-256 manifests for legacy
-Gate 4 CSVs, results/v2/SHA256SUMS, and results/k9/SHA256SUMS, enforces
-rendered font size >= 8.0 pt across every Matplotlib Text artist (guaranteeing
->= 7.5 pt at printed page width), uses a single fixed color per model family
-throughout, keeps titles/axis labels purely descriptive, and emits
-byte-deterministic .svg, 300-DPI .png, and vector .pdf deliverables for all
-14 figure sets (fig1..fig4, figS1..figS10 = 42 files) into figures/.
-"""
+"""Rebuild the 14 figures from the published aggregate tables in SVG, PNG and PDF."""
 from __future__ import annotations
 
 import argparse
@@ -118,7 +107,7 @@ CLASS_COLORS = {
     "Stele": "#cc79a7",
 }
 
-G4_BASELINE_SHA256 = {
+ATTRIBUTION_SHA256 = {
     "attribution.csv": "5fb0760e8a4bd92a016ac52c13ab66fe307e6b1b52d2afd979458c1d7e54ccf0",
     "case_features.csv": "63c3d2c0a8d2e613dc735baa7cf9cb0f58c87b61366ba19955e0086573e5ef95",
     "class_thresholds.csv": "e99c80d6af7d2f6d8817c3dc19556e5c1de282413be287623d709648c20e72f6",
@@ -239,11 +228,11 @@ def verify_sha256sums(sums_rel: str, folder_rel: str) -> None:
 
 def verify_all_input_hashes() -> None:
     verify_sha256sums("results/manuscript/SHA256SUMS", "results/manuscript")
-    g4_dir = ROOT / "results/gate4"
-    for name, expected in G4_BASELINE_SHA256.items():
-        fpath = g4_dir / name
-        require(fpath.exists(), f"Missing results/gate4/{name}")
-        require(expected in (sha256_file(fpath), sha256_csv_lf(fpath)), f"SHA-256 mismatch on results/gate4/{name}")
+    attribution_dir = ROOT / "results/attribution"
+    for name, expected in ATTRIBUTION_SHA256.items():
+        fpath = attribution_dir / name
+        require(fpath.exists(), f"Missing results/attribution/{name}")
+        require(expected in (sha256_file(fpath), sha256_csv_lf(fpath)), f"SHA-256 mismatch on results/attribution/{name}")
 
     verify_sha256sums("results/v2/SHA256SUMS", "results/v2")
     verify_sha256sums("results/k9/SHA256SUMS", "results/k9")
@@ -335,11 +324,11 @@ def panel_tag(ax: plt.Axes, letter: str, x: float = -0.10, y: float = 1.07) -> N
 
 def make_figS1() -> dict[str, str]:
     """Fig S1: Diagnostic cohort filtering, tissue composition, and outer-LODO split sizes."""
-    flow_rows = read_csv("results/gate0/v12/flow.csv", 4)
-    excl_rows = read_csv("results/gate0/v12/exclusions.csv", 123)
-    class_rows = read_csv("results/gate0/v12/classes.csv", 4)
-    frac_rows = read_csv("results/gate0/v12/class_fractions.csv", 4)
-    fold_rows = read_csv("results/gate0/v12/folds.csv", 33)
+    flow_rows = read_csv("results/cohort_audit/v12/flow.csv", 4)
+    excl_rows = read_csv("results/cohort_audit/v12/exclusions.csv", 123)
+    class_rows = read_csv("results/cohort_audit/v12/classes.csv", 4)
+    frac_rows = read_csv("results/cohort_audit/v12/class_fractions.csv", 4)
+    fold_rows = read_csv("results/cohort_audit/v12/folds.csv", 33)
 
     n_h5ad = sum(int(r["h5ad_rows"]) for r in flow_rows)
     n_unique = sum(int(r["source_unique_keys"]) for r in flow_rows) - sum(int(r["conflict_keys"]) for r in flow_rows)
@@ -502,8 +491,8 @@ def make_figS1() -> dict[str, str]:
 
 def make_figS4() -> dict[str, str]:
     """Fig S4: Random-split vs. LODO Macro-F1, paired drop (bar-end mean labels), and per-class F1 (colorbar labeled F1)."""
-    study_rows = read_csv("results/gate2/classification/study.csv", 42)
-    class_rows = read_csv("results/gate2/classification/class.csv", 420)
+    study_rows = read_csv("results/neural_models/classification/study.csv", 42)
+    class_rows = read_csv("results/neural_models/classification/class.csv", 420)
     models_order = ("centroid", "logreg", "lgbm", "mlp_20261222", "mlp_ens")
     s_lookup = {(r["study"], r["model"]): r for r in study_rows}
 
@@ -574,7 +563,7 @@ def make_figS4() -> dict[str, str]:
     # Panel c: Per-class F1 heatmap with explicit colorbar label "F1"
     ax_c = fig.add_subplot(gs[1, 1])
     panel_tag(ax_c, "c", x=-0.24, y=1.10)
-    lodo_cls = filter_rows(class_rows, 168, "gate2 LODO 4 studies", design="LODO", study=STUDIES)
+    lodo_cls = filter_rows(class_rows, 168, "four-study classification", design="LODO", study=STUDIES)
     mat = np.zeros((len(models_order), len(CLASSES)))
     for i, m in enumerate(models_order):
         for j, c_name in enumerate(CLASSES):
@@ -632,11 +621,11 @@ def _plot_confusion_grid(conf_rows: list[dict[str, str]], model_key: str, axes: 
 
 def make_fig1_and_figS3() -> dict[str, str]:
     """Fig S3: ResidualMLP confusion matrices + Endodermis AP & pure dot plot (no stems from truncated y-axis); Fig 1: LightGBM."""
-    conf_g2 = read_csv("results/gate2/classification/confusion.csv", 420)
-    study_g2 = read_csv("results/gate2/classification/study.csv", 42)
-    class_g2 = read_csv("results/gate2/classification/class.csv", 420)
-    s_lookup = {(r["study"], r["model"]): r for r in study_g2}
-    c_lookup = {(r["study"], r["model"], r["design"], r["label"]): r for r in class_g2}
+    confusion_rows = read_csv("results/neural_models/classification/confusion.csv", 420)
+    performance_rows = read_csv("results/neural_models/classification/study.csv", 42)
+    class_rows = read_csv("results/neural_models/classification/class.csv", 420)
+    s_lookup = {(r["study"], r["model"]): r for r in performance_rows}
+    c_lookup = {(r["study"], r["model"], r["design"], r["label"]): r for r in class_rows}
 
     fig = plt.figure(figsize=(7.50, 8.80))
     outer = gridspec.GridSpec(2, 1, figure=fig, height_ratios=[1.50, 1.02], hspace=0.48)
@@ -645,7 +634,7 @@ def make_fig1_and_figS3() -> dict[str, str]:
 
     top_axes = [fig.add_subplot(gs_top[r, c]) for r in range(2) for c in range(2)]
     panel_tag(top_axes[0], "a", x=-0.23, y=1.15)
-    _plot_confusion_grid(conf_g2, "mlp_20261222", top_axes)
+    _plot_confusion_grid(confusion_rows, "mlp_20261222", top_axes)
 
     # Panel b: Endodermis AP dumbbell plot
     ax_b1 = fig.add_subplot(gs_bot[0, 0])
@@ -702,16 +691,16 @@ def make_fig1_and_figS3() -> dict[str, str]:
     main1_axes = [fig_main1.add_subplot(gs_main1[r, c]) for r in range(2) for c in range(2)]
     for idx_main1, letter_main1 in enumerate(("a", "b", "c", "d")):
         panel_tag(main1_axes[idx_main1], letter_main1, x=-0.26, y=1.14)
-    _plot_confusion_grid(conf_g2, "lgbm", main1_axes)
+    _plot_confusion_grid(confusion_rows, "lgbm", main1_axes)
     digests.update(save_deterministic_figure(fig_main1, "fig1_lgbm_confusion"))
     return digests
 
 
 def make_figS5() -> dict[str, str]:
     """Fig S5: Reliability diagrams (BOTH T and ECE are in-domain / held-out!) and 4-model NLL/ECE/Brier."""
-    bins_rows = read_csv("results/gate3/bins.csv", 720)
-    cal_rows = read_csv("results/gate3/calibration.csv", 48)
-    sum_rows = read_csv("results/gate3/summary.csv", 7034)
+    bins_rows = read_csv("results/calibration/bins.csv", 720)
+    cal_rows = read_csv("results/calibration/calibration.csv", 48)
+    sum_rows = read_csv("results/calibration/summary.csv", 7034)
 
     fig = plt.figure(figsize=(7.40, 6.45))
     outer = gridspec.GridSpec(2, 1, figure=fig, height_ratios=[1.12, 1.0], hspace=0.68)
@@ -814,10 +803,10 @@ def make_figS7_and_figS6() -> dict[str, str]:
     """Fig S7 (a, b, c only): Single curve + 3 operating points in a; clean non-crowding legend in b; no internal names in c.
     Fig S6: Threshold-transfer incoming cells vs. equal-budget swaps.
     """
-    sel_rows = read_csv("results/gate3/selective.csv", 208)
-    cal_rows = read_csv("results/gate3/calibration.csv", 48)
-    sw_rows = read_csv("results/gate3/switches.csv", 48)
-    out_rows = read_csv("results/gate3/outside.csv", 48)
+    sel_rows = read_csv("results/calibration/selective.csv", 208)
+    cal_rows = read_csv("results/calibration/calibration.csv", 48)
+    sw_rows = read_csv("results/calibration/switches.csv", 48)
+    out_rows = read_csv("results/calibration/outside.csv", 48)
 
     sel_map = {(r["study"], r["model"], r["state"], r["policy"]): r for r in sel_rows}
     cal_map = {(r["study"], r["model"], r["state"]): r for r in cal_rows}
@@ -1560,7 +1549,7 @@ def make_figS10_ig_ablation() -> dict[str, str]:
     d_hits = [int(r["protoplasting_D"]) for r in hvg33_rows]
     require(max(b_hits) == 0 and min(d_hits) == 460 and max(d_hits) == 597, "Unexpected B/D HVG hit counts")
 
-    cats_c = [f"{label}\n({len(read_csv('configs/gate4/' + panel + '.csv')):,})"
+    cats_c = [f"{label}\n({len(read_csv('configs/attribution/' + panel + '.csv')):,})"
               for panel, label in [("organelle","Organellar"), ("ribosome","Ribosomal"), ("protoplasting","Protoplast.")]]
     means_c = [float(np.mean(b_hits)), float(np.mean(c_hits)), float(np.mean(d_hits))]
     mins_c = [min(b_hits), min(c_hits), min(d_hits)]
@@ -1618,7 +1607,7 @@ def make_figS10_ig_ablation() -> dict[str, str]:
 
 def make_figS2() -> dict[str, str]:
     """Supplementary Fig S2: Suberin-panel Endodermis counts across K = 4 studies."""
-    sub_rows = filter_rows(read_csv("results/gate0/v12/subgroup.csv", 8), 4, "subgroup >=2", min_detected="2")
+    sub_rows = filter_rows(read_csv("results/cohort_audit/v12/subgroup.csv", 8), 4, "subgroup >=2", min_detected="2")
     sub_map = {r["study"]: r for r in sub_rows}
     pos_counts = [int(sub_map[s]["positive"]) for s in STUDIES]
     neg_counts = [int(sub_map[s]["negative"]) for s in STUDIES]
@@ -1643,7 +1632,7 @@ def make_figS2() -> dict[str, str]:
 
 def make_fig2_and_fig3():
     """Draw tissue-specific transfer and routing from the archived diagnostic tables."""
-    table = read_csv("results/gate3/selective.csv")
+    table = read_csv("results/calibration/selective.csv")
     use = {r["study"]: r for r in table if r["state"] == "B" and r["policy"] == "locked"
            and r["model"] == "mlp_20261222"}
     labels = ["Ryu", "Denyer", "Zhang", "Wendrich"]

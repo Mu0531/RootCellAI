@@ -1,4 +1,4 @@
-"""Gate 0 scPlantDB audit. Use authenticated H5AD exports without cross-source joins."""
+"""Audit the scPlantDB cohort. Use authenticated H5AD exports without cross-source joins."""
 import gzip
 import hashlib
 import itertools
@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[2]
 CFG = ROOT / "configs"
 BASE = ROOT / "data/interim/focus"
 LOCAL = ROOT / "data/interim/scplantdb"
-OUT = ROOT / "results/gate0/scplantdb"
+OUT = ROOT / "results/cohort_audit/scplantdb"
 CORE = ["Columella", "Cortex", "Endodermis", "Epidermis", "LRC", "Root hair", "Stele"]
 KEY = ["study", "SRX", "physical_library", "full_barcode"]
 BDR = "SRP235541"
@@ -33,7 +33,7 @@ def digest(path):
         return h.hexdigest()
 
 
-HISTORICAL_MAP = ROOT / "docs/cell_ontology_map_G0-006.csv"
+HISTORICAL_MAP = ROOT / "artifacts/registration/initial-ontology.csv"
 
 def load(mapping=HISTORICAL_MAP):
     files = pd.read_csv(CFG / "scplantdb_sources.csv")
@@ -242,12 +242,12 @@ def run():
     stats = duplicates(x)
     features = feature_audit(genes)
     support(x, studies)
-    info = dict(gate="BLOCKED",protocol="DRAFT",frozen=False,source="scPlantDB raw/X + obs/Celltype",
+    info = dict(gate="BLOCKED",protocol="preliminary",frozen=False,source="scPlantDB raw/X + obs/Celltype",
                 studies=studies,feature_audit=features,BDR=stats,
                 inputs={name:digest(HISTORICAL_MAP if name=="cell_ontology_map.csv" else CFG/name) for name in ["scplantdb_sources.csv","scplantdb_libraries.csv","scplantdb_reference.csv",
                                                                "cell_ontology_map.csv"]})
     (OUT/"audit.json").write_text(json.dumps(info,indent=2)+"\n",encoding="utf-8")
-    print("Historical G0-006 only. Use audit for the current protocol.")
+    print("Historical sample mapping only. Use audit for the current protocol.")
 
 
 if __name__ == "__main__":

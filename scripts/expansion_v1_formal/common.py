@@ -1,4 +1,4 @@
-"""Local K=9 integrity and host boundaries. Reuses the Stage 0B I/O helpers."""
+"""Verify nine-study inputs and manage resource limits."""
 from __future__ import annotations
 
 import contextlib
@@ -18,7 +18,7 @@ import psutil
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 OUT = ROOT / "artifacts/expansion_v1_formal"
-PRE = ROOT / "artifacts/phase1b_prelock"
+PRE = ROOT / "artifacts/cohort_enrollment"
 ADM = PRE / "admission_v2"
 MAN = ADM / "manifest.json"
 OVERLAP = PRE / "overlap_v2.json"
@@ -61,11 +61,11 @@ CACHE_R = OUT / "cache_receipt.json"
 STATE = OUT / "state.json"
 CPU = ("preprocess","lightgbm","logreg","pca","knn")
 CHOICES = (1,8,12,16)
-BASELINE = OUT / "previous_20261230_35856"
-PREVIOUS = OUT / "previous_20261230_48388"
+BASELINE = OUT / "baseline_reference"
+PREVIOUS = OUT / "cache_reference"
 NATIVE = OUT / "native" / "runtime"
 NATIVE_R = OUT / "native_binning_receipt.json"
-TURBO = OUT / "runtime_provenance.txt"
+RUNTIME_RECORD = OUT / "runtime_provenance.txt"
 REUSE = OUT / "cache_reuse.json"
 os.environ["OMP_WAIT_POLICY"]="PASSIVE"
 os.environ["ROOTCELL_DENSE_STREAM"]="1"

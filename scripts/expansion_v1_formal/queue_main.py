@@ -1,4 +1,4 @@
-"""Detached resumption and one-way gates for formal K=9 execution on this host."""
+"""Resume the nine-study analysis while enforcing the prespecified evaluation order."""
 from common import *
 import traceback
 import statistics
@@ -20,7 +20,7 @@ def check_binding():
     return sha(IDENT)
 
 def inputs():
-    return hashes([BASELINE/"identity.json",BASELINE/"timing_host.json",BASELINE/"bitwise_receipt_host.json",GATE,ENV,TIMING,CACHE_R,REUSE,NATIVE_R,TURBO,OUT/"turbo_checks.json",PREVIOUS/"identity.json",PREVIOUS/"environment_host.json",PREVIOUS/"scripts/cache.py",MIG,MAN,OVERLAP,PUB/"storage_contract_v1.json",PUB/"retention.json",
+    return hashes([BASELINE/"identity.json",BASELINE/"timing_host.json",BASELINE/"bitwise_receipt_host.json",GATE,ENV,TIMING,CACHE_R,REUSE,NATIVE_R,RUNTIME_RECORD,OUT/"runtime_checks.json",PREVIOUS/"identity.json",PREVIOUS/"environment_host.json",PREVIOUS/"scripts/cache.py",MIG,MAN,OVERLAP,PUB/"storage_contract_v1.json",PUB/"retention.json",
             PUB/"population.json",ROOT/"configs/agi_features.csv",PUB/"PROTOCOL_v2_EXPANSION_v1.0_PREREG_EN.md"])
 
 def ready():
@@ -49,16 +49,16 @@ def ready():
     require(not STOP.exists() and not UNBLIND.exists(),"Stopped or unblinded")
     require(not any((OUT/"folds").iterdir()) and not any(CHECKPOINTS.iterdir())
             and not (OUT/"policies.lock.json").exists() and not (OUT/"policies").exists(), "Clean restart required")
-    tests=load(OUT/"turbo_checks.json")
-    require(tests["passed"] and tests["gate"]==sha(GATE) and tests["sources"]==sources(),"Turbo checks not bound")
+    tests=load(OUT/"runtime_checks.json")
+    require(tests["passed"] and tests["gate"]==sha(GATE) and tests["sources"]==sources(),"Runtime verification differs from the source inventory")
     sealed(IDENT,dict(schema="rootcellai-expansion-compact-v1.0",enabled=True,created=now(),device="cuda:0",
         seed=SEED,threads=locks,protocol=PROTO,storage=SPEC,sources=sources(),inputs=inputs(),
         gate_sha256=sha(GATE),environment_sha256=sha(ENV),cache_sha256=sha(CACHE_R),manifest_sha256=MAN_SHA,
         ordered_cells_sha256=ROW_SHA,plan_sha256=digest(plan()),splits=277,heads=831,policies=156,
         stop=rel(STOP),gate_fold_seconds=proof["mean_fold_seconds"],formal_estimate_seconds=proof["formal_equivalent_seconds"],
-        engineering_amendment_sha256=sha(TURBO),version="turbo-2",rss_ceiling=5*GIB,independent_branches="one CPU tree concurrent with one sequential GPU stream",
+        engineering_amendment_sha256=sha(RUNTIME_RECORD),version="concurrent-cpu-gpu-v2",rss_ceiling=5*GIB,independent_branches="one CPU tree concurrent with one sequential GPU stream",
         replay_scope="gate only; formal full field NPZ reload",ram_floor=3*GIB,disk_floor=10*GIB,
-        previous_formal_inner_commits_discarded=1,interrupted_turbo1_folds=1,prior_S_new_outer_evaluations=0,
+        previous_formal_inner_commits_discarded=1,interrupted_initial_folds=1,prior_S_new_outer_evaluations=0,
         phases=["216 inner","156 policy locks","52 outer","9 closed","full verification","unblind","summaries"],
         descriptive=dict(energy="negative raw logsumexp",entropy="natural log, raw logits, T=1",
             low_depth="training detected AGI q10 and q25 inclusive",copilot="signed six-class masks",
@@ -185,7 +185,7 @@ def execute(state,mon):
     check(ledger)
     publish(result,dict(unblind_sha256=sha(UNBLIND),commits_sha256=digest(proof["commits"]),
             checkpoint_index_sha256=digest(history),gate_arrays=53,all_reloads_bitwise_equal=True,formal_replay_count=0,gate_full_replay_count=2,
-            engineering_note_sha256=sha(TURBO),peak_rss_bytes=mon.data["os_peak_wset_bytes"],min_free_ram=mon.data["min_available_bytes"],
+            engineering_note_sha256=sha(RUNTIME_RECORD),peak_rss_bytes=mon.data["os_peak_wset_bytes"],min_free_ram=mon.data["min_available_bytes"],
             policy_signatures=156,inner_directions=416,ordered_rows=261139,cache_sha256=sha(CACHE_R),
             verified_input_and_output_sha256=ledger))
     sealed(OUT/"local_evidence.json",dict(commits=proof["commits"],checkpoints=history,

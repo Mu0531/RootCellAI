@@ -172,7 +172,7 @@
     "excluded_no_wt": [
       "SRP330542"
     ],
-    "scope": "Col-0 background including approved reporters. See PROTOCOL.md section 1.",
+    "scope": "Col-0 background, including eligible reporter lines. See DATA.md.",
     "count_layer": "raw/X",
     "genes": "raw/var/_index",
     "id": "obs/_index",
@@ -180,15 +180,15 @@
     "label_origin": "Database marker-based reannotation within study, harmonized with PO and SP identifiers.",
     "reference": "configs/scplantdb_reference.csv",
     "libraries": "configs/scplantdb_libraries.csv",
-    "runs": "results/gate0/v12/runs.csv",
-    "bytes_and_sha256": "results/gate0/v12/inputs.csv",
+    "runs": "results/cohort_audit/v12/runs.csv",
+    "bytes_and_sha256": "results/cohort_audit/v12/inputs.csv",
     "sources": "configs/scplantdb_sources.csv",
-    "download_receipts": "results/gate0/focus/sources.csv",
+    "download_receipts": "results/cohort_audit/focus/sources.csv",
     "ontology": "configs/cell_ontology_map.csv",
-    "cohort": "results/gate0/v12/flow.csv",
+    "cohort": "results/cohort_audit/v12/flow.csv",
     "access": "https://biobigdata.nju.edu.cn/scplantdb/dataset",
     "usage_evidence": "https://pmc.ncbi.nlm.nih.gov/articles/PMC10767885/",
-    "use": "Local academic analysis only. Dataset-specific redistribution license unverified. No redistribution or publication.",
-    "historical_scope": "The studies[].files inventory below is for legacy GEO, ENA and CellBlaster diagnostics only."
+    "use": "Obtain data directly from the provider. Consult the source terms before reuse.",
+    "historical_scope": "The studies[].files inventory is for legacy GEO, ENA and CellBlaster diagnostics only."
   }
 }

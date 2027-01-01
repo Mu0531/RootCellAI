@@ -7,9 +7,9 @@ OLD_CTRL = ROOT/"artifacts/controls"
 OLD_MAIN = ROOT/"artifacts/ood"
 D = OUT/"reference"
 FIELDS = ("train", "query", "genes", "mean", "scale")
-PANEL = LEGACY/"configs/gate4"
-HVG = LEGACY/"results/gate4/hvg.csv"
-HIST = LEGACY/"results/gate2/classification/study.csv"
+PANEL = LEGACY/"configs/attribution"
+HVG = LEGACY/"results/attribution/hvg.csv"
+HIST = LEGACY/"results/neural_models/classification/study.csv"
 RANGES = ((.7025,.7111), (.7100,.7238), (.7243,.7371), (.8603,.8820))
 
 
@@ -18,18 +18,18 @@ def tasks():
 
 
 def sources():
-    return [HERE/"extract.py", HERE/"original_cpu.py", PUBLIC/"src/gate1_models.py", PUBLIC/"src/runtime.py",
+    return [HERE/"extract.py", HERE/"original_cpu.py", PUBLIC/"src/baselines_models.py", PUBLIC/"src/runtime.py",
             ROOT/"src/rootcellai/cohort.py", ROOT/"src/rootcellai/controls.py", ROOT/"configs/agi_features.csv",
-            LEGACY/"configs/agi_features.csv", *PANEL.glob("*"), HVG, HIST, LEGACY/"results/gate4/top50.csv",
-            LEGACY/"results/gate0/v12/folds.csv", LEGACY/"results/gate0/v12/split_SHA256SUMS",
-            LEGACY/"results/gate4/enrichment.csv", LEGACY/"results/gate2/classification/fits.csv",
+            LEGACY/"configs/agi_features.csv", *PANEL.glob("*"), HVG, HIST, LEGACY/"results/attribution/top50.csv",
+            LEGACY/"results/cohort_audit/v12/folds.csv", LEGACY/"results/cohort_audit/v12/split_SHA256SUMS",
+            LEGACY/"results/attribution/enrichment.csv", LEGACY/"results/neural_models/classification/fits.csv",
             OLD_CTRL/"plan/splits.npz", OLD_CTRL/"plan/manifest.json", ROOT/"scripts/prepare_controls.py",
             ROOT/"scripts/reference_splits.py", *(OLD_CTRL/(j+"-full-mlp.npz") for j in tasks())]
 
 
 def guard(job):
     require(job in tasks() and extract.check()==read(OUT/"port.json"), "Source port")
-    require(sha(LEGACY/"src/gate1_models.py")==sha(PUBLIC/"src/gate1_models.py"), "Legacy network")
+    require(sha(LEGACY/"src/baselines_models.py")==sha(PUBLIC/"src/baselines_models.py"), "Legacy network")
     require(sha(LEGACY/"configs/agi_features.csv")==sha(ROOT/"configs/agi_features.csv"), "AGI axis")
 
 
@@ -111,7 +111,7 @@ def execute(job):
         with np.load(OLD_CTRL/"plan/splits.npz") as archive:
             require(all(np.array_equal(archive[k],v) for k,v in regenerated.items()) and
                     len(regenerated)==len(archive.files)==33, "Split plan")
-        raw = (LEGACY/"results/gate0/v12/split_SHA256SUMS").read_text().splitlines()
+        raw = (LEGACY/"results/cohort_audit/v12/split_SHA256SUMS").read_text().splitlines()
         for h,k in (s.split() for s in raw[:2]):
             require(read(OLD_CTRL/"plan/manifest.json")["reference_splits"][k[:-4]]==h, k)
     c = Cohort()
@@ -120,12 +120,12 @@ def execute(job):
     saved = archived(p)
     require(saved["excluded"].size==0 and len([k for k in saved if k.startswith("weight_")])==16
             and sum(v.size for k,v in saved.items() if k.startswith("weight_"))==596358, "Deviation weights")
-    fold = next(r for r in rows(LEGACY/"results/gate0/v12/folds.csv")
+    fold = next(r for r in rows(LEGACY/"results/cohort_audit/v12/folds.csv")
                 if r["design"]=="LODO" and r["outer"]==study)
     for scope,ix in [("train",train),("validation",query)]:
         require(len(ix)==int(fold[scope+"_n"]) and
                 all((c.label[ix]==j).sum()==int(fold[scope+"_"+l]) for j,l in enumerate(LABELS)), scope)
-    fit = next(r for r in rows(LEGACY/"results/gate2/classification/fits.csv")
+    fit = next(r for r in rows(LEGACY/"results/neural_models/classification/fits.csv")
                if r["design"]=="LODO" and r["outer"]==study and r["seed"]=="20261222")
     require((len(train),len(query))==(int(fit["train_n"]),int(fit["inference_n"])), "Historical fold")
     print(now(),study,"checking complete inputs",len(train),len(query),flush=True)
@@ -137,10 +137,10 @@ def execute(job):
     genes = set(saved["genes"])
     lookup = {g:i for i,g in enumerate(saved["genes"])}
     summary = q[c.label[query]==2].mean(0,dtype=float)
-    visible = [r for r in rows(LEGACY/"results/gate4/top50.csv") if r["study"]==study]
+    visible = [r for r in rows(LEGACY/"results/attribution/top50.csv") if r["study"]==study]
     delta = max(abs(summary[lookup[axis[r["agi"]]]]-float(r["mean_z_reference_endo"])) for r in visible)
     require(len(visible)>0 and delta<1e-6, "Historical standardized expression: "+str(delta))
-    records = [r for r in rows(LEGACY/"results/gate4/enrichment.csv") if r["study"]==study]
+    records = [r for r in rows(LEGACY/"results/attribution/enrichment.csv") if r["study"]==study]
     require(len(records)==3, "Expected three marker sets")
     for r in records:
         primary = {axis[v["agi"]] for v in visible if v["model"]==r["model"] and v["ranking"]=="primary"}

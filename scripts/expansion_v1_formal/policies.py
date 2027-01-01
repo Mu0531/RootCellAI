@@ -167,8 +167,8 @@ def collect(key,study,labels):
         scores=raw_scores(z,n,f,m)
         limits={k:mass.limit(v) for k,v in scores.items()}
         acceptance={k:mass.coverage(v<=limits[k]) for k,v in scores.items()}
-        p0=-mass.limit(-pr)
-        gates={"0":dict(T=T,P=p0,D=None,coverage=mass.coverage(pr>=p0))}
+        probability_threshold=-mass.limit(-pr)
+        gates={"0":dict(T=T,P=probability_threshold,D=None,coverage=mass.coverage(pr>=probability_threshold))}
         if m=="mlp11":
             gates["0"]["mahal_limit"]=mass.limit(distances["mahal_mlp"])
         for key_g,percent in (("5",95),("8",92)):

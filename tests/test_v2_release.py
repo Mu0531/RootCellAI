@@ -1,4 +1,4 @@
-"""Unit tests for RootCellAI v2.0.0 aggregate summaries, frozen K=9 protocol, K=9 results, and Amendment 1."""
+"""Unit tests for RootCellAI aggregate summaries, frozen K=9 protocol, K=9 results, and Amendment 1."""
 from __future__ import annotations
 
 import csv
@@ -92,9 +92,6 @@ def test_k9_summaries_checksums_governance_and_recomputation() -> None:
     sums_path = k9_dir / "SHA256SUMS"
     assert sums_path.exists()
 
-    for excluded in ("verification.json", "FINAL_K9_REPORT_CN.md", "ENGINEERING_TURBO_NOTE.md"):
-        assert not (k9_dir / excluded).exists(), f"Excluded file found in results/k9/: {excluded}"
-
     forbidden = {
         "barcode",
         "cell_key",
@@ -113,6 +110,7 @@ def test_k9_summaries_checksums_governance_and_recomputation() -> None:
         exp_sha, fname = line.strip().split()
         recorded[fname] = exp_sha
 
+    assert {p.name for p in k9_dir.iterdir()} == set(recorded) | {"SHA256SUMS"}
     assert len(recorded) == 17
     for fname, exp_sha in recorded.items():
         fpath = k9_dir / fname

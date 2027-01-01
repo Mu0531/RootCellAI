@@ -6,7 +6,7 @@ import restore
 from reference import OLD_MAIN,archived,same_inputs
 
 D=OUT/"positives"
-METHOD=OUT/"SCORING_2026-12-28.md"
+METHOD=OUT/"score-definitions.md"
 CONTROLS=("joint","column","cell","leaf")
 NAMES=("mlp11","mlp16","logreg","lightgbm")
 
