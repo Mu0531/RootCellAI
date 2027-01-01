@@ -1,0 +1,15 @@
+analysis,method,cohort,studies,complete,macro_F1,macro_F1_present
+post_unblinding_exploratory,CellTypist,S_new,5,True,0.85219457926897357,0.9175327675985635
+post_unblinding_exploratory,CellTypist,K9,9,True,0.83739364336975897,0.8736926368861978
+post_unblinding_exploratory,Seurat,S_new,5,True,0.85415175239998153,0.91922469509302851
+post_unblinding_exploratory,Seurat,K9,9,True,0.83194296769792464,0.86809460252739512
+post_unblinding_exploratory,SingleR,S_new,5,True,0.84008548454122178,0.90421729108808169
+post_unblinding_exploratory,SingleR,K9,9,True,0.80932491080366309,0.84495369221858518
+post_unblinding_exploratory,lightgbm,S_new,5,True,0.86854753383450622,0.93382432917101366
+post_unblinding_exploratory,lightgbm,K9,9,True,0.84819771094363849,0.88446259724169818
+post_unblinding_exploratory,lightgbm_cap2000:max_logit,S_new,5,True,0.86635636172395947,0.9311062948697455
+post_unblinding_exploratory,lightgbm_cap2000:max_logit,K9,9,True,0.84454350472848339,0.88051568980947559
+post_unblinding_exploratory,logreg,S_new,5,True,0.84518772042541579,0.91022538562822042
+post_unblinding_exploratory,logreg,K9,9,True,0.82326784577324208,0.85939988199702244
+post_unblinding_exploratory,mlp11,S_new,5,True,0.85623505137630906,0.92144569274182464
+post_unblinding_exploratory,mlp11,K9,9,True,0.83547156746610884,0.87169970155806198

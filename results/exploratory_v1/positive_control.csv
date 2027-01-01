@@ -1,0 +1,9 @@
+analysis,endpoint,recomputed_pp,source_pp,abs_error_pp,hand_pp
+post_unblinding_exploratory,rejection_improvement_pp,16.392158304267411,16.392158304267411,0,16.392158
+post_unblinding_exploratory,risk_delta_pp,-0.24024902230838446,-0.24024902230838446,0,-0.240249
+post_unblinding_exploratory,gap_delta_pp,2.0169536032657014,2.0169536032657014,0,2.016954
+post_unblinding_exploratory,locked_mad_pp,4.6402872246437168,4.6402872246437168,0,4.640287
+post_unblinding_exploratory,forward_model_pp,11.517056180141962,11.51705618014196,1.7763568394002505e-15,11.517056
+post_unblinding_exploratory,forward_score_pp,4.8751021241254486,4.8751021241254522,3.5527136788005009e-15,4.875102
+post_unblinding_exploratory,reverse_score_pp,1.3275923296664764,1.3275923296664831,6.6613381477509392e-15,1.327592
+post_unblinding_exploratory,reverse_model_pp,15.064565974600935,15.06456597460093,5.3290705182007514e-15,15.064566

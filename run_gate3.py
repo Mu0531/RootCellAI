@@ -143,7 +143,7 @@ def code_revision():
         warnings.warn("Missing git history directory; skipping code revision provenance check.", stacklevel=2)
         return "unknown"
     candidate_paths = ["src", "scripts/evaluate_gate3.py", "scripts/verify_gate3.py", "run_gate3.py",
-                       "DECISIONS.md", "gate1.cmd", "uv.lock"]
+                       "preregistration/decision.py", "gate1.cmd", "uv.lock"]
     paths = [p for p in candidate_paths if (ROOT / p).exists()]
     missing = [p for p in candidate_paths if not (ROOT / p).exists()]
     if missing:
@@ -205,12 +205,12 @@ def main(stage):
         require(old["revision"] == revision and old["prior"] == prior, "Changed prior stage")
         prior[prev] = digest(RUN/prev/"index.json")
     inputs = index(CPU)["inputs"]
-    decisions_path = ROOT/"DECISIONS.md"
-    protocol_path = ROOT/"PROTOCOL.md"
+    decisions_path = ROOT/"preregistration/decision.py"
+    protocol_path = ROOT/"preregistration/PROTOCOL_v2_EXPANSION_v1.0_PREREG_EN.md"
     decisions_sha = digest(decisions_path) if decisions_path.exists() else "missing"
     protocol_sha = digest(protocol_path) if protocol_path.exists() else "missing"
     if decisions_sha == "missing" or protocol_sha == "missing":
-        warnings.warn("Missing DECISIONS.md or PROTOCOL.md; skipping provenance digest.", stacklevel=2)
+        warnings.warn("A protocol provenance file is missing.", stacklevel=2)
     config = dict(models=list(MODELS), members=list(SEEDS), states=list(STATES),
                   precision="float64 calibration, float32 MLP", decisions=decisions_sha,
                   protocol=protocol_sha, pins=[list(x) for x in PINS.values()])

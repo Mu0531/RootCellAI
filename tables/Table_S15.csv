@@ -1,0 +1,17 @@
+Model,Reference and rule,Count,Median,P95,Raw P95,≥ 5%
+ResidualMLP,Zero: 64-pt uniform (float32),"4,879",1.55e−01,6.72e−01,6.79e−01,"3,814"
+ResidualMLP,Zero: 64-pt uniform (float64),"4,879",1.55e−01,6.72e−01,6.79e−01,"3,814"
+ResidualMLP,Zero: α = t⁴ GL-128 (float64),"4,879",6.06e−15,1.78e−11,1.78e−11,0
+ResidualMLP,Zero: α = t⁴ GL-256 (float64),"4,879",3.57e−16,2.17e−15,2.20e−15,0
+ResidualMLP,Zero: α = t⁴ GL-512 (float64),"4,879",3.55e−16,2.13e−15,2.19e−15,0
+ResidualMLP,Zero: α = t⁴ GL-256 (native float32),"4,879",1.16e−07,3.81e−07,3.88e−07,0
+ResidualMLP,50 real refs: α = t⁴ GL-256 (per-path),"243,950",2.24e−16,9.52e−16,9.95e−16,0
+ResidualMLP,50 real refs: α = t⁴ GL-256 (per-cell mean),"4,879",2.19e−16,7.75e−16,7.89e−16,0
+Two-layer MLP,Zero: 64-pt uniform (float32),"4,879",4.12e−01,9.16e−01,9.27e−01,"4,129"
+Two-layer MLP,Zero: 64-pt uniform (float64),"4,879",4.12e−01,9.16e−01,9.27e−01,"4,129"
+Two-layer MLP,Zero: α = t⁴ GL-128 (float64),"4,879",3.68e−11,1.70e−08,1.75e−08,0
+Two-layer MLP,Zero: α = t⁴ GL-256 (float64),"4,879",6.38e−16,1.89e−13,2.01e−13,0
+Two-layer MLP,Zero: α = t⁴ GL-512 (float64),"4,879",2.72e−16,2.50e−15,2.72e−15,0
+Two-layer MLP,Zero: α = t⁴ GL-256 (native float32),"4,879",1.08e−07,3.90e−07,4.23e−07,0
+Two-layer MLP,50 real refs: α = t⁴ GL-256 (per-path),"243,950",2.51e−16,1.04e−15,1.13e−15,0
+Two-layer MLP,50 real refs: α = t⁴ GL-256 (per-cell mean),"4,879",2.37e−16,7.53e−16,8.01e−16,0

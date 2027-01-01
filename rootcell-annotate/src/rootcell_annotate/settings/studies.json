@@ -1,0 +1,132 @@
+[
+  {
+    "study": "SRP171040",
+    "url": "https://biobigdata.nju.edu.cn/scplantdb/datasets/SRP171040.h5ad.gz",
+    "bytes": 441519014,
+    "sha256": "56d28567a3ceaf29cbd23dd54a2f7593425b73f8ebb760df9b10e98a21b4ff8a",
+    "unpacked": 479488124,
+    "h5ad_sha256": "3e81b061a59cb3c07095840db18abeb401c2fe028e9dcdeb3cb380ece2008ec3",
+    "libraries": {
+      "SRX5074330": 12360,
+      "SRX5074331": 4014,
+      "SRX5074332": 4257
+    }
+  },
+  {
+    "study": "SRP173393",
+    "url": "https://biobigdata.nju.edu.cn/scplantdb/datasets/SRP173393.h5ad.gz",
+    "bytes": 157496826,
+    "sha256": "9e517d73efefe2a0acc254d78d97263b715272b8ed18e38a82efe424221b0a6f",
+    "unpacked": 174239230,
+    "h5ad_sha256": "7238ce76ddcfca0b2518d5107fc653f3de4171efcb37b81a7f1c9af37eac9bc6",
+    "libraries": {
+      "SRX5128615": 4262,
+      "SRX5128616": 3488
+    }
+  },
+  {
+    "study": "SRP182008",
+    "url": "https://biobigdata.nju.edu.cn/scplantdb/datasets/SRP182008.h5ad.gz",
+    "bytes": 82704828,
+    "sha256": "c8b88ded90430fcd75691fab0ed53a2801f874eb5b4c4de61ba488a4fce6e896",
+    "unpacked": 94738395,
+    "h5ad_sha256": "0b0753ac55b9a4919ec66edeb5c49bc6de0770cbca4db4b5d5879e3f08ce053d",
+    "libraries": {
+      "SRX5290443": 11877
+    }
+  },
+  {
+    "study": "SRP235541",
+    "url": "https://biobigdata.nju.edu.cn/scplantdb/datasets/SRP235541.h5ad.gz",
+    "bytes": 459463004,
+    "sha256": "3ae5b23258bbd751a9fa1384d5de8a4e60b067a2b9ec8048b8f44b6ce5c48b4a",
+    "unpacked": 502795931,
+    "h5ad_sha256": "4023b21466fca872620ed37814369f32148c143a3cd6a01a2ccaa630fe827cb5",
+    "libraries": {
+      "SRX7299165": 4564,
+      "SRX7299166": 3392,
+      "SRX7299167": 4170
+    }
+  },
+  {
+    "study": "SRP166333",
+    "url": "https://biobigdata.nju.edu.cn/scplantdb/datasets/SRP166333.h5ad.gz",
+    "bytes": 147745223,
+    "sha256": "2fb6eae6f64dc32dcc26f1b367e66cdc56c985dcfe256789eb95e109d74779ae",
+    "unpacked": 163614449,
+    "h5ad_sha256": "f81914ca0dadaecba673d5506c3b64ebcd0935af5cf2c45812239d0859ab77dd",
+    "libraries": {
+      "SRX8089019": 4581,
+      "SRX8089020": 6087
+    }
+  },
+  {
+    "study": "SRP169576",
+    "url": "https://biobigdata.nju.edu.cn/scplantdb/datasets/SRP169576.h5ad.gz",
+    "bytes": 108802218,
+    "sha256": "fd0d9f03e2ec63d11ba7ec6e87e6735f8160adfad735f96681ab700f4c9135a1",
+    "unpacked": 128293370,
+    "h5ad_sha256": "0563ac9670eaf4f1a9b3b638b027428a0c02c74294fee207299166da3192ab96",
+    "libraries": {
+      "SRX5025979": 3000,
+      "SRX5025980": 2771,
+      "SRX5025981": 8036,
+      "SRX5025982": 1214,
+      "SRX5025983": 633,
+      "SRX5025984": 835,
+      "SRX5025985": 1016,
+      "SRX5025986": 675,
+      "SRX5025987": 2511,
+      "SRX5025988": 2056
+    }
+  },
+  {
+    "study": "SRP267870",
+    "url": "https://biobigdata.nju.edu.cn/scplantdb/datasets/SRP267870.h5ad.gz",
+    "bytes": 2662249535,
+    "sha256": "58c57f4d7a0bdbeebcf6cf4e03bbb4631957d12843170a7f40339c52f9da8056",
+    "unpacked": 2867456438,
+    "h5ad_sha256": "52a072e79ae16c7100df4411e6f63f3cede446829ee0ea447528c4f044ba9e32",
+    "libraries": {
+      "SRX8574728": 12190,
+      "SRX8574729": 4627,
+      "SRX8574730": 10413,
+      "SRX8574731": 9670,
+      "SRX8574732": 12664,
+      "SRX8574736": 12661,
+      "SRX8574737": 10526,
+      "SRX8574739": 6388,
+      "SRX8574740": 7439,
+      "SRX8574741": 7160,
+      "SRX8574744": 9063,
+      "SRX8574745": 7094,
+      "SRX8574746": 5449
+    }
+  },
+  {
+    "study": "SRP285817",
+    "url": "https://biobigdata.nju.edu.cn/scplantdb/datasets/SRP285817.h5ad.gz",
+    "bytes": 91153801,
+    "sha256": "cff5495271a863d96f68d8a267cb40dd79fe1e2c76ce36a3d70c1ece5c994ab1",
+    "unpacked": 105252759,
+    "h5ad_sha256": "25c6ffb541f70b4c97027e12e9db9839857208f3a516d2116b70246fdc8bd5e0",
+    "libraries": {
+      "SRX9215959": 3000,
+      "SRX9215962": 2575
+    }
+  },
+  {
+    "study": "SRP394711",
+    "url": "https://biobigdata.nju.edu.cn/scplantdb/datasets/SRP394711.h5ad.gz",
+    "bytes": 3873693824,
+    "sha256": "848a2c1ef54bc5e445f137c4da320d6eb3e693ea2674d4f476eaff69e1fc43e9",
+    "unpacked": 4157182624,
+    "h5ad_sha256": "882f641fe940f3edca82c973a2d9ff932789b6ece9e00c03e5a798fee53d2224",
+    "libraries": {
+      "SRX17302369": 18621,
+      "SRX17302374": 12112,
+      "SRX17302378": 11397,
+      "SRX17302381": 12291
+    }
+  }
+]

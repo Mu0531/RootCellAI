@@ -1,0 +1,9 @@
+Method,Threshold source,Known accepted (%),Unseen rejected (%)
+SingleR,Native pruning,99.06,4.97
+Seurat,Customary transfer score < 0.5,99.17,23.33
+CellTypist,Native probability < 0.5,94.58,42.18
+LightGBM max-logit,Locked inner folds,93.39,70.87
+LightGBM MSP,Locked inner folds,93.75,61.33
+LogReg max-logit,Locked inner folds,88.58,70.36
+LogReg MSP,Locked inner folds,91.24,54.71
+ResidualMLP MSP,Locked inner folds,93.77,43.49

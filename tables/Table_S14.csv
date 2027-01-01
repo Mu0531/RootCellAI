@@ -1,0 +1,4 @@
+Model,Full F1,Organelle,Ribosome,Protoplast,Random,Difference,Both
+LogReg,0.753,−0.01 (net +0.02),−0.32 (net +0.15),−0.91,−2.07,+1.15 (rank 1/11),2/4
+Two-layer MLP,0.758,+0.38 (net +0.83),−0.51 (net +0.10),−0.41,−1.89,+1.48 (rank 1/11),2/4
+LightGBM,0.763,+0.01 (net +0.14),−0.16 (net −0.04),+0.41,−0.53,+0.94 (rank 1/11),2/4

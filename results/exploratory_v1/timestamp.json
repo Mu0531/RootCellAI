@@ -1,0 +1,9 @@
+{
+  "utc": "Dec 31 07:02:05 2026 GMT",
+  "endpoint": "http://timestamp.digicert.com",
+  "chain_verified": true,
+  "nonce_verified": true,
+  "bundle_sha256": "33d6aa42da16198aa881fba7f64468d407e63d7223d20c7e07b98f25cf33f494",
+  "tsq_sha256": "9b9859feb7a985c284bb3052de9619b08e402f234485a9ab18308fda90b96206",
+  "tsr_sha256": "8b0067fca414b1b13fd4db81165aac7d24a4f6f24cd5065394f5caa4ec6936ae"
+}

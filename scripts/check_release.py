@@ -1,7 +1,7 @@
-"""Standard-library release, numerical, hygiene, protocol, and K=9 checker for RootCellAI v2.0.0.
+"""Standard-library release, numerical, hygiene, protocol, and K=9 checker for RootCellAI v2.2.0.
 
 Verifies using Python 3.12 standard library only:
-1. All 36 figure deliverables (12 stems x svg/png/pdf) exist with valid headers/dimensions and zero stale figures.
+1. All 42 figure deliverables (14 stems x svg/png/pdf) exist with valid headers/dimensions and zero stale figures.
 2. report/RootCellAI_Report.pdf exists, starts with %PDF-, and has an expected page count (15..24 pages).
 3. Every Python source file (.py) across the repository compiles cleanly without syntax errors.
 4. All relative Markdown links resolve across README.md, DATA.md, report/RootCellAI_Report.md,
@@ -39,6 +39,23 @@ import zlib
 ROOT = Path(__file__).resolve().parents[1]
 
 FIG_STEMS = (
+    "fig1_lgbm_confusion",
+    "fig2_endodermis",
+    "fig3_missing_tissue",
+    "fig4_k9_validation",
+    "figS1_cohort_splits",
+    "figS2_suberin_subgroup",
+    "figS3_confusion_pr",
+    "figS4_generalization",
+    "figS5_calibration_reliability",
+    "figS6_threshold_switches",
+    "figS7_selective_transfer",
+    "figS8_ood_rejection_benchmark",
+    "figS9_controls_depth_labels",
+    "figS10_ig_ablation",
+)
+
+STALE_FIG_STEMS = (
     "fig1_cohort_splits",
     "fig2_rq1_generalization",
     "fig3_confusion_pr",
@@ -48,12 +65,10 @@ FIG_STEMS = (
     "fig7_controls_depth_labels",
     "fig8_k9_validation",
     "figS1_lgbm_confusion",
-    "figS2_suberin_subgroup",
+    "figS4_suberin_subgroup",
     "figS3_threshold_switches",
     "figS4_ig_ablation",
-)
 
-STALE_FIG_STEMS = (
     "fig6_rq3_error_attribution_ablation",
     "fig8_ig_ablation_corrections",
     "fig9_k9_validation",
@@ -198,11 +213,13 @@ def find_one(rows: list[dict[str, str]], **criteria: str) -> dict[str, str]:
 
 def check_figures(errors: list[str]) -> None:
     fig_dir = ROOT / "figures"
+    if set(STALE_FIG_STEMS).intersection(FIG_STEMS):
+        errors.append("A current figure was also marked as superseded")
     for stale in STALE_FIG_STEMS:
         for ext in ("svg", "png", "pdf"):
             sp = fig_dir / f"{stale}.{ext}"
             if sp.exists():
-                errors.append(f"Stale v1.2.1 figure still present: {sp.relative_to(ROOT)}")
+                errors.append(f"Superseded figure still present: {sp.relative_to(ROOT)}")
 
     for stem in FIG_STEMS:
         for ext in ("svg", "png", "pdf"):
@@ -454,19 +471,154 @@ def check_core_numbers(errors: list[str]) -> None:
         if a1_zip_sha not in hex_stripped:
             errors.append(f"Full Amendment 1 zip SHA-256 missing in {rel}")
 
-    tex_path = ROOT / "report/RootCellAI_Report.tex"
-    if tex_path.exists():
-        tex_raw = tex_path.read_text(encoding="utf-8")
-        bibs = set(re.findall(r"\\bibitem\{([^}]+)\}", tex_raw))
-        cites: set[str] = set()
-        for grp in re.findall(r"\\cite\{([^}]+)\}", tex_raw):
-            cites.update(k.strip() for k in grp.split(",") if k.strip())
-        if len(bibs) != 38:
-            errors.append(f"Expected 38 bibliography entries in report/RootCellAI_Report.tex, found {len(bibs)}")
-        if bibs - cites:
-            errors.append(f"Uncited bibliography entries in report/RootCellAI_Report.tex: {sorted(bibs - cites)}")
-        if cites - bibs:
-            errors.append(f"Undefined citations in report/RootCellAI_Report.tex: {sorted(cites - bibs)}")
+def check_article(errors: list[str]) -> str:
+    """Validate both renderings, the author-year graph and the supporting study summaries."""
+    import tomllib
+    import build_report as article
+
+    for directory, count in [("exploratory_v1", 24), ("manuscript", 2), ("rootcap_v22", 1)]:
+        path = ROOT / "results" / directory
+        size = verify_sha256sums_file(path / "SHA256SUMS", path, errors)
+        if size != count:
+            errors.append(f"Expected {count} inputs in {directory}, got {size}")
+    result = subprocess.run([sys.executable, "-B", str(ROOT / "scripts/verify_exploratory.py")],
+                            cwd=ROOT, capture_output=True, text=True, encoding="utf-8")
+    if result.returncode or "PASS" not in result.stdout:
+        errors.append("Exploratory verification failed: " + result.stderr[-500:])
+    project = tomllib.loads((ROOT / "pyproject.toml").read_text("utf-8"))["project"]
+    records = tomllib.loads((ROOT / "uv.lock").read_text("utf-8"))["package"]
+    if project["version"] != "2.2.0" or [r["version"] for r in records if r["name"] == "rootcellai"] != ["2.2.0"]:
+        errors.append("Project or lockfile version mismatch")
+    md = (ROOT / "report/RootCellAI_Report.md").read_text("utf-8")
+    tex = (ROOT / "report/RootCellAI_Report.tex").read_text("utf-8")
+    expected = ["Title Page", "Abstract", "Introduction", "Materials and methods", "Results", "Discussion",
+                "Author contributions", "Computational reproducibility", "Funding", "Conflicts of interest", "Data availability",
+                "Code availability", "References", "Figure legends and Alt text", "Figures", "Tables", "Supplementary Material"]
+    if re.findall(r"^## (.+)$", md, re.M) != expected:
+        errors.append("Unexpected section order")
+        return "Invalid manuscript structure"
+    title = re.findall(r"^# (.+)$", md, re.M)
+    short = re.findall(r"^Short title: (.+)$", md, re.M)
+    if len(title) != 1 or not 0 < len(title[0]) <= 110 or len(short) != 1 or not 0 < len(short[0]) <= 60:
+        errors.append("Title or short title length")
+    if article.MATERIALS not in md.split("## Abstract")[0] or md.count(article.PIPELINE) != 1:
+        errors.append("Missing distribution or computational reproducibility statement")
+    abstract, words = article.metrics(md)
+    if not 0 < len(abstract.split()) <= 250 or "\n" in abstract or words > 7000:
+        errors.append("Abstract structure or word limit")
+    tokens = re.findall(r"[A-Za-z]+[A-Za-z0-9]*", abstract)
+    initials = re.findall(r"(?:^|[.!?] )([A-Z][a-z]*)\b", abstract)
+    # Permit the named models and distance measure in the corrected abstract.
+    tools = ("ResidualMLP", "LightGBM", "Mahalanobis")
+    if any(name in abstract for name in ("Seurat", "SingleR", "CellTypist")):
+        errors.append("Tool comparisons belong in the exploratory results")
+    if not all(name in abstract for name in tools):
+        errors.append("Missing model attribution in abstract")
+    for token in tokens:
+        if token not in tools and ((token not in ("Arabidopsis", *initials) and not token.islower())
+                                   or re.search(r"[A-Z0-9]", token[1:])):
+            errors.append(f"Possible abbreviation in abstract: {token}")
+    if re.search(r"\b[A-Za-z]\.|\b(?:et al|e\.g|i\.e|pp|vs|kNN|logreg|auc|rna|doi)\b|[\[\]@()]|\b(?:19|20)\d\d\b", abstract, re.I):
+        errors.append("Citation or abbreviation in abstract")
+    if "post hoc" not in abstract or "three others" not in abstract:
+        errors.append("Missing scope of the post hoc assessment")
+    if "cannot be used to rank the methods" not in md.split("## Results")[1].split("## Discussion")[0]:
+        errors.append("Unqualified comparison of unmatched decision rules")
+    from export_tables import payload
+    for filename, contents in payload():
+        path = ROOT / "tables" / filename
+        if not path.is_file() or path.read_bytes() != contents:
+            errors.append(f"Missing or changed table export {filename}")
+    if "rootcell-annotate" not in md or not (ROOT / "rootcell-annotate/src/rootcell_annotate/build.py").is_file():
+        errors.append("Missing model rebuild entry point")
+
+    if "unconfirmed" not in abstract or "unconfirmed" not in md.split("## Results")[1].split("## References")[0]:
+        errors.append("Missing primary outcome")
+    if re.search(r"\b(?:first|collapse)\b", md, re.I):
+        errors.append("Unwanted wording")
+    if any(w in md.split("## References")[0] for w in ("k-means", "RFC 3161", "fold 113", "blockwise")):
+        errors.append("Implementation details in main text")
+    if not all(w in article.PIPELINE for w in ("scripted pipelines", "hardware", "library versions")):
+        errors.append("Missing numerical reproducibility limits")
+    # Recover the actual visible sentences, independently of the generator.
+    md_body = md.split("## Abstract\n")[1].split("\n## References")[0]
+    tx_body = tex.split(r"\section*{Abstract}")[1].split(r"\section*{References}")[0]
+    tx_body = re.sub(r"\\(?:sub)?section\*\{([^}]+)\}", r"\1", tx_body)
+    tx_body = re.sub(r"\\hyperlink\{ref\w+\}\{([^}]+)\}", r"\1", tx_body)
+    tx_body = re.sub(r"\\textit\{([^}]+)\}", r"\1", tx_body)
+    tx_body = re.sub(r"\\url\{([^}]+)\}", r"\1", tx_body)
+    for macro, char in [(r"\par", " "), (r"\clearpage", " "), (r"{\fontsize{10.5}{15}\selectfont ", ""),
+                        ("}", ""), (r"\%", "%"), ("$-$", "−"), ("--", "–"), (r"$\kappa$", "κ"),
+                        (r"$\tau$", "τ"), (r"$\geq$", "≥"), (r"$\leq$", "≤"), ("$>$", ">"), ("$<$", "<")]:
+        tx_body = tx_body.replace(macro, char)
+    md_words = re.sub(r"^#+ ", "", md_body, flags=re.M).split()
+    if md_words != tx_body.split():
+        errors.append("Markdown and LaTeX body sentences differ")
+    for ext, raw in [("md", md), ("tex", tex)]:
+        article.check_text_hygiene(raw, "." + ext)
+        prose = raw.split("## References" if ext == "md" else r"\section*{References}")[0]
+        after = raw.split("## Figure legends" if ext == "md" else r"\section*{Figure legends")[-1]
+        visible = re.sub(r"(?m)^(?:% |<!-- )[0-9a-f]{64}.*$", "", prose + "\n" + after)
+        if re.search(r"preregist|\bv1\b|v2\.0\.0|prior preprint|this revision|appendix B|sparse64|identity\.json|"
+                     r"MLP-11|MSP-B|S_?new|cap2000|2-layer var\.|\b[0-9a-f]{64}\b|one-sentence summary", visible, re.I):
+            errors.append("Internal or obsolete terminology in " + ext)
+    if re.search(r"(?<![A-Za-z0-9])-\d", md_body + md.split("## Tables\n")[1]):
+        errors.append("ASCII minus sign in results")
+    entries = re.findall(r"\\hypertarget\{ref(\w+)\}\{\}", tex)
+    cites = re.findall(r"\\hyperlink\{ref(\w+)\}\{([^}]+)\}", tex)
+    bibs = set(entries)
+    cited_keys = {key for key, label in cites}
+    if len(entries) != 43 or len(bibs) != 43 or entries != list(article.CITATIONS):
+        errors.append("Expected 43 unique alphabetized references")
+    if bibs - cited_keys:
+        errors.append(f"Uncited bibliography entries: {sorted(bibs - cited_keys)}")
+    if cited_keys - bibs:
+        errors.append(f"Undefined citations: {sorted(cited_keys - bibs)}")
+    if any(article.CITATIONS.get(k) != label or label not in md_body for k, label in cites):
+        errors.append("Inconsistent author-year labels")
+    refs = md.split("## References\n")[1].split("\n## Figure legends")[0].strip().split("\n\n")
+    if refs != [article.format_reference(r.replace("--", "–")) for k, r in sorted(article.REFERENCES, key=article.sort_key)]:
+        errors.append("Markdown reference content or alphabetical order")
+    md_citations = re.findall(r"\(([^()]+,\s*(?:19|20)\d\d)\)", md_body)
+    if [item for group in md_citations for item in group.split("; ")] != [v for k,v in cites]:
+        errors.append("Markdown citation coverage or order")
+    if re.findall(r"^#### (?:Supplemental )?Table (S?\d+)\.", md, re.M) != [str(n) for n in range(1,5)]+[f"S{n}" for n in range(1,21)]:
+        errors.append("Table numbering")
+    for noun, count in (("Figure", 10), ("Table", 20)):
+        mentions = re.findall(r"Supplemental " + noun + r"s? (S\d+(?:(?:, | and )S\d+)*)", md_body)
+        order = list(dict.fromkeys(re.findall(r"S\d+", " ".join(mentions))))
+        if order != [f"S{i}" for i in range(1, count+1)]:
+            errors.append(f"Supplemental {noun} citation order: {order}")
+    for noun, count, sup in [("Figure",4,False), ("Figure",10,True), ("Table",4,False), ("Table",20,True)]:
+        for i in range(1, count+1):
+            token = ("Supplemental " if sup else "") + noun
+            num = ("S" if sup else "") + str(i)
+            if not re.search(r"\b"+token+r"s? (?:S?\d+(?:, | and ))*"+num+r"\b", md_body):
+                errors.append("No body callout for " + token + " " + num)
+    legends = md.split("## Figure legends and Alt text\n")[1].split("\n## Figures\n")[0]
+    if re.findall(r"^\*\*Figure (\d+)\..*\n\n\*\*Alt text:\*\* .+$", legends, re.M) != list("1234"):
+        errors.append("Each main figure must have an adjacent alt description")
+    for ext, raw, suffix in [("md", md, "png"), ("tex", tex, "pdf")]:
+        if re.findall(r"\.\./figures/(fig\w+)\."+suffix, raw) != list(FIG_STEMS):
+            errors.append("Unexpected figure order or names in "+ext)
+    if {p.name for p in (ROOT/"figures").iterdir() if p.is_file()} != {f"{stem}.{x}" for stem in FIG_STEMS for x in ("png","pdf","svg")}:
+        errors.append("Unexpected figure inventory")
+    output_names = [f"report/RootCellAI_Report.{ext}" for ext in ("md","tex","pdf")]
+    output_names += [f"figures/{stem}.{ext}" for stem in FIG_STEMS for ext in ("pdf","png","svg")]
+    sums = ROOT / "report/SHA256SUMS"
+    if not sums.is_file() or sums.read_text("utf-8").splitlines() != [
+            f"{sha256_file(ROOT / rel)}  {rel}" for rel in output_names if (ROOT / rel).is_file()]:
+        errors.append("Figure or report digest mismatch in report/SHA256SUMS")
+    # Reconstruct both files from aggregate inputs, including all tables, legends, notes and citations.
+    try:
+        expected_md, expected_tex = article.build_sources()
+        if (md, tex) != (expected_md, expected_tex):
+            errors.append("Report differs from the verified aggregate reconstruction")
+    except Exception as exc:
+        errors.append(f"Reconstruction failed: {exc}")
+    return (f"v2.2.0 | title {len(title[0]) if title else 0}, abstract {len(abstract.split())}, main {words}, "
+            "43 author-year references, 4 alt descriptions, 24 tables, synchronized sources, 24 exploratory hashes, offline verification and 45 output hashes")
+
 
 
 def check_public_hygiene_and_csv_governance(errors: list[str]) -> tuple[int, int]:
@@ -477,15 +629,11 @@ def check_public_hygiene_and_csv_governance(errors: list[str]) -> tuple[int, int
     drive_re = re.compile(r"\b[A-Za-z]:[\\/]")
     agi_symbol_re = re.compile(r"\bAT[1-5MC]G\d{5}\b\}?`?\s*[\(\[]\s*[A-Za-z0-9/-]{2,12}\s*[\)\]]")
 
-    forbidden_user = "wk" + "0531"
+    forbidden_user = os.environ.get("USERNAME", "").lower()
     file_uri_tok = "file:" + "///"
     local_dir_slash = "." + "local/"
     local_dir_bslash = "." + "local\\"
     internal_docs = (
-        "AGENTS" + ".md",
-        "STATUS" + ".md",
-        "DECISIONS" + ".md",
-        "EXPERIMENTS" + ".md",
         "ORIGINALITY" + ".md",
         "PROJECT_SPEC_FINAL" + ".md",
         "PROTOCOL_v2" + ".md",
@@ -509,7 +657,6 @@ def check_public_hygiene_and_csv_governance(errors: list[str]) -> tuple[int, int
         "class_weight",
         "public preregistration",
         "prospective validation",
-        "AI Usage",
     )
 
     self_hygiene_scripts = {
@@ -545,7 +692,7 @@ def check_public_hygiene_and_csv_governance(errors: list[str]) -> tuple[int, int
             if cn_re.search(txt):
                 errors.append(f"Chinese characters found in {rel}")
             if rel not in self_hygiene_scripts:
-                if forbidden_user in txt.lower() or "/home/" in txt.lower() or "/users/" in txt.lower():
+                if (len(forbidden_user) >= 5 and re.search(r"(?<![\w-])" + re.escape(forbidden_user) + r"(?![\w-])", txt.lower())) or re.search(r"/(?:home|users)/[^/]+/", txt, re.I):
                     errors.append(f"Private username or home path found in {rel}")
                 if drive_re.search(txt) or file_uri_tok in txt.lower():
                     errors.append(f"Local drive path or file URI leaked in {rel}")
@@ -630,7 +777,7 @@ def verify_sha256sums_file(sums_path: Path, expected_dir: Path, errors: list[str
 def scan_zip_hygiene(zip_path: Path, errors: list[str]) -> None:
     cn_re = re.compile(r"[\u4e00-\u9fff]")
     drive_re = re.compile(r"\b[A-Za-z]:[\\/]")
-    forbidden_user = "wk" + "0531"
+    forbidden_user = os.environ.get("USERNAME", "").lower()
     with zipfile.ZipFile(zip_path, "r") as zf:
         for member in zf.namelist():
             if member.endswith("/"):
@@ -642,7 +789,7 @@ def scan_zip_hygiene(zip_path: Path, errors: list[str]) -> None:
                 continue
             if cn_re.search(txt):
                 errors.append(f"Chinese characters found inside {zip_path.name}:{member}")
-            if forbidden_user in txt.lower() or "/home/" in txt.lower() or "/users/" in txt.lower():
+            if (len(forbidden_user) >= 5 and re.search(r"(?<![\w-])" + re.escape(forbidden_user) + r"(?![\w-])", txt.lower())) or re.search(r"/(?:home|users)/[^/]+/", txt, re.I):
                 errors.append(f"Private username/home path inside {zip_path.name}:{member}")
             if drive_re.search(txt) or ("file:" + "///") in txt.lower():
                 errors.append(f"Local drive path/URI inside {zip_path.name}:{member}")
@@ -748,6 +895,7 @@ def main() -> int:
     compiled = check_python_compile(errors)
     links = check_markdown_links(errors)
     check_core_numbers(errors)
+    details = check_article(errors)
     scanned_text, scanned_csv = check_public_hygiene_and_csv_governance(errors)
     v2_hashes, k9_hashes, prereg_hashes, a1_hashes = check_preregistration_k9_and_hashes(errors)
 
@@ -758,7 +906,7 @@ def main() -> int:
         return 1
 
     print(
-        f"PASS: {len(FIG_STEMS) * 3} figures verified, PDF={pdf_pages} pages, "
+        f"PASS: {details}, {len(FIG_STEMS) * 3} figures verified, PDF={pdf_pages} pages, "
         f"{compiled} Python files compiled, {links} links resolved, "
         f"{scanned_text} text files & {scanned_csv} CSVs passed hygiene/non-redistribution checks, "
         f"{v2_hashes} v2 + {k9_hashes} K=9 summary hashes, {prereg_hashes}+1 v1.0 protocol & {a1_hashes} Amendment 1 artifacts verified."

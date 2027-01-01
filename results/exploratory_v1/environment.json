@@ -1,0 +1,391 @@
+{
+  "celltypist": {
+    "version": "3.12.14",
+    "packages": [
+      {
+        "name": "anndata",
+        "version": "0.13.5"
+      },
+      {
+        "name": "annotated-types",
+        "version": "0.9.0"
+      },
+      {
+        "name": "array-api-compat",
+        "version": "1.16.0"
+      },
+      {
+        "name": "celltypist",
+        "version": "1.7.1"
+      },
+      {
+        "name": "certifi",
+        "version": "2026.11.20"
+      },
+      {
+        "name": "charset-normalizer",
+        "version": "3.5.3"
+      },
+      {
+        "name": "click",
+        "version": "8.5.1"
+      },
+      {
+        "name": "cloudpickle",
+        "version": "3.1.3"
+      },
+      {
+        "name": "colorama",
+        "version": "0.4.6"
+      },
+      {
+        "name": "contourpy",
+        "version": "1.4.0"
+      },
+      {
+        "name": "cycler",
+        "version": "0.12.1"
+      },
+      {
+        "name": "donfig",
+        "version": "0.8.1.post1"
+      },
+      {
+        "name": "et_xmlfile",
+        "version": "2.0.0"
+      },
+      {
+        "name": "fast-array-utils",
+        "version": "1.5.1"
+      },
+      {
+        "name": "fonttools",
+        "version": "4.69.1"
+      },
+      {
+        "name": "formulaic",
+        "version": "1.2.2"
+      },
+      {
+        "name": "google-crc32c",
+        "version": "1.9.1"
+      },
+      {
+        "name": "h5py",
+        "version": "3.16.0"
+      },
+      {
+        "name": "idna",
+        "version": "3.22"
+      },
+      {
+        "name": "igraph",
+        "version": "1.0.0"
+      },
+      {
+        "name": "interface_meta",
+        "version": "2.0.1"
+      },
+      {
+        "name": "joblib",
+        "version": "1.6.0"
+      },
+      {
+        "name": "kiwisolver",
+        "version": "1.5.1"
+      },
+      {
+        "name": "legacy-api-wrap",
+        "version": "1.5"
+      },
+      {
+        "name": "leidenalg",
+        "version": "0.12.0"
+      },
+      {
+        "name": "llvmlite",
+        "version": "0.50.0"
+      },
+      {
+        "name": "matplotlib",
+        "version": "3.11.2"
+      },
+      {
+        "name": "msgspec",
+        "version": "0.23.0"
+      },
+      {
+        "name": "narwhals",
+        "version": "2.31.0"
+      },
+      {
+        "name": "natsort",
+        "version": "8.4.0"
+      },
+      {
+        "name": "networkx",
+        "version": "3.7"
+      },
+      {
+        "name": "numba",
+        "version": "0.68.1"
+      },
+      {
+        "name": "numcodecs",
+        "version": "0.18.0"
+      },
+      {
+        "name": "numpy",
+        "version": "2.5.5"
+      },
+      {
+        "name": "openpyxl",
+        "version": "3.1.5"
+      },
+      {
+        "name": "packaging",
+        "version": "26.4"
+      },
+      {
+        "name": "pandas",
+        "version": "3.1.2"
+      },
+      {
+        "name": "patsy",
+        "version": "1.0.3"
+      },
+      {
+        "name": "pillow",
+        "version": "13.0.0"
+      },
+      {
+        "name": "pip",
+        "version": "26.3.1"
+      },
+      {
+        "name": "psutil",
+        "version": "7.2.2"
+      },
+      {
+        "name": "pydantic",
+        "version": "2.14.4"
+      },
+      {
+        "name": "pydantic-settings",
+        "version": "2.16.4"
+      },
+      {
+        "name": "pydantic_core",
+        "version": "2.50.5"
+      },
+      {
+        "name": "pynndescent",
+        "version": "0.8.2"
+      },
+      {
+        "name": "pyparsing",
+        "version": "3.3.4"
+      },
+      {
+        "name": "python-dateutil",
+        "version": "4.0.0"
+      },
+      {
+        "name": "python-dotenv",
+        "version": "1.2.5"
+      },
+      {
+        "name": "PyYAML",
+        "version": "6.0.5"
+      },
+      {
+        "name": "requests",
+        "version": "2.34.2"
+      },
+      {
+        "name": "scanpy",
+        "version": "1.12.6"
+      },
+      {
+        "name": "scikit-learn",
+        "version": "1.10.0"
+      },
+      {
+        "name": "scipy",
+        "version": "1.18.1"
+      },
+      {
+        "name": "scverse-misc",
+        "version": "0.1.10"
+      },
+      {
+        "name": "seaborn",
+        "version": "0.13.2"
+      },
+      {
+        "name": "session-info2",
+        "version": "0.4.2"
+      },
+      {
+        "name": "statsmodels",
+        "version": "0.15.0"
+      },
+      {
+        "name": "texttable",
+        "version": "1.7.8"
+      },
+      {
+        "name": "threadpoolctl",
+        "version": "3.8.0"
+      },
+      {
+        "name": "tqdm",
+        "version": "4.70.2"
+      },
+      {
+        "name": "typing-inspection",
+        "version": "0.4.5"
+      },
+      {
+        "name": "typing_extensions",
+        "version": "4.16.0"
+      },
+      {
+        "name": "tzdata",
+        "version": "2026.6"
+      },
+      {
+        "name": "umap-learn",
+        "version": "0.6.1"
+      },
+      {
+        "name": "urllib3",
+        "version": "2.8.1"
+      },
+      {
+        "name": "wrapt",
+        "version": "2.5.2"
+      },
+      {
+        "name": "zarr",
+        "version": "3.5.0"
+      }
+    ]
+  },
+  "formal_readonly": {
+    "version": "3.12.14",
+    "packages": [
+      {
+        "name": "cloudpickle",
+        "version": "3.1.3"
+      },
+      {
+        "name": "colorama",
+        "version": "0.4.6"
+      },
+      {
+        "name": "filelock",
+        "version": "4.7.0"
+      },
+      {
+        "name": "fsspec",
+        "version": "2026.9.0"
+      },
+      {
+        "name": "h5py",
+        "version": "3.16.0"
+      },
+      {
+        "name": "iniconfig",
+        "version": "2.3.1"
+      },
+      {
+        "name": "Jinja2",
+        "version": "3.1.6"
+      },
+      {
+        "name": "joblib",
+        "version": "1.6.0"
+      },
+      {
+        "name": "lightgbm",
+        "version": "4.7.0"
+      },
+      {
+        "name": "MarkupSafe",
+        "version": "3.0.4"
+      },
+      {
+        "name": "mpmath",
+        "version": "1.3.0"
+      },
+      {
+        "name": "narwhals",
+        "version": "2.31.0"
+      },
+      {
+        "name": "networkx",
+        "version": "3.7"
+      },
+      {
+        "name": "numpy",
+        "version": "2.6.0"
+      },
+      {
+        "name": "packaging",
+        "version": "26.4"
+      },
+      {
+        "name": "pluggy",
+        "version": "1.7.0"
+      },
+      {
+        "name": "psutil",
+        "version": "7.2.2"
+      },
+      {
+        "name": "Pygments",
+        "version": "2.21.1"
+      },
+      {
+        "name": "pytest",
+        "version": "9.2.0"
+      },
+      {
+        "name": "scikit-learn",
+        "version": "1.10.0"
+      },
+      {
+        "name": "scikit-misc",
+        "version": "0.5.3"
+      },
+      {
+        "name": "scipy",
+        "version": "1.18.1"
+      },
+      {
+        "name": "setuptools",
+        "version": "81.0.0"
+      },
+      {
+        "name": "sympy",
+        "version": "1.14.0"
+      },
+      {
+        "name": "threadpoolctl",
+        "version": "3.8.0"
+      },
+      {
+        "name": "torch",
+        "version": "2.11.0+cu128"
+      },
+      {
+        "name": "typing_extensions",
+        "version": "4.16.0"
+      }
+    ]
+  },
+  "r_session": "R version 4.6.2 (2026-10-29 ucrt)",
+  "Bioconductor": "3.24",
+  "lightgbm_native": "4.7.0"
+}

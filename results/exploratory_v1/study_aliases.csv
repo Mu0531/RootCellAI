@@ -1,0 +1,10 @@
+analysis,study,GSE,PRJNA,author_year,PMID,scPlantDB_id,scPlantDB_tissue,scPlantDB_source,project_admitted_SRX,S1_table_SRX,S1_shared_admitted_SRX
+post_unblinding_exploratory,SRP171040,GSE123013,PRJNA507252,Ryu 2019,30718350,SRP171040,Root tip,https://biobigdata.nju.edu.cn/scplantdb/datasets/SRP171040.h5ad.gz,3,5,3
+post_unblinding_exploratory,SRP173393,GSE123818,PRJNA509920,Denyer 2019,30913408,SRP173393,Root tip,https://biobigdata.nju.edu.cn/scplantdb/datasets/SRP173393.h5ad.gz,2,3,2
+post_unblinding_exploratory,SRP182008,GSE unavailable,PRJNA517021,Zhang 2019,31004836,SRP182008,Root tip,https://biobigdata.nju.edu.cn/scplantdb/datasets/SRP182008.h5ad.gz,1,1,1
+post_unblinding_exploratory,SRP235541,GSE141730,PRJNA594539,Wendrich 2020,32943451,SRP235541,Root tip,https://biobigdata.nju.edu.cn/scplantdb/datasets/SRP235541.h5ad.gz,3,3,3
+post_unblinding_exploratory,SRP166333,GSE121619,PRJNA497883,Jean-Baptiste 2019,30923229,SRP166333,Whole root,https://biobigdata.nju.edu.cn/scplantdb/datasets/SRP166333.h5ad.gz,2,3,2
+post_unblinding_exploratory,SRP169576,GSE122687,PRJNA506007,Shulse 2019,31091459,SRP169576,Whole root,https://biobigdata.nju.edu.cn/scplantdb/datasets/SRP169576.h5ad.gz,10,10,10
+post_unblinding_exploratory,SRP267870,GSE152766,PRJNA640389,Shahan 2022,35134336,SRP267870,Root tip,https://biobigdata.nju.edu.cn/scplantdb/datasets/SRP267870.h5ad.gz,13,19,13
+post_unblinding_exploratory,SRP285817,GSE158761,PRJNA666436,Gala 2021,33822225,SRP285817,Root outside the meristem,https://biobigdata.nju.edu.cn/scplantdb/datasets/SRP285817.h5ad.gz,2,7,2
+post_unblinding_exploratory,SRP394711,GSE212230,PRJNA874688,Nolan 2023,36996230,SRP394711,Root tip,https://biobigdata.nju.edu.cn/scplantdb/datasets/SRP394711.h5ad.gz,4,28,4

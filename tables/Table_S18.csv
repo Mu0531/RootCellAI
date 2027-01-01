@@ -1,0 +1,9 @@
+Endpoint,Jean-Baptiste,Shulse,Shahan,Gala,Nolan
+Rejection gain,+8.59,+15.82,+17.05,+17.40,+23.11
+Risk change,+0.07,+0.01,−0.23,−0.82,−0.23
+Gap change,+2.71,+3.19,+2.89,−1.71,+3.23
+Deployment MAD,7.66,2.14,5.50,2.92,4.99
+Model step 1,+8.21,+11.70,+11.38,+11.91,+14.39
+Score step 2,+0.38,+4.12,+5.67,+5.49,+8.73
+Score step 1,+0.42,+0.70,+0.17,+3.66,+1.68
+Model step 2,+8.16,+15.11,+16.88,+13.74,+21.43

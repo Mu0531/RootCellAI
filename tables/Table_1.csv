@@ -1,0 +1,7 @@
+Outcome,Required,Observed,95% t interval,Result
+Rejection gain,≥ +10.0 and ≥ 4/5 positive,+16.392 (5/5),"[+9.9, +22.8]",Pass
+Selective risk change,≤ +1.0,−0.240,"[−0.7, +0.2]",Pass
+Absolute endodermal gap change,≤ +2.0,+2.017,"[−0.6, +4.7]",Fail
+Locked coverage MAD,≤ 5.0,4.640,"[1.9, 7.4]",Pass
+"Amendment 1, score change within LightGBM",> +3.0,+4.875 (5/5),"[+1.1, +8.6]",Pass
+Primary decision,All four criteria,3/4 passed,—,Unconfirmed

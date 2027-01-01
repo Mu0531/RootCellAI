@@ -1,0 +1,11 @@
+Method and score,Rejected (%),AUROC,Risk (%),Gap (pp)
+LightGBM max-logit,76.17,0.8952,2.48,5.57
+Subsampled LightGBM max-logit,73.40,0.8724,2.77,5.86
+LightGBM MSP,71.29,0.8894,1.93,3.90
+LogReg max-logit,69.01,0.8827,4.18,4.84
+Seurat,64.60,0.8454,2.96,4.02
+LogReg MSP,60.14,0.8526,3.17,5.34
+SingleR,59.78,0.8229,4.15,4.92
+SingleR secondary,39.27,0.7207,4.68,5.18
+ResidualMLP MSP,59.77,0.8542,2.72,3.55
+CellTypist,58.36,0.7804,3.22,4.19

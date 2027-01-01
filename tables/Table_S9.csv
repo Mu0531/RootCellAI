@@ -1,0 +1,10 @@
+Study and cohort,Cells,MLP,LightGBM,LogReg,Class support
+Ryu (SRP171040) (Diagnostic),"20,631",0.816,0.831,0.809,6 classes
+Denyer (SRP173393) (Diagnostic),"7,750",0.742,0.763,0.731,6 classes
+Zhang (SRP182008) (Diagnostic),"11,877",0.783,0.803,0.753,6 classes
+Wendrich (SRP235541) (Diagnostic),"12,126",0.896,0.894,0.890,6 classes
+Jean-Baptiste (SRP166333) (Expansion),"10,668",0.652,0.653,0.650,4 present classes: 0.978 / 0.979 / 0.976
+Shulse (SRP169576) (Expansion),"22,747",0.921,0.931,0.904,6 classes
+Shahan (SRP267870) (Expansion),"115,344",0.919,0.937,0.913,6 classes
+Gala (SRP285817) (Expansion),"5,575",0.921,0.938,0.901,6 classes
+Nolan (SRP394711) (Expansion),"54,421",0.869,0.884,0.857,6 classes

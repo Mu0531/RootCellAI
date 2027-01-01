@@ -1,0 +1,43 @@
+{
+  "seed": 20261222,
+  "SingleR": {
+    "threads": 32,
+    "batch": 32768,
+    "globals_GiB": 12,
+    "cap": 0,
+    "pruning": "complete_query_once"
+  },
+  "Seurat": {
+    "threads": 16,
+    "batch": 4096,
+    "globals_GiB": 12,
+    "cap": 2000,
+    "prediction": "joint_query",
+    "future": "sequential"
+  },
+  "CellTypist": {
+    "threads": 6,
+    "batch": 8192,
+    "cap": 0,
+    "majority_voting": false,
+    "blas": 1,
+    "training_batch": 1000,
+    "epochs": 10,
+    "batch_number": 100,
+    "with_mean": true,
+    "statistics_rows": 4096,
+    "feature_selection": true,
+    "top_genes": 300,
+    "use_SGD": true,
+    "mini_batch": true
+  },
+  "lightgbm_cap2000:max_logit": {
+    "threads": 8,
+    "preprocess_threads": 8,
+    "cap": 2000,
+    "batch": 512,
+    "parameters": "unchanged formal tree settings, 200 boosting rounds"
+  },
+  "parallel_splits": 1,
+  "parallel_tools": 1
+}

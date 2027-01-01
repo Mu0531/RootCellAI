@@ -335,7 +335,7 @@ def markdown(tables, stats):
                   "frame, protoplast selection and depth-related deduplication in SRP235541 limit "
                   "interpretation. Heavily suberized cells may be absent. Only one study met the "
                   "[subgroup support rule](../gate0/v12/subgroup.csv), so no subgroup comparison was made.",
-                  "", "[Protocol](../../PROTOCOL.md) · [Execution decisions](../../DECISIONS.md) · "
+                  "", "[Protocol](../../preregistration/README.md) · [Decision rule](../../preregistration/decision.py) · "
                   "[Independent replay](verification.json) · [Task records](tasks.csv)", ""])
     return "\n".join(lines)
 

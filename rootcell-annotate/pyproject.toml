@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=70"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "rootcell-annotate"
+version = "2.2.0"
+description = "Local CPU annotation for Arabidopsis root droplet single-cell UMI counts"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = ["numpy>=1.26", "scipy>=1.11", "lightgbm==4.7.0", "anndata>=0.10", "scikit-learn>=1.5", "h5py>=3.10"]
+
+[project.scripts]
+rootcell-annotate = "rootcell_annotate.cli:main"
+rootcell-build = "rootcell_annotate.build:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+rootcell_annotate = ["settings/*.json", "settings/*.txt"]

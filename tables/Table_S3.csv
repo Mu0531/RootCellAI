@@ -1,0 +1,6 @@
+Model,Random F1,LODO F1,Drop,AP,Within,Held out,Unscaled,Gap change,Risk change
+Centroid,0.833,0.728,+0.105,NA,NA,NA,NA,NA,NA
+LogReg,0.920,0.753,+0.167,0.900,4.6,3.1,1.9,−1.5,+2.6
+LightGBM,0.955,0.764,+0.191,0.940,15.6,3.4,3.5,−2.8,+3.5
+ResidualMLP (seed 20261222),0.940,0.755,+0.185,0.909,7.7,2.4,2.2,−0.3,+3.0
+MLP ensemble (3-seed),0.944,0.760,+0.184,0.916,9.4,2.8,2.4,−0.9,+3.2

@@ -10,3 +10,22 @@ report/*.tex text eol=lf
 *.zip binary
 *.tsq binary
 *.tsr binary
+results/exploratory_v1/** text eol=lf
+scripts/exploratory_v1/** text eol=lf
+results/manuscript/** text eol=lf
+report/SHA256SUMS text eol=lf
+
+*.py text eol=lf
+*.R text eol=lf
+*.md text eol=lf
+*.txt text eol=lf
+*.csv text eol=lf
+*.json text eol=lf
+*.toml text eol=lf
+*.tsv text eol=lf
+
+*.ps1 text eol=lf
+*.cu text eol=lf
+*.cpp text eol=lf
+*.v121 text eol=lf
+*.lock text eol=lf

@@ -1,0 +1,12 @@
+{
+  "normalization": 10000,
+  "pc_count": 30,
+  "variable_features": 2000,
+  "seurat_cutoff": 0.5,
+  "celltypist_cutoff": 0.5,
+  "row_tolerance": 0.1,
+  "percentile_low": 2.5,
+  "percentile_high": 97.5,
+  "rfc": 3161,
+  "upper_clip": 10
+}

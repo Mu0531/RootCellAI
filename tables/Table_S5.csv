@@ -1,0 +1,25 @@
+Model,Space,Budget,AUROC,Match,Gain,Cover,Locked,Gain
+ResidualMLP,MLP 128D L2,Distance only,0.749,38.1,+7.4,91.7,32.1,+6.0
+ResidualMLP,MLP 128D Raw,Distance only,0.757,38.6,+8.0,91.5,33.0,+7.0
+ResidualMLP,PCA50 L2,Distance only,0.698,30.8,+0.1,93.2,12.6,−13.5
+ResidualMLP,PCA50 Raw,Distance only,0.612,21.4,−9.2,94.4,14.0,−12.1
+ResidualMLP,MLP 128D L2,5+5 dual gate,0.734,31.7,+1.1,91.3,27.1,+1.0
+ResidualMLP,MLP 128D Raw,5+5 dual gate,0.744,32.2,+1.5,91.2,27.5,+1.4
+ResidualMLP,PCA50 L2,5+5 dual gate,0.710,29.7,−0.9,92.1,20.2,−5.8
+ResidualMLP,PCA50 Raw,5+5 dual gate,0.669,27.7,−3.0,93.6,19.9,−6.2
+ResidualMLP,MLP 128D L2,8+2 dual gate,0.740,33.5,+2.8,91.1,29.6,+3.5
+ResidualMLP,MLP 128D Raw,8+2 dual gate,0.749,34.5,+3.9,91.0,30.7,+4.6
+ResidualMLP,PCA50 L2,8+2 dual gate,0.706,30.3,−0.3,92.9,16.1,−9.9
+ResidualMLP,PCA50 Raw,8+2 dual gate,0.656,25.2,−5.4,94.4,16.4,−9.6
+Two-layer MLP,MLP 128D L2,Distance only,0.752,35.8,+4.6,90.3,33.7,+6.7
+Two-layer MLP,MLP 128D Raw,Distance only,0.757,36.5,+5.3,90.3,34.1,+7.1
+Two-layer MLP,PCA50 L2,Distance only,0.698,30.8,−0.5,93.2,12.6,−14.3
+Two-layer MLP,PCA50 Raw,Distance only,0.612,21.4,−9.8,94.4,14.0,−12.9
+Two-layer MLP,MLP 128D L2,5+5 dual gate,0.741,31.7,+0.5,90.7,27.7,+0.8
+Two-layer MLP,MLP 128D Raw,5+5 dual gate,0.742,31.9,+0.7,90.7,28.0,+1.1
+Two-layer MLP,PCA50 L2,5+5 dual gate,0.708,29.5,−1.7,91.5,21.2,−5.7
+Two-layer MLP,PCA50 Raw,5+5 dual gate,0.665,27.1,−4.1,93.0,21.1,−5.9
+Two-layer MLP,MLP 128D L2,8+2 dual gate,0.743,32.8,+1.6,90.3,30.2,+3.2
+Two-layer MLP,MLP 128D Raw,8+2 dual gate,0.746,33.1,+1.9,90.3,30.7,+3.8
+Two-layer MLP,PCA50 L2,8+2 dual gate,0.705,30.2,−1.0,92.5,17.2,−9.8
+Two-layer MLP,PCA50 Raw,8+2 dual gate,0.650,24.6,−6.6,94.1,17.2,−9.8

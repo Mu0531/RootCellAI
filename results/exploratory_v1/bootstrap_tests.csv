@@ -1,0 +1,5 @@
+analysis,draw,test,model_rotations,metrics_checked,aggregate_checked,exact_fraction_equality
+post_unblinding_exploratory,0,all_one,112,448,8,True
+post_unblinding_exploratory,1,explicit_repeat,112,448,8,True
+post_unblinding_exploratory,2,explicit_repeat,112,448,8,True
+post_unblinding_exploratory,3,explicit_repeat,112,448,8,True

@@ -1,0 +1,5 @@
+study,h5ad_rows,source_unique_keys,wt_background_keys,conflict_keys,excluded_library_rows,redundant_rows,matched_retained,qc_failed,qc_pass,closed,outside_closed,min_agi_genes,min_agi_umi,accepted
+SRP171040,33956,33956,21180,0,12776,0,21180,0,21180,20631,549,242,494,NA
+SRP173393,13252,13252,11264,0,1988,0,11264,0,11264,7750,3514,303,498,NA
+SRP182008,13514,13514,13514,0,0,0,13514,0,13514,11877,1637,231,497,NA
+SRP235541,27798,14524,14524,158,0,13116,14366,0,14366,12126,2240,237,491,NA

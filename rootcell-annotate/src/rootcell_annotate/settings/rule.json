@@ -1,0 +1,51 @@
+{
+  "temperature": 1.464548329032707,
+  "threshold": 0.7071936500283538,
+  "target": 0.9,
+  "oof_study_equal_coverage": 0.9000048835272378,
+  "calibration": "leave-one-study-out, equal study weights, inclusive complete ties",
+  "study_counts": {
+    "SRP171040": 20631,
+    "SRP173393": 7750,
+    "SRP182008": 11877,
+    "SRP235541": 12126,
+    "SRP166333": 10668,
+    "SRP169576": 22747,
+    "SRP267870": 115344,
+    "SRP285817": 5575,
+    "SRP394711": 54421
+  },
+  "classes": [
+    "Columella",
+    "Cortex",
+    "Endodermis",
+    "Epidermis",
+    "LRC",
+    "Stele"
+  ],
+  "seed": 20261222,
+  "rounds": 200,
+  "params": {
+    "objective": "multiclass",
+    "num_class": 6,
+    "learning_rate": 0.05,
+    "num_leaves": 31,
+    "min_child_samples": 20,
+    "feature_fraction": 0.8,
+    "deterministic": true,
+    "force_col_wise": true,
+    "device_type": "cpu",
+    "n_jobs": 8,
+    "verbosity": -1,
+    "random_state": 20261222,
+    "metric": "None",
+    "bin_construct_sample_cnt": 200000,
+    "max_bin": 255,
+    "bagging_freq": 0,
+    "bagging_fraction": 1.0
+  },
+  "lightgbm": "4.7.0",
+  "roster_sha256": "aed3e99057a27a42f7f20500d7529637136190669bf6e063ec0cc65bb4de1e8f",
+  "source": "Archived formal closed-set LightGBM logits, 9 studies",
+  "nll_study_equal": 0.2731004321452465
+}

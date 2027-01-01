@@ -1,0 +1,9 @@
+Study or analysis,Gain,Amendment,Risk change,Gap change,MAD
+Jean-Baptiste (SRP166333),+8.587,+0.376,+0.072,+2.707,7.656
+Shulse (SRP169576),+15.815,+4.116,+0.013,+3.194,2.140
+Shahan (SRP267870),+17.049,+5.669,−0.231,+2.889,5.499
+Gala (SRP285817),+17.395,+5.487,−0.823,−1.714,2.919
+Nolan (SRP394711),+23.114,+8.728,−0.233,+3.233,4.987
+Primary 5-study mean (28 rot.),+16.392,+4.875,−0.240,+2.017,4.640
+"Sensitivity 1: Lab clusters (4 groups, all pass)",+15.470,+4.294,−0.242,+1.702,4.490
+"Sensitivity 2: 10x-only (without Shulse, MAD > 5)",+16.536,—,−0.304,+1.673,5.265
